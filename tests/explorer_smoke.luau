@@ -23,20 +23,95 @@ table.sort(rows, function(a, b)
 	return a.Position.Y.Offset < b.Position.Y.Offset
 end)
 do
-	local original = Explorer.ShowRightClick
-	local target, touchPoint
-	Explorer.ShowRightClick = function(point, node) target, touchPoint = node, point end
-	local origin = tree.ReactViewport.AbsolutePosition
-	local point = Vector2.new(origin.X + 20, origin.Y + Explorer.RowHeight + 2)
-	Explorer.ClickSystem:OnTouchHold(rows[2], point)
-	assert(target and Explorer.Selection.Map[target] and touchPoint == point, "hold opens actions at the touched row")
+	local input = service.UserInputService
+	local savedTouchEnabled, savedLastInputType = input.TouchEnabled, input.GetLastInputType
+	input.TouchEnabled = true
+	input.GetLastInputType = function() return Enum.UserInputType.Touch end
 	local previousX, previousY = Main.Mouse.X, Main.Mouse.Y
 	Main.Mouse.X, Main.Mouse.Y = -100, -100
+	local origin = rows[2].AbsolutePosition
+	local point = Vector2.new(origin.X + 82, origin.Y + 5)
+	local context = Explorer.RightClickContext
+	local function press(position, gui)
+		local touch = {
+			UserInputType = Enum.UserInputType.Touch,
+			UserInputState = Enum.UserInputState.Begin,
+			Position = position,
+		}
+		input.InputBegan:Fire(touch, true)
+		if gui then gui.InputBegan:Fire(touch) end
+		return touch
+	end
+	local function release(touch, state)
+		touch.UserInputState = state or Enum.UserInputState.End
+		input.InputEnded:Fire(touch, true)
+	end
 	Explorer.Selection:Clear()
-	Explorer.ClickSystem:OnTouchTap(rows[2], Vector2.new(origin.X + 82, point.Y))
-	assert(Explorer.Selection.Map[target], "row tap selects the touched object with the mouse elsewhere")
+	local tap = press(point, rows[2])
+	tree.InputBegan:Fire(tap)
+	rows[2].MouseButton1Down:Fire(point.X, point.Y)
+	assert(#Explorer.Selection.List == 0, "touch waits for release before selecting")
+	release(tap)
+	flushTasks()
+	assert(Explorer.Selection.Map[nodes[folder]] and not context.Shown, "a raw row tap selects once without gestures")
+
+	Explorer.Selection:Clear()
+	local hold = press(point, tree)
+	flushTasks()
+	assert(Explorer.Selection.Map[nodes[folder]] and context.Shown, "holding inside the scrolling frame selects and opens actions")
+	assert(context.X == point.X and context.Y == point.Y, "quick actions are anchored at the finger")
+	release(hold)
+	assert(context.Shown and Explorer.Selection.Map[nodes[folder]], "releasing a hold does not tap through")
+	flushTasks()
+	local menuOrigin = context.GuiElems.Main.AbsolutePosition
+	release(press(Vector2.new(menuOrigin.X + 3, menuOrigin.Y + 3)))
+	assert(context.Shown, "touches inside the menu use the finger instead of the mouse")
+	release(press(Vector2.new(-100, -100)))
+	assert(not context.Shown, "touching outside the menu dismisses it")
+
+	Explorer.Selection:Clear()
+	local swipe = press(point, tree)
+	swipe.Position = Vector2.new(point.X, point.Y + 25)
+	input.InputChanged:Fire(swipe, true)
+	swipe.Position = point
+	release(swipe)
+	flushTasks()
+	assert(#Explorer.Selection.List == 0 and not context.Shown, "a scrolling gesture does not become a tap or hold")
+
+	local canvas = tree.CanvasPosition
+	local duringScroll = press(point, tree)
+	tree.CanvasPosition = Vector2.new(canvas.X, canvas.Y + 1)
+	flushTasks()
+	release(duringScroll)
+	tree.CanvasPosition = canvas
+	assert(#Explorer.Selection.List == 0 and not context.Shown, "a moving canvas cancels the original row press")
+
+	local firstFinger = press(point, tree)
+	local secondFinger = press(point, tree)
+	flushTasks()
+	release(secondFinger)
+	release(firstFinger)
+	local cancelled = press(point, rows[2])
+	release(cancelled, Enum.UserInputState.Cancel)
+	flushTasks()
+	assert(#Explorer.Selection.List == 0 and not context.Shown, "multi-touch and cancelled input leave selection alone")
+
+	local chevron = rows[2].Indent.Expand
+	local control = chevron.AbsolutePosition
+	local controlTap = press(Vector2.new(control.X + 2, control.Y + 2), tree)
+	flushTasks()
+	release(controlTap)
+	assert(#Explorer.Selection.List == 0 and not context.Shown, "touching the chevron does not trigger row gestures")
+
+	local savedHitTest = Main.IsPointInDexUI
+	Main.IsPointInDexUI = function() return true, Explorer.Window end
+	release(press(point))
+	assert(Explorer.Selection.Map[nodes[folder]], "touches routed through the window hit test select the row")
+	Main.IsPointInDexUI = savedHitTest
+	Explorer.Selection:Clear()
+	flushTasks()
+	input.TouchEnabled, input.GetLastInputType = savedTouchEnabled, savedLastInputType
 	Main.Mouse.X, Main.Mouse.Y = previousX, previousY
-	Explorer.ShowRightClick = original
 end
 assert(#rows == 5, "only the five actual visible objects receive row widgets")
 assert(rows[1].Size.Y.Offset == 20, "modern row size")

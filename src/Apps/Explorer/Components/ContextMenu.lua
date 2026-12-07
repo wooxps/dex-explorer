@@ -13,6 +13,14 @@ local function CreateModule()
 	local Menu = { VisibilityChanged = Lib.Signal.new() }
 	local serial = 0
 	local activeMenus = setmetatable({}, { __mode = "k" })
+	local function IsPointerOver(gui: GuiObject, input: InputObject): boolean
+		if input.UserInputType ~= Enum.UserInputType.Touch then
+			return Lib.CheckMouseInGui(gui)
+		end
+		local point, position, size = input.Position, gui.AbsolutePosition, gui.AbsoluteSize
+		return point.X >= position.X and point.X < position.X + size.X
+			and point.Y >= position.Y and point.Y < position.Y + size.Y
+	end
 	function Menu.IsAnyShown()
 		return next(activeMenus) ~= nil
 	end
@@ -730,18 +738,14 @@ local function CreateModule()
 						activate(item, false)
 					end
 				elseif
-					input.UserInputType == Enum.UserInputType.MouseButton1
-					or input.UserInputType == Enum.UserInputType.Touch
+					(input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch)
+					and not IsPointerOver(self.GuiElems.Main, input)
 				then
-					if not Lib.CheckMouseInGui(self.GuiElems.Main) then
-						local parent = self.ParentMenu
-						if parent and Lib.CheckMouseInGui(parent.GuiElems.Main) then
-							self:Hide()
-						elseif parent then
-							parent:Hide()
-						else
-							self:Hide()
-						end
+					local parent = self.ParentMenu
+					if parent and not IsPointerOver(parent.GuiElems.Main, input) then
+						parent:Hide()
+					else
+						self:Hide()
 					end
 				end
 			end)

@@ -12433,11 +12433,9 @@ local function CreateModule()
 				self.Combo = self.Combo + 1
 				self.ClickId = tick()
 
-				local touchPress = button == 1 and service.UserInputService.TouchEnabled
-					and service.UserInputService:GetLastInputType() == Enum.UserInputType.Touch
 				local press = { Combo = self.Combo }
 				self.ActivePresses[button] = press
-				if button == 1 and not (self.OnTouchHold and touchPress) then
+				if button == 1 then
 					task.delay(0.4, function()
 						if
 							Main.Alive
@@ -12454,8 +12452,7 @@ local function CreateModule()
 
 				local release
 				release = Main.TrackSignal(service.UserInputService.InputEnded, function(input)
-					if input.UserInputType == Enum.UserInputType["MouseButton" .. button]
-						or touchPress and input.UserInputType == Enum.UserInputType.Touch then
+					if input.UserInputType == Enum.UserInputType["MouseButton" .. button] then
 						release:Disconnect()
 						self.ActivePresses[button] = nil
 						if not press.Held and item.Parent and Lib.CheckMouseInGui(item) then
@@ -12475,33 +12472,13 @@ local function CreateModule()
 
 			local cons = {}
 			cons[1] = item.MouseButton1Down:Connect(function(X, Y)
-				if self.OnTouchTap and service.UserInputService.TouchEnabled
+				if self.IgnoreTouch and service.UserInputService.TouchEnabled
 					and service.UserInputService:GetLastInputType() == Enum.UserInputType.Touch then return end
 				self:Trigger(item, 1, X, Y)
 			end)
 			cons[2] = item.MouseButton2Down:Connect(function(X, Y)
 				self:Trigger(item, 2, X, Y)
 			end)
-
-			if self.OnTouchHold and service.UserInputService.TouchEnabled then
-				local pressed, held
-				cons[3] = item.InputBegan:Connect(function(input)
-					if input.UserInputType == Enum.UserInputType.Touch then
-						pressed, held = self.TouchTarget(item), false
-					end
-				end)
-				cons[4] = item.TouchLongPress:Connect(function(points, state)
-					if state == Enum.UserInputState.Begin and #points == 1 and pressed and pressed == self.TouchTarget(item) then
-						held = true
-						self:OnTouchHold(item, points[1])
-					end
-				end)
-				cons[5] = item.TouchTap:Connect(function(points)
-					if not held and #points == 1 and pressed and pressed == self.TouchTarget(item) then
-						self:OnTouchTap(item, points[1])
-					end
-				end)
-			end
 
 			self.ItemCons[item] = cons
 			self.Items[#self.Items + 1] = item

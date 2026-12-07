@@ -1686,16 +1686,18 @@ local function CreateModule()
 		update(currentPosition and currentPosition.X or x, currentPosition and currentPosition.Y or y)
 	end
 
-	local function overRowControl(entry, point)
-		local function contains(control)
-			if not control.Visible then return false end
-			if not point then return Lib.CheckMouseInGui(control) end
-			local pos, size = control.AbsolutePosition, control.AbsoluteSize
-			return point.X >= pos.X and point.Y >= pos.Y and point.X < pos.X + size.X and point.Y < pos.Y + size.Y
-		end
-		return contains(entry.Insert) or contains(entry.Indent.Expand)
+	local function OverControl(control: GuiObject, point: Vector2?): boolean
+		if not control.Visible then return false end
+		if not point then return Lib.CheckMouseInGui(control) end
+		local pos, size = control.AbsolutePosition, control.AbsoluteSize
+		return point.X >= pos.X and point.Y >= pos.Y and point.X < pos.X + size.X and point.Y < pos.Y + size.Y
 	end
 
+	local function overRowControl(entry, point)
+		return OverControl(entry.Insert, point) or OverControl(entry.Indent.Expand, point)
+	end
+
+	local beginRowTouch
 	Explorer.NewListEntry = function(index)
 		local newEntry = Explorer.TreeRenderer:NewRow(index)
 		local function currentIndex()
@@ -1719,83 +1721,54 @@ local function CreateModule()
 		end)
 
 		newEntry.InputBegan:Connect(function(input)
-			if objectPicker then
+			if input.UserInputType == Enum.UserInputType.Touch then
+				beginRowTouch(input, newEntry)
 				return
 			end
-			if
-				input.UserInputType == Enum.UserInputType.MouseButton1
-				or input.UserInputType == Enum.UserInputType.Touch
-			then
-				if not Explorer.IsTreeContentPoint(input.Position.X, input.Position.Y) then
-					return
-				end
-				if displayedRowAt(input.Position.Y) ~= newEntry then
-					return
-				end
-				local touch = if input.UserInputType == Enum.UserInputType.Touch then input else nil
-				if overRowControl(newEntry, touch and touch.Position) then return end
-				if Explorer.IsEmptyPoint(input.Position.X, input.Position.Y) then
-					if not touch then Explorer.StartBoxSelect(input) end
-					return
-				end
-				local releaseEvent, mouseEvent
-				local mouse = Main.Mouse or plr:GetMouse()
-				local origin = if touch then touch.Position else mouse
-				local startX, startY = origin.X, origin.Y
-				local pressedNode = displayedNodes[newEntry]
-				local marquee = startX >= newEntry.Insert.AbsolutePosition.X + newEntry.Insert.AbsoluteSize.X
-				local dragBase = table.clone(selection.List)
-
-				releaseEvent = Main.TrackSignal(service.UserInputService.InputEnded, function(input)
-					if
-						not touch and input.UserInputType == Enum.UserInputType.MouseButton1
-						or input == touch
-					then
-						releaseEvent:Disconnect()
-						mouseEvent:Disconnect()
-					end
-				end)
-
-				mouseEvent = Main.TrackSignal(service.UserInputService.InputChanged, function(input)
-					if
-						not touch and input.UserInputType == Enum.UserInputType.MouseMovement
-						or input == touch
-					then
-						local currentX, currentY
-
-						if input.UserInputType == Enum.UserInputType.Touch then
-							currentX = input.Position.X
-							currentY = input.Position.Y
-						else
-							currentX = mouse.X
-							currentY = mouse.Y
-						end
-
-						local deltaX = currentX - startX
-						local deltaY = currentY - startY
-						local dist = math.sqrt(deltaX ^ 2 + deltaY ^ 2)
-
-						if dist > 7 then
-							releaseEvent:Disconnect()
-							mouseEvent:Disconnect()
-							if touch then
-								if math.abs(deltaY) >= math.abs(deltaX) or displayedNodes[newEntry] ~= pressedNode then return end
-								if not marquee and pressedNode and not selection.Map[pressedNode] then selection:Set(pressedNode) end
-							end
-							if marquee then
-								Explorer.StartBoxSelect(
-									{ Position = Vector2.new(startX, startY) },
-									true,
-									dragBase,
-									Vector2.new(currentX, currentY), touch
-								)
-							else
-								Explorer.StartDrag(touch)
-							end
-						end
-					end
-				end)
+			if objectPicker or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+				return
 			end
+			if not Explorer.IsTreeContentPoint(input.Position.X, input.Position.Y) then
+				return
+			end
+			if displayedRowAt(input.Position.Y) ~= newEntry or overRowControl(newEntry) then
+				return
+			end
+			if Explorer.IsEmptyPoint(input.Position.X, input.Position.Y) then
+				Explorer.StartBoxSelect(input)
+				return
+			end
+			local releaseEvent, mouseEvent
+			local mouse = Main.Mouse or plr:GetMouse()
+			local startX, startY = mouse.X, mouse.Y
+			local marquee = startX >= newEntry.Insert.AbsolutePosition.X + newEntry.Insert.AbsoluteSize.X
+			local dragBase = table.clone(selection.List)
+
+			releaseEvent = Main.TrackSignal(service.UserInputService.InputEnded, function(input)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 then
+					releaseEvent:Disconnect()
+					mouseEvent:Disconnect()
+				end
+			end)
+
+			mouseEvent = Main.TrackSignal(service.UserInputService.InputChanged, function(input)
+				if input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+				local currentX, currentY = mouse.X, mouse.Y
+				local deltaX, deltaY = currentX - startX, currentY - startY
+				if deltaX ^ 2 + deltaY ^ 2 <= 49 then return end
+				releaseEvent:Disconnect()
+				mouseEvent:Disconnect()
+				if marquee then
+					Explorer.StartBoxSelect(
+						{ Position = Vector2.new(startX, startY) },
+						true,
+						dragBase,
+						Vector2.new(currentX, currentY)
+					)
+				else
+					Explorer.StartDrag()
+				end
+			end)
 		end)
 
 		newEntry.Indent.Expand.InputBegan:Connect(function(input)
@@ -5924,6 +5897,7 @@ return search]==]
 
 	Explorer.InitClickSystem = function()
 		local sys = Lib.ClickSystem.new()
+		sys.IgnoreTouch = true
 		sys.ResolveItem = function()
 			local mouse = Main.Mouse
 			if Explorer.IsTreeContentPoint(mouse.X, mouse.Y) then
@@ -6003,26 +5977,113 @@ return search]==]
 			end
 			return nil
 		end
-		sys.TouchTarget = function(item) return displayedNodes[item] end
-		function sys:OnTouchTap(item, point)
-			if displayedRowAt(point.Y) ~= item then return end
-			self.OnDown:Fire(item, 1, 1, point)
-			self.OnRelease:Fire(item, 1, 1, point)
+		local inputService = service.UserInputService
+		local activeTouches = {}
+		local touchPress
+		local function CancelTouch(): ()
+			touchPress = nil
 		end
-		function sys:OnTouchHold(item, point)
+		local function CanTouchRow(item: GuiObject, point: Vector2): boolean
+			local window = Explorer.Window
+			local popup = Explorer.GuiElems.HeaderPopup
+			local dialog = Apps.ServiceVisibilityDialog.Window
+			return window:IsVisible() and not window.Minimized
+				and not Explorer.Dragging and not Explorer.BoxSelecting and not Explorer.SuppressRelease
+				and not (Apps.ContextMenu.IsAnyShown and Apps.ContextMenu.IsAnyShown())
+				and not (popup and popup.Visible) and not (dialog and dialog.Closed == false)
+				and Explorer.IsTreeContentPoint(point.X, point.Y) and displayedRowAt(point.Y) == item
+				and not overRowControl(item, point)
+				and not (renamingNode and OverControl(renameBox, point))
+		end
+		local function IsSameTouchRow(press, point: Vector2): boolean
+			local canvas = treeFrame.CanvasPosition
+			return canvas.X == press.Canvas.X and canvas.Y == press.Canvas.Y
+				and not press.Node.Del and displayedNodes[press.Item] == press.Node and CanTouchRow(press.Item, point)
+		end
+		beginRowTouch = function(input: InputObject, item: GuiObject): ()
+			local otherTouch = next(activeTouches)
+			if touchPress or (otherTouch and (otherTouch ~= input or next(activeTouches, otherTouch))) then return end
+			local position = input.Position
+			local point = Vector2.new(position.X, position.Y)
 			local node = displayedNodes[item]
-			if not node or node.Del or objectPicker or Explorer.Dragging or Explorer.BoxSelecting
-				or not Explorer.IsTreeContentPoint(point.X, point.Y) or displayedRowAt(point.Y) ~= item then return end
-			resetClicks()
-			if self.ActivePresses[1] then self.ActivePresses[1].Held = true end
-			if not selection.Map[node] then
-				selection.ShiftSet = {}
-				selection:Set(node)
-				selection.Piviot = node
-				Explorer.Refresh()
-			end
-			Explorer.ShowRightClick(point, node)
+			if not node or node.Del or not CanTouchRow(item, point) then return end
+			local press = {
+				Input = input,
+				Item = item,
+				Node = node,
+				Origin = point,
+				Canvas = treeFrame.CanvasPosition,
+			}
+			touchPress = press
+			task.delay(0.4, function()
+				if not Main.Alive or touchPress ~= press or objectPicker then return end
+				local current = input.Position
+				local at = Vector2.new(current.X, current.Y)
+				if (at.X - point.X) ^ 2 + (at.Y - point.Y) ^ 2 > 49 or not IsSameTouchRow(press, at) then return end
+				CancelTouch()
+				resetClicks()
+				if not selection.Map[node] then
+					selection.ShiftSet = {}
+					selection:Set(node)
+					selection.Piviot = node
+					Explorer.Refresh()
+				end
+				Explorer.ShowRightClick(at, node)
+			end)
 		end
+		Main.TrackSignal(inputService.InputBegan, function(input)
+			if input.UserInputType ~= Enum.UserInputType.Touch then return end
+			activeTouches[input] = true
+			if touchPress then
+				if touchPress.Input ~= input then CancelTouch() end
+				return
+			end
+			local point = input.Position
+			if Main.IsPointInDexUI and Explorer.IsTreeContentPoint(point.X, point.Y) then
+				local item = displayedRowAt(point.Y)
+				if not item then return end
+				local _, owner = Main.IsPointInDexUI(point.X, point.Y)
+				if owner == Explorer.Window then beginRowTouch(input, item) end
+			end
+		end)
+		Main.TrackSignal(inputService.InputChanged, function(input)
+			local press = touchPress
+			if not press or press.Input ~= input then return end
+			local position, origin = input.Position, press.Origin
+			local dx, dy = position.X - origin.X, position.Y - origin.Y
+			if dx ^ 2 + dy ^ 2 <= 49 then return end
+			CancelTouch()
+			if objectPicker or math.abs(dy) >= math.abs(dx) or not IsSameTouchRow(press, origin)
+				or Explorer.IsEmptyPoint(origin.X, origin.Y) then return end
+			local item, node = press.Item, press.Node
+			if origin.X >= item.Insert.AbsolutePosition.X + item.Insert.AbsoluteSize.X then
+				Explorer.StartBoxSelect({ Position = origin }, true, table.clone(selection.List),
+					Vector2.new(position.X, position.Y), input)
+			else
+				if not selection.Map[node] then selection:Set(node) end
+				Explorer.StartDrag(input)
+			end
+		end)
+		Main.TrackSignal(inputService.InputEnded, function(input)
+			activeTouches[input] = nil
+			local press = touchPress
+			if not press or press.Input ~= input then return end
+			CancelTouch()
+			if input.UserInputState == Enum.UserInputState.Cancel then return end
+			local position = input.Position
+			local at = Vector2.new(position.X, position.Y)
+			if (at.X - press.Origin.X) ^ 2 + (at.Y - press.Origin.Y) ^ 2 > 49
+				or not IsSameTouchRow(press, at) then return end
+			sys.OnDown:Fire(press.Item, 1, 1, at)
+			sys.OnRelease:Fire(press.Item, 1, 1, at)
+		end)
+		Main.TrackSignal(inputService.WindowFocusReleased, function()
+			table.clear(activeTouches)
+			CancelTouch()
+		end)
+		Main.TrackSignal(Explorer.Window.OnDeactivate, CancelTouch)
+		Main.TrackSignal(Explorer.Window.OnMinimize, CancelTouch)
+		Main.AddCleanup(CancelTouch)
 		sys.AllowedButtons = { 1, 2 }
 		sys.OnDown:Connect(function(item, _, button, position)
 			local pointer = position or Main.Mouse
@@ -6033,7 +6094,7 @@ return search]==]
 			if not Explorer.IsTreeContentPoint(pointer.X, pointer.Y) then
 				return
 			end
-			if Explorer.BoxSelecting or (button == 1 and Explorer.IsEmptyPoint(pointer.X, pointer.Y)) then
+			if Explorer.BoxSelecting or (button == 1 and not position and Explorer.IsEmptyPoint(pointer.X, pointer.Y)) then
 				return
 			end
 			local node = displayedNodes[item]
@@ -6631,6 +6692,11 @@ return search]==]
 		end)
 		treeFrame.Active = true
 		treeFrame.InputBegan:Connect(function(event)
+			if event.UserInputType == Enum.UserInputType.Touch then
+				local item = displayedRowAt(event.Position.Y)
+				if item then beginRowTouch(event, item) end
+				return
+			end
 			if event.UserInputType == Enum.UserInputType.MouseButton1 then
 				Explorer.StartBoxSelect(event)
 			end
