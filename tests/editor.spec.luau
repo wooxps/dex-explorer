@@ -258,7 +258,7 @@ do
 	keyboardSignals.OnScreenKeyboardVisible:Fire()
 	flushTasks()
 	flushTasks()
-	assert(root.AbsoluteSize.Y == 176 and root.AbsoluteSize.X == 840, "compact editor fills the space above keyboard")
+	assert(root.AbsoluteSize.Y == 168 and root.AbsoluteSize.X == 840, "compact editor fits with clearance above the keyboard")
 	assert(header.Visible and not tabs.Visible and not named("EditorFooter").Visible, "compact editor uses a single header")
 	assert(dismiss.Text == "Hide Keyboard" and named("KeyboardDocument").Text == document.title)
 	assert(window.SizeX == normalWidth and window.SizeY == normalHeight, "temporary layout preserves the saved window dimensions")
@@ -284,12 +284,12 @@ do
 	keyboardSignals.OnScreenKeyboardPosition:Fire()
 	keyboardSignals.OnScreenKeyboardSize:Fire()
 	flushTasks()
-	assert(root.AbsoluteSize.Y == 142, "live keyboard geometry can reclaim space")
+	assert(root.AbsoluteSize.Y == 134, "live keyboard geometry can reclaim space")
 
 	editor.OpenFind(true)
 	input.TextBoxFocused:Fire(named("Replace"))
 	flushTasks()
-	assert(named("Replace").AbsolutePosition.Y + named("Replace").AbsoluteSize.Y <= 142
+	assert(named("Replace").AbsolutePosition.Y + named("Replace").AbsoluteSize.Y <= 134
 		and cf.Frame.AbsolutePosition.Y >= findPanel.AbsolutePosition.Y + findPanel.AbsoluteSize.Y,
 		"find and replace fields remain above the keyboard")
 	dismiss.Activated:Fire()

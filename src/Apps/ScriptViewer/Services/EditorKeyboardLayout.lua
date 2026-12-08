@@ -1,6 +1,7 @@
 --!strict
 
 local Main, Apps, service
+local KeyboardClearance = 8
 
 local function InitDeps(dependencies): ()
 	Main, Apps, service = dependencies.Main, dependencies.Apps, dependencies.service
@@ -93,9 +94,9 @@ local function CreateModule()
 					and (keyboardWidth <= 0 or (left < viewport.X and left + keyboardWidth > 0)) then
 					local below = top + keyboardHeight
 					if bottom - below > top then
-						top = below
+						top = math.min(bottom, below + KeyboardClearance)
 					else
-						bottom, top = top, 0
+						bottom, top = math.max(0, top - KeyboardClearance), 0
 					end
 				else
 					top = 0
