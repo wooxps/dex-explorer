@@ -5,6 +5,8 @@ local oldWindowFactory = Lib.Window.new
 Lib.Window.new = function()
 	local w = oldWindowFactory()
 	w.Closed = true
+	w.GuiElems.TopBar = Instance.new("Frame", w.GuiElems.Main)
+	w.GuiElems.ResizeControls = Instance.new("Frame", w.GuiElems.Main)
 	function w:Resize(x, y)
 		self.SizeX = x
 		self.SizeY = y
@@ -19,6 +21,7 @@ Lib.Window.new = function()
 	end
 	function w:Close()
 		self.Closed = true
+		self.OnDeactivate:Fire()
 	end
 	function w:IsVisible()
 		return not self.Closed

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "c15d37e01d3e2219d2a2",
+  "release": "a74b95bd51aa139a537d",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -150,6 +150,7 @@
     "EditorFormatter": "src/Apps/ScriptViewer/Services/EditorFormatter.lua",
     "EditorGlobalSearch": "src/Apps/ScriptViewer/Services/EditorGlobalSearch.lua",
     "EditorHoverTypes": "src/Apps/ScriptViewer/Services/EditorHoverTypes.lua",
+    "EditorKeyboardLayout": "src/Apps/ScriptViewer/Services/EditorKeyboardLayout.lua",
     "EditorLanguage": "src/Apps/ScriptViewer/Services/EditorLanguage.lua",
     "EditorModuleTypes": "src/Apps/ScriptViewer/Services/EditorModuleTypes.lua",
     "EditorParser": "src/Apps/ScriptViewer/Services/EditorParser.lua",
@@ -863,9 +864,9 @@
       "sha256": "ce8aef45905b3d6bc7601f05506de4cf4231b6fd3a0c6fdd81971840bd3f7546"
     },
     "src/Apps/ScriptViewer/ScriptViewer.lua": {
-      "bytes": 52870,
-      "checksum": 1305860168,
-      "sha256": "f806c86b527fe0601cf94017b1021d198d0518e83728f9648d7a560322822903"
+      "bytes": 55237,
+      "checksum": 1998574891,
+      "sha256": "9cd4f9c524ef1bec0d18a8d2da9ede7918630c06bf378e3595f95bc2b9396262"
     },
     "src/Apps/ScriptViewer/Services/EditorApiDocumentation.lua": {
       "bytes": 5826,
@@ -906,6 +907,11 @@
       "bytes": 47477,
       "checksum": 2739880515,
       "sha256": "728f62554140015570417a0f6e73c6e39148eafbdc70fe4ec122dbc8e798557d"
+    },
+    "src/Apps/ScriptViewer/Services/EditorKeyboardLayout.lua": {
+      "bytes": 7261,
+      "checksum": 406860052,
+      "sha256": "07665d17b6ecd9617be1ec23fad424a50749148814d0423d22a5ffdb7f74e4ae"
     },
     "src/Apps/ScriptViewer/Services/EditorLanguage.lua": {
       "bytes": 56729,
@@ -1013,9 +1019,9 @@
       "sha256": "5a30e4e2589465cdd57c0aa58562ff3f57dc3ca0d41bbe379a8ca814c1e7aac0"
     },
     "src/Shared/Lib.lua": {
-      "bytes": 346006,
-      "checksum": 1406878718,
-      "sha256": "9fabf243ecacc3f2bea01152459ebdd3801106eb8111eebb1827f745ef84e54b"
+      "bytes": 346097,
+      "checksum": 2833343433,
+      "sha256": "ed44100716926860f0d2b17513ca2236cdbd3d896c60daaa1d4c70ab712bde66"
     },
     "src/Shared/LoadingSplash.lua": {
       "bytes": 9123,
@@ -1148,9 +1154,9 @@
       "sha256": "403ef993a4be8ed8c91cb5e06c8ede1aa38fceb9f6532a3c830abf086b0961a0"
     },
     "main.lua": {
-      "bytes": 100557,
-      "checksum": 45168611,
-      "sha256": "3c099fca0f4f3fab5ca86ba1ddcf4d9ecc6d80ae6523d42bbae860137a1b4f08"
+      "bytes": 100583,
+      "checksum": 3290316933,
+      "sha256": "9ba1c101e52317c6ec7888ae446f3de047e670a202006a81154837b2681d6811"
     },
     "studio_assets.lua": {
       "bytes": 1133578,

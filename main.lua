@@ -322,6 +322,7 @@ Main = (function()
 		"ActivityViewer",
 		"EditorHitTest",
 		"EditorTabs",
+		"EditorKeyboardLayout",
 		"StudioMenuDefinition",
 		"EditorContextMenu",
 		"EditorFolding",

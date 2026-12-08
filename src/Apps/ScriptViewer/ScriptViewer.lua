@@ -298,8 +298,10 @@ local function CreateModule()
 		codeFrame.Frame.BackgroundTransparency = 0
 		skin.Apply(codeFrame)
 
+		local keyboardLayout, keyboardTitle, compactKeyboard
 		local placed = false
 		local function fitWindow()
+			if keyboardLayout and keyboardLayout.ViewportChanged() then return end
 			if window.Aligned or not window:IsVisible() then
 				return
 			end
@@ -334,12 +336,14 @@ local function CreateModule()
 		ScriptViewer.CodeFrame = codeFrame
 		local globalSearchView, globalSearchSession
 		local function layout()
-			local top = skin.TabHeight
+			local top = if compactKeyboard then 34 else skin.TabHeight
 			local width = math.min(skin.FindWidth, math.max(160, content.AbsoluteSize.X - 14))
+			local findHeight = replaceVisible and skin.ReplaceHeight or skin.FindHeight
 			findBar.Position = UDim2.new(1, -width - 14, 0, top)
-			findBar.Size = UDim2.fromOffset(width, replaceVisible and skin.ReplaceHeight or skin.FindHeight)
+			findBar.Size = UDim2.fromOffset(width, findHeight)
+			if compactKeyboard and findBar.Visible then top += findHeight end
 			codeFrame.Frame.Position = UDim2.fromOffset(0, top)
-			codeFrame.Frame.Size = UDim2.new(1, 0, 1, -top - skin.FooterHeight)
+			codeFrame.Frame.Size = UDim2.new(1, 0, 1, -top - (if compactKeyboard then 0 else skin.FooterHeight))
 		end
 		layout()
 		local documents, closed = {}, {}
@@ -454,6 +458,7 @@ local function CreateModule()
 			codeFrame.ScrollV:ScrollTo(savedVY or 0)
 			codeFrame.ScrollH:ScrollTo(savedVX or 0)
 			window:SetTitle(doc.title .. " - Script Editor")
+			if keyboardTitle then keyboardTitle.Text = doc.title end
 			message("Ready")
 			renderTabs()
 		end
@@ -654,6 +659,7 @@ local function CreateModule()
 		codeFrame.UpdateCursor = function(self, ...)
 			updateCursor(self, ...)
 			location.Text = ("Ln %d, Col %d  |  Luau"):format(self.CursorY + 1, self.CursorX + 1)
+			if keyboardLayout then keyboardLayout.CaretChanged() end
 			if active and not restoring and (mutationDepth == 0 or mutationRecorded) then
 				active.undoStack:updateSelection(snapshot(active.text))
 			end
@@ -870,6 +876,7 @@ local function CreateModule()
 		local function closeFind()
 			findTicket += 1
 			findBar.Visible = false
+			if compactKeyboard then layout() end
 			codeFrame.SearchVisible = false
 			codeFrame:Refresh()
 			codeFrame.GuiElems.EditBox:CaptureFocus()
@@ -1498,6 +1505,53 @@ local function CreateModule()
 		menuButton.Name = "DocumentCommands"
 		menuButton.Position = UDim2.new(1, -28, 0, 0)
 		Lib.StudioTooltip(menuButton, "Editor commands")
+		if service.UserInputService.TouchEnabled then
+			local header = frame("KeyboardHeader", 0, 34)
+			header.BackgroundColor3 = skin.Chrome
+			header.Visible = false
+			keyboardTitle = createSimple("TextLabel", {
+				Name = "KeyboardDocument",
+				Parent = header,
+				Position = UDim2.fromOffset(10, 0),
+				Size = UDim2.new(1, -142, 1, 0),
+				BackgroundTransparency = 1,
+				TextColor3 = theme.Text,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Text = "",
+			})
+			Lib.StudioText(keyboardTitle)
+			local dismiss = createSimple("TextButton", {
+				Name = "HideKeyboard",
+				Parent = header,
+				Position = UDim2.new(1, -126, 0, 2),
+				Size = UDim2.fromOffset(122, 30),
+				BackgroundColor3 = theme.Button,
+				BorderSizePixel = 0,
+				TextColor3 = theme.Text,
+				Text = "Hide Keyboard",
+			})
+			Lib.StudioText(dismiss)
+			dismiss.Activated:Connect(function()
+				keyboardLayout.Dismiss()
+			end)
+			local topBar, resizeHandles = window.GuiElems.TopBar, window.GuiElems.ResizeControls
+			local normalPosition, normalSize, showTopBar, showResizeHandles
+			keyboardLayout = Apps.EditorKeyboardLayout.Attach(window, codeFrame, findBar, function(compact: boolean): ()
+				compactKeyboard = compact
+				if compact then
+					normalPosition, normalSize = content.Position, content.Size
+					showTopBar, showResizeHandles = topBar.Visible, resizeHandles.Visible
+					content.Position, content.Size = UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1)
+					topBar.Visible, resizeHandles.Visible = false, false
+				else
+					content.Position, content.Size = normalPosition, normalSize
+					topBar.Visible, resizeHandles.Visible = showTopBar, showResizeHandles
+				end
+				header.Visible, tabs.Visible, footer.Visible = compact, not compact, not compact
+				layout()
+			end, (window.TitleBarHeight or 28) + skin.TabHeight + skin.FooterHeight + 8 * codeFrame.FontSize)
+		end
 		ScriptViewer.NewDocument(true)
 		initializing = false
 	end

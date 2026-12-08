@@ -4152,6 +4152,7 @@ local function CreateModule()
 			end)
 
 			guiMain:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+				if self.TemporaryGeometry then return end
 				local absPos = guiMain.AbsolutePosition
 				self.PosX = absPos.X
 				self.PosY = absPos.Y
@@ -4959,6 +4960,7 @@ local function CreateModule()
 		end
 
 		funcs.MoveInBoundary = function(self)
+			if self.TemporaryGeometry then return end
 			local posX, posY = self.PosX, self.PosY
 			local maxX, maxY = sidesGui.AbsoluteSize.X, sidesGui.AbsoluteSize.Y
 			posX = math.max(0, math.min(posX, maxX - self.SizeX))

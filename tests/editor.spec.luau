@@ -1,5 +1,15 @@
 --!strict
 
+local keyboardSignals = {}
+do
+	local input = service.UserInputService
+	input.TouchEnabled = true
+	input.TextBoxFocused, input.TextBoxFocusReleased = signal(), signal()
+	input.GetPropertyChangedSignal = function(_, property)
+		keyboardSignals[property] = keyboardSignals[property] or signal()
+		return keyboardSignals[property]
+	end
+end
 Apps.ScriptViewer.Init(true)
 local lazyWindow = Apps.ScriptViewer.Window
 assert(
@@ -8,6 +18,7 @@ assert(
 )
 local shellInstances = #lazyWindow.GuiElems.Content:GetDescendants()
 lazyWindow.OnActivate:Fire()
+service.UserInputService.TouchEnabled = false
 assert(rawget(Apps.ScriptViewer, "CodeFrame") ~= nil, "first window activation builds the editor")
 assert(
 	#lazyWindow.GuiElems.Content:GetDescendants() > shellInstances,
@@ -228,6 +239,77 @@ assert(
 	cf.Frame.AbsolutePosition.Y + cf.Frame.AbsoluteSize.Y <= named("EditorFooter").AbsolutePosition.Y,
 	"code never overlaps status bar"
 )
+do
+	local input = service.UserInputService
+	local gui, window = editor.Window.Gui, editor.Window
+	gui.ViewportSize = Vector2.new(840, 400)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+	local normalPosition, normalSize = root.Position, root.Size
+	local normalWidth, normalHeight = window.SizeX, window.SizeY
+	local header, dismiss, nativeInput = named("KeyboardHeader"), named("HideKeyboard"), cf.GuiElems.EditBox
+	local document = editor.OpenDocument({}, "Mobile fixture", string.rep("local sample = true\n", 80))
+	cf:MoveCursor(12, 70)
+	cf.SelectionRange = { { 4, 70 }, { 12, 70 } }
+	local originalSelection, originalText = cf.SelectionRange, cf:GetText()
+	nativeInput:CaptureFocus()
+	input.OnScreenKeyboardVisible = true
+	input.OnScreenKeyboardPosition = Vector2.new(0, 176)
+	input.OnScreenKeyboardSize = Vector2.new(840, 224)
+	keyboardSignals.OnScreenKeyboardVisible:Fire()
+	flushTasks()
+	flushTasks()
+	assert(root.AbsoluteSize.Y == 176 and root.AbsoluteSize.X == 840, "compact editor fills the space above keyboard")
+	assert(header.Visible and not tabs.Visible and not named("EditorFooter").Visible, "compact editor uses a single header")
+	assert(dismiss.Text == "Hide Keyboard" and named("KeyboardDocument").Text == document.title)
+	assert(window.SizeX == normalWidth and window.SizeY == normalHeight, "temporary layout preserves the saved window dimensions")
+	assert(input:GetFocusedTextBox() == nativeInput and editor.ActiveDocument == document
+		and cf:GetText() == originalText and cf.SelectionRange == originalSelection, "layout preserves the focused input and edit state")
+	assert(cf.ViewY <= cf.CursorY and (cf.CursorY - cf.ViewY + 1) * cf.FontSize <= cf.Frame.AbsoluteSize.Y,
+		"opening the keyboard scrolls just enough to show a deep caret")
+
+	cf.ScrollV:ScrollTo(2)
+	cf:UpdateCursor()
+	flushTasks()
+	assert(cf.ViewY == 2, "a manual scroll stays put while the caret is unchanged")
+	cf:MoveCursor(13, 72)
+	flushTasks()
+	assert(cf.ViewY > 2, "a moved caret becomes visible again")
+
+	gui.ViewportSize = Vector2.new(840, 176)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+	flushTasks()
+	assert(root.AbsoluteSize.Y == 176, "an already resized viewport does not subtract the keyboard again")
+	input.OnScreenKeyboardPosition = Vector2.new(0, 142)
+	input.OnScreenKeyboardSize = Vector2.new(840, 258)
+	keyboardSignals.OnScreenKeyboardPosition:Fire()
+	keyboardSignals.OnScreenKeyboardSize:Fire()
+	flushTasks()
+	assert(root.AbsoluteSize.Y == 142, "live keyboard geometry can reclaim space")
+
+	editor.OpenFind(true)
+	input.TextBoxFocused:Fire(named("Replace"))
+	flushTasks()
+	assert(named("Replace").AbsolutePosition.Y + named("Replace").AbsoluteSize.Y <= 142
+		and cf.Frame.AbsolutePosition.Y >= findPanel.AbsolutePosition.Y + findPanel.AbsoluteSize.Y,
+		"find and replace fields remain above the keyboard")
+	dismiss.Activated:Fire()
+	assert(input:GetFocusedTextBox() == nil, "the button dismisses the focused keyboard")
+	gui.ViewportSize = Vector2.new(840, 400)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+	input.OnScreenKeyboardVisible = false
+	keyboardSignals.OnScreenKeyboardVisible:Fire()
+	flushTasks()
+	flushTasks()
+	assert(not header.Visible and tabs.Visible and named("EditorFooter").Visible, "normal editor chrome is restored")
+	assert(root.Position == normalPosition and root.Size == normalSize and editor.ActiveDocument == document
+		and cf.CursorX == 13 and cf.CursorY == 72, "closing the keyboard preserves window geometry and the edit location")
+	editor.CloseFind()
+	editor.CloseDocument(document)
+	editor.SelectDocument(other)
+	input.OnScreenKeyboardPosition, input.OnScreenKeyboardSize = nil, nil
+	flushTasks()
+	print("PASS: mobile editor keyboard layout, preserved input and edits, live bounds, caret tracking, find and dismiss")
+end
 print(
 	"PASS: actual editor centering, small-screen fit, tab/toolbar order, compact find/replace expansion, clipping and status-bar separation"
 )
