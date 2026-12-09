@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/dex-cover.png" width="760" alt="Dex Explorer">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/dex-cover.png">
+    <img src="docs/dex-cover-light.png" width="760" alt="Dex Explorer">
+  </picture>
 </p>
 
 <p align="center">An in-game Explorer for Roblox</p>
