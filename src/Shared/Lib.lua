@@ -6418,7 +6418,7 @@ local function CreateModule()
 			local lines = obj.Lines
 			local stopDrag
 
-			codeFrame.InputBegan:Connect(function(input)
+			local function BeginSelection(input: InputObject, tap: boolean): ()
 				if
 					input.UserInputType == Enum.UserInputType.MouseButton1
 					or input.UserInputType == Enum.UserInputType.Touch
@@ -6464,6 +6464,14 @@ local function CreateModule()
 						obj.SelectionRange = { { -1, -1 }, { -1, -1 } }
 						obj:MoveCursor(selX, selY)
 						obj.FloatCursorX = selX
+					end
+
+					if tap then
+						if span then span(selX, selY, pointer.X, pointer.Y) end
+						obj:SetCopyableSelection()
+						obj:Refresh()
+						if onClick then onClick() end
+						return
 					end
 
 					local function updateSelection()
@@ -6559,6 +6567,75 @@ local function CreateModule()
 					else
 						obj:Refresh()
 					end
+				end
+			end
+
+			local function BeginTouch(touch: InputObject): ()
+				if obj.CancelTouchSelection then
+					obj.CancelTouchSelection()
+					return
+				end
+				local inputService = service.UserInputService
+				local origin = touch.Position
+				if obj.CanStartTouch and not obj.CanStartTouch(origin.X, origin.Y) then return end
+				local axis, scroll, unit, index, last
+				local moved, ended, another, focus
+				local function Stop(): ()
+					obj.CancelTouchSelection = nil
+					obj.TouchScrolling = false
+					moved:Disconnect()
+					ended:Disconnect()
+					another:Disconnect()
+					if focus then focus:Disconnect() end
+				end
+				local function Update(position: Vector3): ()
+					if not axis then
+						local dx, dy = position.X - origin.X, position.Y - origin.Y
+						if dx ^ 2 + dy ^ 2 <= 49 then return end
+						axis = if math.abs(dy) >= math.abs(dx) then "Y" else "X"
+						scroll = if axis == "Y" then obj.ScrollV else obj.ScrollH
+						local view = Apps.CodeViewport
+						unit = if axis == "Y" then obj.FontSize else view.ColumnWidth(obj)
+						last, index = origin[axis], scroll.Index
+						obj.TouchScrolling = true
+						obj.TouchScrollRevision = (obj.TouchScrollRevision or 0) + 1
+					end
+					local current = position[axis]
+					index = math.clamp(index + (last - current) / unit, 0, math.max(0, scroll.TotalSpace - scroll.VisibleSpace))
+					last = current
+					local target = math.round(index)
+					if target ~= scroll.Index then scroll:ScrollTo(target) end
+				end
+				obj.CancelTouchSelection = Stop
+				moved = Main.TrackSignal(inputService.InputChanged, function(input)
+					if input == touch then Update(input.Position) end
+				end)
+				ended = Main.TrackSignal(inputService.InputEnded, function(input)
+					if input ~= touch then return end
+					if input.UserInputState == Enum.UserInputState.Cancel then
+						Stop()
+						return
+					end
+					local point = input.Position
+					Update(point)
+					Stop()
+					if not axis and Apps.EditorHitTest.Contains(codeFrame, point.X, point.Y) then
+						BeginSelection(input, true)
+					end
+				end)
+				another = Main.TrackSignal(inputService.InputBegan, function(input)
+					if input.UserInputType == Enum.UserInputType.Touch and input ~= touch then Stop() end
+				end)
+				if inputService.WindowFocusReleased then
+					focus = Main.TrackSignal(inputService.WindowFocusReleased, Stop)
+				end
+			end
+
+			codeFrame.InputBegan:Connect(function(input)
+				if obj.TouchScrollEnabled and input.UserInputType == Enum.UserInputType.Touch then
+					BeginTouch(input)
+				else
+					BeginSelection(input, false)
 				end
 			end)
 		end

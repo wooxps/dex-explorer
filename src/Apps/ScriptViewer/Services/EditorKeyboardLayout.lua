@@ -58,11 +58,15 @@ local function CreateModule()
 			end
 
 			local function QueueCaret(): ()
-				if caretQueued then return end
+				if caretQueued or codeFrame.TouchScrolling then return end
 				caretQueued = true
+				local scrollRevision = codeFrame.TouchScrollRevision
 				task.defer(function()
 					caretQueued = false
-					if Main.Alive and window:IsVisible() and not window.Minimized then RevealCaret() end
+					if Main.Alive and window:IsVisible() and not window.Minimized
+						and scrollRevision == codeFrame.TouchScrollRevision and not codeFrame.TouchScrolling then
+						RevealCaret()
+					end
 				end)
 			end
 

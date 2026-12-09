@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "be756111ab9fef724e94",
+  "release": "6d799825ea8b0774820d",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -804,9 +804,9 @@
       "sha256": "a2e46852470501d35e3f4cd762402201a64bcdd494595377363f1eb4fac10e67"
     },
     "src/Apps/ScriptViewer/Components/EditorContextMenu.lua": {
-      "bytes": 8147,
-      "checksum": 2330302206,
-      "sha256": "cb053a47ac7958dcf7fdf19e6ee1a9a84c1fa88e56339cb6a7755e82206d856f"
+      "bytes": 8277,
+      "checksum": 2748170730,
+      "sha256": "db47fcbac5599597bbeb95001b3a69e2fbe5a9f2cbe0c90c274d833ca07e83fd"
     },
     "src/Apps/ScriptViewer/Components/EditorDocumentationText.lua": {
       "bytes": 2235,
@@ -864,9 +864,9 @@
       "sha256": "ce8aef45905b3d6bc7601f05506de4cf4231b6fd3a0c6fdd81971840bd3f7546"
     },
     "src/Apps/ScriptViewer/ScriptViewer.lua": {
-      "bytes": 55237,
-      "checksum": 1998574891,
-      "sha256": "9cd4f9c524ef1bec0d18a8d2da9ede7918630c06bf378e3595f95bc2b9396262"
+      "bytes": 55577,
+      "checksum": 762399240,
+      "sha256": "d75c46ff801da772c35b654b45bd4f9d95300a5a3e77ca1ec577be45c7176bc2"
     },
     "src/Apps/ScriptViewer/Services/EditorApiDocumentation.lua": {
       "bytes": 5826,
@@ -909,9 +909,9 @@
       "sha256": "728f62554140015570417a0f6e73c6e39148eafbdc70fe4ec122dbc8e798557d"
     },
     "src/Apps/ScriptViewer/Services/EditorKeyboardLayout.lua": {
-      "bytes": 7360,
-      "checksum": 2039239452,
-      "sha256": "5de5743f624d79f09cdb11f9b535f2def75320098880ef97c74a948041d351c5"
+      "bytes": 7547,
+      "checksum": 941527529,
+      "sha256": "19b046cbd3825faf1f0f408e298f7a276b8eaed721cd6f0641b311ebe9821c09"
     },
     "src/Apps/ScriptViewer/Services/EditorLanguage.lua": {
       "bytes": 56729,
@@ -1019,9 +1019,9 @@
       "sha256": "5a30e4e2589465cdd57c0aa58562ff3f57dc3ca0d41bbe379a8ca814c1e7aac0"
     },
     "src/Shared/Lib.lua": {
-      "bytes": 346097,
-      "checksum": 2833343433,
-      "sha256": "ed44100716926860f0d2b17513ca2236cdbd3d896c60daaa1d4c70ab712bde66"
+      "bytes": 348883,
+      "checksum": 3281765244,
+      "sha256": "816f8101d04366c351bdcec592bef24490558341824d0f37149b48eab2beba94"
     },
     "src/Shared/LoadingSplash.lua": {
       "bytes": 9123,

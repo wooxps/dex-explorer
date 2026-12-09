@@ -274,6 +274,14 @@ do
 	cf:MoveCursor(13, 72)
 	flushTasks()
 	assert(cf.ViewY > 2, "a moved caret becomes visible again")
+	cf:MoveCursor(13, 71)
+	cf.ScrollV:ScrollTo(2)
+	cf.TouchScrollRevision = (cf.TouchScrollRevision or 0) + 1
+	flushTasks()
+	assert(cf.ViewY == 2, "a newly started swipe cancels an already queued caret scroll")
+	cf:MoveCursor(13, 72)
+	flushTasks()
+	assert(cf.ViewY > 2, "the next edit can reveal the caret after browsing")
 
 	gui.ViewportSize = Vector2.new(840, 176)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Fire()

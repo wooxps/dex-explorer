@@ -294,6 +294,7 @@ local function CreateModule()
 			status.TextColor3 = isError and Color3.fromRGB(255, 125, 125) or theme.PlaceholderText
 		end
 		codeFrame = Lib.CodeFrame.new()
+		codeFrame.TouchScrollEnabled = true
 		codeFrame.Frame.Parent = content
 		codeFrame.Frame.BackgroundTransparency = 0
 		skin.Apply(codeFrame)
@@ -334,6 +335,12 @@ local function CreateModule()
 		window.OnActivate:Connect(fitWindow)
 		window.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitWindow)
 		ScriptViewer.CodeFrame = codeFrame
+		local function CancelEditorTouch(): ()
+			if codeFrame.CancelTouchSelection then codeFrame.CancelTouchSelection() end
+		end
+		Main.TrackSignal(window.OnDeactivate, CancelEditorTouch)
+		Main.TrackSignal(window.OnMinimize, CancelEditorTouch)
+		Main.AddCleanup(CancelEditorTouch)
 		local globalSearchView, globalSearchSession
 		local function layout()
 			local top = if compactKeyboard then 34 else skin.TabHeight
@@ -432,6 +439,7 @@ local function CreateModule()
 			if ScriptViewer.CancelDefinitionNavigation then
 				ScriptViewer.CancelDefinitionNavigation()
 			end
+			CancelEditorTouch()
 			active = doc
 			PreviousScr = doc.script
 			ScriptViewer.ActiveScript = doc.script

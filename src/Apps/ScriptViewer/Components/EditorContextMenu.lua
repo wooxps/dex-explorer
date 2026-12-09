@@ -251,9 +251,11 @@ local function CreateModule()
 			return true
 		end
 		Main.TrackSignal(service.UserInputService.TouchLongPress, function(points, state)
-			if state == Enum.UserInputState.Begin and #points == 1 then
+			if state == Enum.UserInputState.Begin and #points == 1 and not cf.TouchScrolling then
 				local point = points[1]
-				viewer.OpenEditorContextMenu(point.X, point.Y, false)
+				if viewer.OpenEditorContextMenu(point.X, point.Y, false) and cf.CancelTouchSelection then
+					cf.CancelTouchSelection()
+				end
 			end
 		end)
 		Main.TrackSignal(service.UserInputService.InputBegan, function(input)
@@ -281,6 +283,7 @@ local function CreateModule()
 			end
 		end)
 		viewer.CanOpenEditorContextMenuAt = canOpen
+		cf.CanStartTouch = canOpen
 	end
 	return Context
 end

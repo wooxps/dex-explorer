@@ -462,6 +462,85 @@ do
 	assert(editor.CaptureClipboardPacket().Text == "café_name = 1\nre", "Shift-drag continues extending the same anchor")
 	assert(rebuilt == 0, "moving or extending the caret reuses the document line index")
 	Apps.EditorDocument.Create = createDocument
+	do
+		local previousV, previousH = cf.ScrollV, cf.ScrollH
+		cf.ScrollV = {
+			Index = 0, TotalSpace = 120, VisibleSpace = 12,
+			ScrollTo = function(self, row) self.Index, cf.ViewY = row, row end,
+		}
+		cf.ScrollH = {
+			Index = 0, TotalSpace = 150, VisibleSpace = 55,
+			ScrollTo = function(self, column) self.Index, cf.ViewX = column, column end,
+		}
+		cf:SetText(("local " .. ("name"):rep(30) .. " = true\n"):rep(119))
+		cf.ViewX, cf.ViewY = 0, 0
+		cf:MoveCursor(0, 0)
+		cf.SelectionRange = { { 0, 0 }, { 3, 0 } }
+		local selection = cf.SelectionRange
+		local editBox = cf.GuiElems.EditBox
+		local originX = lines.AbsolutePosition.X + 100
+		local originY = lines.AbsolutePosition.Y + 6 * cf.FontSize
+		local function start()
+			local touch = {
+				UserInputType = Enum.UserInputType.Touch,
+				UserInputState = Enum.UserInputState.Begin,
+				Position = Vector2.new(originX, originY),
+			}
+			user.InputBegan:Fire(touch, true)
+			lines.InputBegan:Fire(touch)
+			return touch
+		end
+		local function update(touch, x, y)
+			touch.Position = Vector2.new(originX + x, originY + y)
+			user.InputChanged:Fire(touch, true)
+		end
+		local function release(touch, state)
+			touch.UserInputState = state or Enum.UserInputState.End
+			user.InputEnded:Fire(touch, true)
+		end
+		editBox:ReleaseFocus()
+		local swipe = start()
+		update(swipe, 1, -4 * cf.FontSize)
+		assert(cf.ViewY == 4 and cf.ViewX == 0 and cf.TouchScrolling, "dragging upward scrolls through the script")
+		release(swipe)
+		assert(user:GetFocusedTextBox() == nil and cf.CursorY == 0 and cf.SelectionRange == selection,
+			"scrolling can browse without opening the keyboard or changing the selection")
+
+		editBox:CaptureFocus()
+		swipe = start()
+		update(swipe, -5 * Apps.CodeViewport.ColumnWidth(cf), 2)
+		release(swipe)
+		assert(cf.ViewX == 5 and cf.ViewY == 4 and user:GetFocusedTextBox() == editBox,
+			"horizontal swipes scroll long lines and leave keyboard focus alone")
+		swipe = start()
+		update(swipe, 0, 3 * cf.FontSize)
+		release(swipe)
+		assert(cf.ViewY == 1 and not cf.TouchScrolling and cf.CursorY == 0,
+			"scrolling back changes only the viewport")
+		editBox:ReleaseFocus()
+
+		local tap = start()
+		update(tap, 1, 1)
+		assert(user:GetFocusedTextBox() == nil, "a small movement is still waiting for tap release")
+		release(tap)
+		assert(user:GetFocusedTextBox() == editBox and cf.CursorY == cf.ViewY + 6,
+			"tapping after a swipe places the caret in the scrolled text")
+		editBox:ReleaseFocus()
+
+		local cancelled = start()
+		release(cancelled, Enum.UserInputState.Cancel)
+		assert(user:GetFocusedTextBox() == nil and not cf.CancelTouchSelection, "cancelled touch does not focus the editor")
+		local hold = start()
+		user.TouchLongPress:Fire({ hold.Position }, Enum.UserInputState.Begin)
+		assert(editor.EditorContextMenu.Shown, "long press still opens the editor menu")
+		release(hold)
+		assert(editor.EditorContextMenu.Shown and user:GetFocusedTextBox() == nil,
+			"finishing a long press does not tap through the menu")
+		editor.CloseEditorContextMenu()
+		cf.ScrollV, cf.ScrollH = previousV, previousH
+		cf.ViewX, cf.ViewY = 0, 0
+		print("PASS: mobile editor touch panning, tap focus, preserved caret, and long-press menu")
+	end
 	service.RunService = oldRun
 	cf.GuiElems.LinesFrame = oldLines
 	Main.Mouse.X, Main.Mouse.Y = oldX, oldY
