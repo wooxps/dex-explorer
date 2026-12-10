@@ -144,3 +144,67 @@ end
 print(
 	"PASS: visible search spans, measured byte ranges, active selection layering, retained widgets and scrollbar marker cleanup"
 )
+
+do
+	local advance = 7.125
+	local originalMeasure = service.TextService.GetTextSize
+	service.TextService.GetTextSize = function(_, text: string, size: number): Vector2
+		return Vector2.new(math.round(#text * advance), size)
+	end
+	local word = "PromptGamePassPurchaseFinished"
+	local prefix = string.rep(" ", 28)
+	local first, last = #prefix, #prefix + #word
+	local line = prefix .. word .. string.rep(" + 1", 30)
+	cf.Lines = { line, line }
+	cf.Text = table.concat(cf.Lines, "\n")
+	cf.MaxTextCols = #line
+	cf.GeometryFontSize = nil
+	cf.ViewY = 0
+	cf.CursorX, cf.CursorY = first, 0
+	cf.SelectionRange = { { first, 0 }, { first, 0 } }
+	cf.AdditionalSelections = {}
+	cf.UpdateCursor = actualCursorUpdate
+	cf.HighlightOccurrences = true
+	cf:ResetFolds()
+	frame.Size = UDim2.fromOffset(520, 98)
+
+	for _, scrollColumn in { 0, 19 } do
+		cf.ViewX = scrollColumn
+		cf.SearchVisible = false
+		cf.CursorX = first
+		cf.SelectionRange = { { first, 0 }, { first, 0 } }
+		cf:UpdateView()
+		funcs.Refresh(cf, syntax)
+		local current, other = cf.LineFrames[1], cf.LineFrames[2]
+		local startColumn = if scrollColumn == 0 then 0 else 18
+		local labelX = if scrollColumn == 0 then 0 else -7
+		local left = labelX + math.round((first - startColumn) * advance)
+		local right = labelX + math.round((last - startColumn) * advance)
+		assert(current.Label.Position.X.Offset == labelX, "cropped text anchors at the visible glyph run")
+		assert(current.Label.Size.X.Offset == -labelX, "cropped text still reaches the viewport's right edge")
+		local occurrence = current.WordMatches:FindFirstChild("1")
+		assert(
+			occurrence.Position.X.Offset == left and occurrence.Size.X.Offset == right - left,
+			"long identifiers get an occurrence highlight matching both rendered ends"
+		)
+		assert(cf.GuiElems.Cursor.Position.X.Offset == cf.GutterWidth + left, "caret starts at the same glyph")
+		assert(cf.GuiElems.Cursor.Size.Y.Offset == cf.FontSize, "caret stays inside its row")
+		local hit = funcs.ScreenToEditorPoint(cf, lines.AbsolutePosition.X + left, lines.AbsolutePosition.Y)
+		assert(hit == first, "clicking the glyph boundary returns the same insertion column")
+
+		cf.SearchVisible = true
+		cf.SearchActiveIndex = 1
+		cf.SearchMatches = Apps.EditorFindModel.Search(cf.Text, word).Matches
+		cf.CursorX = last
+		cf.SelectionRange = { { first, 0 }, { last, 0 } }
+		funcs.Refresh(cf, syntax)
+		local selected, match = current.SelectionHighlight, other.SearchMatches:FindFirstChild("1")
+		assert(selected.Visible and selected.Position.X.Offset == left and selected.Size.X.Offset == right - left)
+		assert(match.Position.X.Offset == left and match.Size.X.Offset == right - left)
+		assert(cf.GuiElems.Cursor.Position.X.Offset == cf.GutterWidth + right, "active Find selection ends at its caret")
+		funcs.Refresh(cf, syntax)
+		assert(other.Label.Size.X.Offset == -labelX, "cached redraw keeps the full width of the cropped label")
+	end
+	service.TextService.GetTextSize = originalMeasure
+end
+print("PASS: fractional font advances align caret, occurrence highlights and Find with the rendered text while scrolling")

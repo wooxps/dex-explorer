@@ -2,6 +2,8 @@
 
 local Settings, Apps, Main, service
 
+type LineGeometry = { Bytes: { number }, Pixels: { number }, Text: string, Width: number }
+
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
@@ -22,7 +24,7 @@ local function CreateModule()
 			self.LineGeometryOrder = {}
 			self.LineGeometrySlot = 1
 			self.GlyphWidthCount = 0
-			self.AsciiWidths = {}
+			self.CodeAdvance = nil
 		end
 		local width = cache[text]
 		if width == nil then
@@ -44,11 +46,21 @@ local function CreateModule()
 		end
 		return width
 	end
-	function View.ColumnWidth(self)
-		return math.max(1, measured(self, "M"))
+	local function MeasureCodeAdvance(self: any): number
+		local short = string.rep("M", 64)
+		local long = string.rep("M", 576)
+		local advance = (measured(self, long) - measured(self, short)) / (#long - #short)
+		return if advance >= 1 and advance <= self.FontSize then advance else math.max(1, measured(self, "M"))
 	end
-	function View.LineGeometry(self, row)
-		measured(self, "")
+	function View.ColumnWidth(self: any): number
+		if not self.CodeAdvance or self.GeometryFontSize ~= self.FontSize then
+			measured(self, "")
+			self.CodeAdvance = MeasureCodeAdvance(self)
+		end
+		return self.CodeAdvance
+	end
+	function View.LineGeometry(self: any, row: number): LineGeometry
+		local advance = View.ColumnWidth(self)
 		local text = self.Lines[row + 1] or ""
 		local cached = self.LineGeometryCache[text]
 		if cached then
@@ -57,28 +69,22 @@ local function CreateModule()
 		local geometry = { Bytes = { 0 }, Pixels = { 0 }, Text = text, Width = 0 }
 		local bytes, pixels = geometry.Bytes, geometry.Pixels
 		local position = 1
-		local function append(first, last)
-			geometry.Width += measured(self, text:sub(first, last))
+		local function append(first: number, last: number): ()
+			local byte = text:byte(first)
+			geometry.Width += if first == last and byte >= 32 and byte <= 126
+				then advance
+				else measured(self, text:sub(first, last))
 			bytes[#bytes + 1] = last
 			pixels[#pixels + 1] = geometry.Width
 		end
 		if not text:find("[^ -~]") then
-			local ascii = self.AsciiWidths
 			bytes = table.create(#text + 1)
 			pixels = table.create(#text + 1)
 			bytes[1], pixels[1] = 0, 0
-			local width = 0
 			for i = 1, #text do
-				local byte = text:byte(i)
-				local advance = ascii[byte]
-				if advance == nil then
-					advance = measured(self, string.char(byte))
-					ascii[byte] = advance
-				end
-				width += advance
-				bytes[i+1], pixels[i+1] = i, width
+				bytes[i + 1], pixels[i + 1] = i, i * advance
 			end
-			geometry.Bytes, geometry.Pixels, geometry.Width = bytes, pixels, width
+			geometry.Bytes, geometry.Pixels, geometry.Width = bytes, pixels, #text * advance
 			position = #text + 1
 		elseif utf8.graphemes then
 			local valid = pcall(function()
@@ -110,7 +116,7 @@ local function CreateModule()
 		self.LineGeometrySlot = slot % geometryLimit + 1
 		return geometry
 	end
-	local function floorIndex(values, value)
+	local function FloorIndex(values: { number }, value: number): number
 		local first, last = 1, #values
 		while first < last do
 			local middle = math.ceil((first + last) / 2)
@@ -122,18 +128,30 @@ local function CreateModule()
 		end
 		return first
 	end
-	function View.GetColumnPixelX(self, column, row)
-		local geometry = View.LineGeometry(self, row)
-		return geometry.Pixels[floorIndex(geometry.Bytes, math.clamp(column, 0, #geometry.Text))]
+	local function ColumnPixel(geometry: LineGeometry, column: number): number
+		return geometry.Pixels[FloorIndex(geometry.Bytes, column)]
 	end
-	function View.GetPixelColumn(self, pixel, row)
-		local geometry = View.LineGeometry(self, row)
+	local function LineViewport(geometry: LineGeometry, scroll: number): (number, number)
+		if scroll == 0 then
+			return 1, 0
+		end
+		local first = FloorIndex(geometry.Pixels, scroll)
+		local start = geometry.Pixels[first]
+		return first, start - math.round(start - scroll)
+	end
+	local function NearestColumn(geometry: LineGeometry, pixel: number): number
 		local pixels = geometry.Pixels
-		local index = floorIndex(pixels, math.max(0, pixel))
+		local index = FloorIndex(pixels, pixel)
 		if index < #pixels and pixel - pixels[index] > (pixels[index + 1] - pixels[index]) / 2 then
 			index += 1
 		end
 		return geometry.Bytes[index]
+	end
+	function View.GetColumnPixelX(self: any, column: number, row: number): number
+		return ColumnPixel(View.LineGeometry(self, row), column)
+	end
+	function View.GetPixelColumn(self: any, pixel: number, row: number): number
+		return NearestColumn(View.LineGeometry(self, row), pixel)
 	end
 	function View.ScrollPixelX(self)
 		return math.round(self.ViewX * View.ColumnWidth(self))
@@ -141,22 +159,22 @@ local function CreateModule()
 	function View.ScreenToEditorPoint(self, x, y, glyph)
 		local lines = self.GuiElems.LinesFrame or self.Frame.Lines or self.Frame
 		local display = self.ViewY + math.floor((y - lines.AbsolutePosition.Y) / self.FontSize)
-		local pixel = x - lines.AbsolutePosition.X + View.ScrollPixelX(self)
+		local source = View.Model(self).display[display + 1]
+		if glyph and not source then
+			return nil
+		end
+		local row = if source then source - 1 else View.DisplayToSource(self, math.max(0, display))
+		row = math.clamp(row, 0, math.max(0, #self.Lines - 1))
+		local geometry = View.LineGeometry(self, row)
+		local _, origin = LineViewport(geometry, View.ScrollPixelX(self))
+		local pixel = x - lines.AbsolutePosition.X + origin
 		if glyph then
-			local source = View.Model(self).display[display + 1]
-			if not source then
-				return nil
-			end
-			local row = source - 1
-			local geometry = View.LineGeometry(self, row)
 			if pixel < 0 or pixel >= geometry.Width then
 				return nil
 			end
-			return geometry.Bytes[floorIndex(geometry.Pixels, pixel)], row
+			return geometry.Bytes[FloorIndex(geometry.Pixels, pixel)], row
 		end
-		local row = View.DisplayToSource(self, math.max(0, display))
-		row = math.clamp(row, 0, math.max(0, #self.Lines - 1))
-		return View.GetPixelColumn(self, pixel, row), row
+		return NearestColumn(geometry, pixel), row
 	end
 	function View.UpdateCursor(self, input)
 		if input then
@@ -164,12 +182,13 @@ local function CreateModule()
 		end
 		self.CursorY = math.clamp(self.CursorY, 0, math.max(0, #self.Lines - 1))
 		local geometry = View.LineGeometry(self, self.CursorY)
-		local index = floorIndex(geometry.Bytes, math.clamp(self.CursorX, 0, #geometry.Text))
+		local index = FloorIndex(geometry.Bytes, self.CursorX)
 		self.CursorX = geometry.Bytes[index]
 		self:RevealSourceLine(self.CursorY)
 		local display = View.SourceToDisplay(self, self.CursorY)
 		local lines = self.GuiElems.LinesFrame or self.Frame.Lines or self.Frame
-		local x = math.round(geometry.Pixels[index] - View.ScrollPixelX(self))
+		local _, origin = LineViewport(geometry, View.ScrollPixelX(self))
+		local x = math.round(geometry.Pixels[index] - origin)
 		local y = display and (display - self.ViewY) * self.FontSize or -self.FontSize
 		local cursor = self.GuiElems.Cursor
 		local viewportWidth = lines.AbsoluteSize.X
@@ -181,17 +200,16 @@ local function CreateModule()
 			and y >= 0
 			and y < lines.AbsoluteSize.Y
 		if cursor.Visible then
-			local width = self.OverwriteMode
-					and math.max(
-						1,
-						(geometry.Pixels[index + 1] or geometry.Width + View.ColumnWidth(self)) - geometry.Pixels[index]
-					)
-				or 1
+			local width = 1
+			if self.OverwriteMode then
+				local nextPixel = geometry.Pixels[index + 1] or geometry.Width + View.ColumnWidth(self)
+				width = math.round(nextPixel - origin) - x
+			end
 			x = math.min(x, viewportWidth - 1)
 			cursor.Position = UDim2.fromOffset((self.GutterWidth or 0) + x, y)
 			cursor.Size = UDim2.fromOffset(
-				math.clamp(math.round(width), 1, viewportWidth - x),
-				math.min(self.FontSize + 2, lines.AbsoluteSize.Y - y)
+				math.clamp(width, 1, viewportWidth - x),
+				math.min(self.FontSize, lines.AbsoluteSize.Y - y)
 			)
 			self:CursorAnim(true)
 		end
@@ -364,8 +382,8 @@ local function CreateModule()
 		local used, index = 0, 1
 		local displayRows = math.max(1, #model.display)
 		while index <= #matches do
-			local line = floorIndex(starts, matches[index].Start)
-			local display = floorIndex(model.display, line)
+			local line = FloorIndex(starts, matches[index].Start)
+			local display = FloorIndex(model.display, line)
 			local pixel = (display - 1) * height // displayRows
 			local nextDisplay = ((pixel + 1) * displayRows + height - 1) // height + 1
 			local nextStart = starts[model.display[nextDisplay]]
@@ -408,7 +426,17 @@ local function CreateModule()
 		self.SearchMarkerModel = model
 		self.SearchMarkerHeight = height
 	end
-	local function drawLineText(self, frame, row, geometry, ranges, scroll, width, syntax)
+	local function DrawLineText(
+		self: any,
+		frame: any,
+		row: number,
+		geometry: LineGeometry,
+		ranges: { any },
+		first: number,
+		origin: number,
+		width: number,
+		syntax: any
+	): ()
 		local highlights = self:HighlightLine(row + 1)
 		local link = self.DefinitionLink
 		if link and link.Row ~= row then
@@ -435,7 +463,8 @@ local function CreateModule()
 				and paint.Highlights == highlights
 				and paint.Templates == self.RichTemplates
 				and paint.Syntax == syntax
-				and paint.Scroll == scroll
+				and paint.First == first
+				and paint.Origin == origin
 				and paint.Width == width
 			then
 				return
@@ -445,14 +474,14 @@ local function CreateModule()
 			paint.Highlights = highlights
 			paint.Templates = self.RichTemplates
 			paint.Syntax = syntax
-			paint.Scroll = scroll
+			paint.First = first
+			paint.Origin = origin
 			paint.Width = width
 			cache[frame] = paint
 		else
 			cache[frame] = nil
 		end
-		local first = floorIndex(geometry.Pixels, scroll)
-		local last = math.min(#geometry.Bytes, floorIndex(geometry.Pixels, scroll + width) + 1)
+		local last = math.min(#geometry.Bytes, FloorIndex(geometry.Pixels, origin + width) + 1)
 		local line = geometry.Text
 		local pieces = {}
 		local currentTemplate, underlined
@@ -499,8 +528,9 @@ local function CreateModule()
 			flush(geometry.Bytes[last])
 		end
 		local label = frame.Label
-		label.Position = UDim2.fromOffset(math.round(geometry.Pixels[first] - scroll), 0)
-		label.Size = UDim2.new(1, math.max(0, math.round(scroll - geometry.Pixels[first])), 0, self.FontSize)
+		local x = geometry.Pixels[first] - origin
+		label.Position = UDim2.fromOffset(x, 0)
+		label.Size = UDim2.new(1, -x, 1, 0)
 		local text = table.concat(pieces)
 		if label.Text ~= text then
 			label.Text = text
@@ -535,7 +565,9 @@ local function CreateModule()
 			local display = View.SourceToDisplay(self, row)
 			local frame = display and self.LineFrames[display - self.ViewY + 1]
 			if frame and self.RowLines[frame] == row + 1 then
-				drawLineText(self, frame, row, View.LineGeometry(self, row), ranges, scroll, width, self.LineSyntax)
+				local geometry = View.LineGeometry(self, row)
+				local first, origin = LineViewport(geometry, scroll)
+				DrawLineText(self, frame, row, geometry, ranges, first, origin, width, self.LineSyntax)
 			end
 		end
 		if previous and (not link or previous.Row ~= link.Row) then
@@ -575,12 +607,20 @@ local function CreateModule()
 		return "%f[%w_]" .. word .. "%f[^%w_]", #word
 	end
 
-	local function paintWordMatches(self, frame, geometry, row, pattern, wordLength, scroll, width)
+	local function PaintWordMatches(
+		self: any,
+		frame: Frame,
+		geometry: LineGeometry,
+		pattern: string?,
+		wordLength: number?,
+		origin: number,
+		width: number
+	): ()
 		local host = frame:FindFirstChild("WordMatches")
 		if
 			host
 			and host:GetAttribute("WordPattern") == pattern
-			and host:GetAttribute("WordScroll") == scroll
+			and host:GetAttribute("WordScroll") == origin
 			and host:GetAttribute("WordWidth") == width
 			and self.WordMatchGeometry
 			and self.WordMatchGeometry[frame] == geometry
@@ -588,14 +628,14 @@ local function CreateModule()
 			return
 		end
 		local used = 0
-		if pattern and width > 0 then
+		if pattern and wordLength and width > 0 then
 			local bytes, pixels = geometry.Bytes, geometry.Pixels
-			local first = math.max(1, bytes[floorIndex(pixels, scroll)] - wordLength + 2)
-			local last = bytes[floorIndex(pixels, scroll + width)] + 1
+			local first = math.max(1, bytes[FloorIndex(pixels, origin)] - wordLength + 2)
+			local last = bytes[FloorIndex(pixels, origin + width)] + 1
 			local from, to = geometry.Text:find(pattern, first)
-			while from and from <= last do
-				local x0 = math.max(0, math.round(View.GetColumnPixelX(self, from - 1, row) - scroll))
-				local x1 = math.min(width, math.round(View.GetColumnPixelX(self, to, row) - scroll))
+			while from and to and from <= last do
+				local x0 = math.max(0, math.round(ColumnPixel(geometry, from - 1) - origin))
+				local x1 = math.min(width, math.round(ColumnPixel(geometry, to) - origin))
 				if x1 > x0 then
 					if not host then
 						host = Instance.new("Frame")
@@ -626,7 +666,7 @@ local function CreateModule()
 			self.WordMatchGeometry = self.WordMatchGeometry or setmetatable({}, { __mode = "k" })
 			self.WordMatchGeometry[frame] = geometry
 			host:SetAttribute("WordPattern", pattern)
-			host:SetAttribute("WordScroll", scroll)
+			host:SetAttribute("WordScroll", origin)
 			host:SetAttribute("WordWidth", width)
 			for _, match in host:GetChildren() do
 				match.Visible = tonumber(match.Name) <= used
@@ -749,7 +789,6 @@ local function CreateModule()
 
 			lineFrame.Position = UDim2.fromOffset(0, (row - 1) * lineHeight)
 			lineFrame.Size = UDim2.new(1, 0, 0, lineHeight)
-			lineFrame.Label.Size = UDim2.new(1, 0, 0, lineHeight)
 			lineFrame.Label.TextSize = self.FontSize
 			lineFrame.Label.TextColor3 = self.Colors.Text
 			local number = self.NumberFrames[lineFrame]
@@ -826,7 +865,10 @@ local function CreateModule()
 			if number.Text ~= numberText then
 				number.Text = numberText
 			end
-			local lineText = self.Lines[relaY] or ""
+			local rowIndex = relaY - 1
+			local geometry = View.LineGeometry(self, rowIndex)
+			local firstGlyph, origin = LineViewport(geometry, scrollPixel)
+			local lineText = geometry.Text
 			local marks = 0
 			for _, mark in if sourceLine then self.SyntaxRanges or {} else {} do
 				local row = sourceLine - 1
@@ -845,8 +887,8 @@ local function CreateModule()
 					marker.ZIndex = 4
 					marker.Parent = lineFrame
 				end
-				local startX = View.GetColumnPixelX(self, first, row) - scrollPixel
-				local endX = View.GetColumnPixelX(self, last, row) - scrollPixel
+				local startX = ColumnPixel(geometry, first) - origin
+				local endX = ColumnPixel(geometry, last) - origin
 				local x = math.max(0, math.round(startX))
 				local width = math.min(hSize, math.round(math.max(startX + 4, endX))) - x
 				marker.Position = UDim2.new(0, x, 1, -1)
@@ -893,8 +935,9 @@ local function CreateModule()
 					whitespace = blankIndent
 				end
 				local count = 0
+				local advance = View.ColumnWidth(self)
 				for column = 0, whitespace - 4, 4 do
-					local x = math.round(measured(self, string.rep(" ", column)) - scrollPixel)
+					local x = math.round(column * advance - scrollPixel)
 					if x >= 0 and x < hSize then
 						count += 1
 						local key = tostring(count)
@@ -921,15 +964,14 @@ local function CreateModule()
 				guideHost:Destroy()
 			end
 
-			local geometry = View.LineGeometry(self, relaY - 1)
-			paintWordMatches(self, lineFrame, geometry, relaY - 1, wordPattern, wordLength, scrollPixel, hSize)
+			PaintWordMatches(self, lineFrame, geometry, wordPattern, wordLength, origin, hSize)
 			local searchHost = lineFrame:FindFirstChild("SearchMatches")
 			local searchCount = 0
 			if searchStarts and sourceLine then
 				local start = searchStarts[sourceLine]
 				local pixels, bytes = geometry.Pixels, geometry.Bytes
-				local firstVisible = start + bytes[floorIndex(pixels, math.max(0, scrollPixel - 1))]
-				local lastGlyph = math.min(#bytes, floorIndex(pixels, scrollPixel + hSize) + 1)
+				local firstVisible = start + bytes[FloorIndex(pixels, origin - 1)]
+				local lastGlyph = math.min(#bytes, FloorIndex(pixels, origin + hSize) + 1)
 				local lastVisible = start + bytes[lastGlyph]
 				local low, high = 1, #searchMatches + 1
 				while low < high do
@@ -947,13 +989,8 @@ local function CreateModule()
 						break
 					end
 					if index ~= self.SearchActiveIndex or not selectedSearch then
-						local from = View.GetColumnPixelX(
-							self,
-							math.clamp(match.Start - start, 0, #lineText),
-							relaY - 1
-						) - scrollPixel
-						local to = View.GetColumnPixelX(self, math.clamp(match.Finish - start, 0, #lineText), relaY - 1)
-							- scrollPixel
+						local from = ColumnPixel(geometry, match.Start - start) - origin
+						local to = ColumnPixel(geometry, match.Finish - start) - origin
 						if match.Start == match.Finish then
 							to = from + 1
 						end
@@ -993,7 +1030,6 @@ local function CreateModule()
 					end
 				end
 			end
-			local rowIndex = relaY - 1
 			local rectangles = lineFrame:FindFirstChild("ExtraSelections")
 			for index, range in ipairs(ranges) do
 				local a, b = range[1], range[2]
@@ -1018,10 +1054,12 @@ local function CreateModule()
 				rectangle.Visible = visible == true
 				if visible then
 					rectangle.BackgroundColor3 = self.Colors.SelectionBack
-					local from = rowIndex == a[2] and View.GetColumnPixelX(self, a[1], rowIndex) or 0
-					local to = rowIndex == b[2] and View.GetColumnPixelX(self, b[1], rowIndex) or scrollPixel + hSize
-					from = math.clamp(math.round(from - scrollPixel), 0, hSize)
-					to = math.clamp(math.round(to - scrollPixel), 0, hSize)
+					local from = if rowIndex == a[2]
+						then math.clamp(math.round(ColumnPixel(geometry, a[1]) - origin), 0, hSize)
+						else 0
+					local to = if rowIndex == b[2]
+						then math.clamp(math.round(ColumnPixel(geometry, b[1]) - origin), 0, hSize)
+						else hSize
 					rectangle.Position = UDim2.fromOffset(from, 0)
 					rectangle.Size = UDim2.new(0, math.max(0, to - from), 1, 0)
 				end
@@ -1036,7 +1074,7 @@ local function CreateModule()
 			for _, range in ipairs(self.AdditionalSelections or {}) do
 				local point = range.Caret or range[2]
 				if point and point[2] == rowIndex then
-					local x = math.round(View.GetColumnPixelX(self, point[1], rowIndex) - scrollPixel)
+					local x = math.round(ColumnPixel(geometry, point[1]) - origin)
 					if x >= 0 and x < hSize then
 						if not caretHost then
 							caretHost = Instance.new("Frame")
@@ -1068,7 +1106,7 @@ local function CreateModule()
 					end
 				end
 			end
-			drawLineText(self, lineFrame, rowIndex, geometry, ranges, scrollPixel, hSize, syntax)
+			DrawLineText(self, lineFrame, rowIndex, geometry, ranges, firstGlyph, origin, hSize, syntax)
 		end
 
 		for i = maxLines + 1, #self.LineFrames do
@@ -1100,7 +1138,7 @@ local function CreateModule()
 		local numberWidth = math.max(digits * fontWidth, math.ceil(measured(self, string.rep("9", digits))))
 		local leading = self.ReadOnlySnippet and 2 or fontWidth
 		local trailing = if self.ReadOnlySnippet then 8 elseif self.GutterWidthMinimum then 22 else 2 * fontWidth
-		local gutter = math.max(leading + numberWidth + trailing, self.GutterWidthMinimum or 0)
+		local gutter = math.ceil(math.max(leading + numberWidth + trailing, self.GutterWidthMinimum or 0))
 		self.GutterWidth = gutter
 		local model = View.Model(self)
 		local width = math.max(0, self.Frame.AbsoluteSize.X - gutter)
