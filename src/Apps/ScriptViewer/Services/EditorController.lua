@@ -340,7 +340,7 @@ local function CreateModule()
 		end
 		local preferredColumns = {}
 		local preferredDocument
-		function apply(result)
+		function apply(result: any, _reveal: boolean?): boolean
 			if result.Changed then
 				table.clear(preferredColumns)
 				if options.BeforeCommand then
@@ -364,7 +364,7 @@ local function CreateModule()
 					cf.AdditionalSelections[#cf.AdditionalSelections + 1] = ordered(a, c)
 				end
 			end
-			cf:MoveCursor(caret[1], caret[2])
+			cf:MoveCursor(caret[1], caret[2], result.Changed or _reveal)
 			cf:SetCopyableSelection()
 			cf:Refresh()
 			if options.AfterCommand then
@@ -1094,7 +1094,7 @@ local function CreateModule()
 				Caret = normalized[1].Caret,
 				Ranges = normalized,
 				Changed = false,
-			})
+			}, true)
 		end
 		local held = {}
 		local function repeatKey(key, action, canRepeat)

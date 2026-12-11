@@ -42,6 +42,8 @@ local function flushTextEvents()
 	end
 end
 setmetatable(box, propertyMetatable)
+cf.GuiElems.Cursor = Instance.new("Frame", cf.Frame)
+cf.CursorAnim = function() end
 setupEditBox(cf)
 local oldWrite, oldRead = deps.env.setclipboard, deps.env.getclipboard
 local copied

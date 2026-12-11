@@ -6353,7 +6353,6 @@ local function CreateModule()
 		}
 
 		local tweenService = service.TweenService
-		local lineTweens = {}
 
 		local function initBuiltIn()
 			local env = getfenv()
@@ -6386,11 +6385,13 @@ local function CreateModule()
 			editBox.Focused:Connect(function()
 				obj:ConnectEditBoxEvent()
 				obj.Editing = true
+				obj:CursorAnim(obj.GuiElems.Cursor.Visible)
 			end)
 
 			editBox.FocusLost:Connect(function()
 				obj:DisconnectEditBoxEvent()
 				obj.Editing = false
+				obj:CursorAnim(false)
 			end)
 
 			editBox:GetPropertyChangedSignal("Text"):Connect(function()
@@ -6697,17 +6698,6 @@ local function CreateModule()
 			editBox.Active = false
 			editBox.Text = ""
 			editBox.Parent = frame
-
-			lineTweens.Invis = tweenService:Create(
-				cursor,
-				TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-				{ BackgroundTransparency = 1 }
-			)
-			lineTweens.Vis = tweenService:Create(
-				cursor,
-				TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-				{ BackgroundTransparency = 0 }
-			)
 
 			elems.LinesFrame = linesFrame
 			elems.LineNumbersLabel = lineNumbersLabel
@@ -7044,13 +7034,14 @@ local function CreateModule()
 				cursorX = 0
 			end
 
-			self:ProcessTextChange(
-				singleRow and originalRow == cursorY + 1 and originalCount == #lines and originalRow or nil,
-				originalLine
-			)
 			self.CursorX = cursorX + #textLines[#textLines]
 			self.CursorY = cursorY + #textLines - 1
-			self:UpdateCursor()
+			self:ProcessTextChange(
+				singleRow and originalRow == cursorY + 1 and originalCount == #lines and originalRow or nil,
+				originalLine,
+				nil,
+				true
+			)
 		end
 
 		funcs.ScrollDelta = function(self, x, y)
@@ -7100,44 +7091,65 @@ local function CreateModule()
 			end
 		end
 
-		funcs.CursorAnim = function(self, on)
+		funcs.CursorAnim = function(self: any, on: boolean): ()
 			local cursor = self.GuiElems.Cursor
-			local animTime = tick()
-			self.LastAnimTime = animTime
-
-			if not on then
+			if self.CursorBlinkTask then
+				task.cancel(self.CursorBlinkTask)
+				self.CursorBlinkTask = nil
+			end
+			local tweens = self.CursorTweens
+			if tweens then
+				tweens.FadeOut:Cancel()
+				tweens.FadeIn:Cancel()
+			end
+			cursor.BackgroundTransparency = 0
+			if not on or not self.Editing or not self.Editable then
 				return
 			end
+			if not tweens then
+				tweens = {
+					FadeOut = tweenService:Create(
+						cursor,
+						TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+						{ BackgroundTransparency = 1 }
+					),
+					FadeIn = tweenService:Create(
+						cursor,
+						TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+						{ BackgroundTransparency = 0 }
+					),
+				}
+				self.CursorTweens = tweens
+			end
 
-			lineTweens.Invis:Cancel()
-			lineTweens.Vis:Cancel()
-			cursor.BackgroundTransparency = 0
-
-			coroutine.wrap(function()
-				while self.Editable do
-					Lib.FastWait(0.5)
-					if self.LastAnimTime ~= animTime then
-						return
+			local function Active(): boolean
+				return Main.Alive and self.Editing and self.Editable and cursor.Parent ~= nil and cursor.Visible
+			end
+			self.CursorBlinkTask = task.delay(0.5, function()
+				while Active() do
+					tweens.FadeOut:Play()
+					task.wait(0.4)
+					if not Active() then
+						break
 					end
-					lineTweens.Invis:Play()
-					Lib.FastWait(0.4)
-					if self.LastAnimTime ~= animTime then
-						return
-					end
-					lineTweens.Vis:Play()
-					Lib.FastWait(0.2)
+					tweens.FadeIn:Play()
+					task.wait(0.7)
 				end
-			end)()
+				self.CursorBlinkTask = nil
+			end)
 		end
 
-		funcs.MoveCursor = function(self, x, y)
+		funcs.MoveCursor = function(self: any, x: number, y: number, _reveal: boolean?): ()
 			self.CursorX = x
 			self.CursorY = y
 			self:UpdateCursor()
-			self:JumpToCursor()
+			self:JumpToCursor(_reveal)
 		end
 
-		funcs.JumpToCursor = function(self)
+		funcs.JumpToCursor = function(self: any, _reveal: boolean?): ()
+			if _reveal then
+				Apps.CodeViewport.RevealCaret(self)
+			end
 			self:Refresh()
 		end
 
@@ -7387,9 +7399,19 @@ local function CreateModule()
 			return Apps.CodeViewport.UpdateView(self)
 		end
 
-		funcs.ProcessTextChange = function(self, changedRow, previousLine, newSource)
-			local source = newSource or table.concat(self.Lines, "\n")
+		funcs.ProcessTextChange = function(
+			self: any,
+			_changedRow: number?,
+			_previousLine: string?,
+			_newSource: string?,
+			_reveal: boolean?
+		): ()
+			local changedRow, previousLine = _changedRow, _previousLine
+			local source = _newSource or table.concat(self.Lines, "\n")
 			if self.ProcessedText == source then
+				if _reveal then
+					self:JumpToCursor(true)
+				end
 				return
 			end
 			local maxCols = self.MaxTextCols
@@ -7415,6 +7437,9 @@ local function CreateModule()
 			self.PreviousText, self.ChangedTextRow = changedRow and self.Text, changedRow
 			self.Text = source
 			self:PreHighlight(changedRow)
+			if _reveal then
+				Apps.CodeViewport.RevealCaret(self)
+			end
 			self:Refresh()
 		end
 

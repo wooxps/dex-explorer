@@ -297,7 +297,7 @@ assert(more,"More Colors callback")
 print("PASS: actual legacy picker palettes, repeated construction, selection outline and More Colors handoff")
 """]
 parts += ['local function makeActualEditorInput(frame)\n',
-          lib[lib.index('\t\t\tlocal editBox = Instance.new("TextBox")',lib.index('Lib.CodeFrame =')):lib.index('\n\t\t\tlineTweens.Invis =',lib.index('Lib.CodeFrame ='))],
+          lib[lib.index('\t\t\tlocal editBox = Instance.new("TextBox")',lib.index('Lib.CodeFrame =')):lib.index('\n\t\t\telems.LinesFrame =',lib.index('Lib.CodeFrame ='))],
           'return editBox\nend\n']
 parts += [(root / 'tests/editor_mock.luau').read_text(),
           lib[lib.index('\t\tfuncs.ResetSelection ='):lib.index('\t\tfuncs.ScrollDelta =')],
@@ -311,6 +311,7 @@ function funcs:UpdateView() end
 function funcs:MakeRichTemplates() end
 function funcs:PreHighlight() self.HighlightCount=(self.HighlightCount or 0)+1 end
 function funcs:Refresh() end
+function funcs:JumpToCursor() self:Refresh() end
 function funcs:UpdateCursor() self.CursorY=math.clamp(self.CursorY,0,#self.Lines-1) self.CursorX=math.clamp(self.CursorX,0,#self.Lines[self.CursorY+1]) end
 function funcs:MoveCursor(x,y) self.CursorX=x self.CursorY=y self:UpdateCursor() end
 function funcs:SetCopyableSelection() end
@@ -341,7 +342,7 @@ parts += ['do\n(function()\nlocal nativeMenuFixture='+luau_fixture(native_menu_f
 parts += ['do\n(function()\nlocal funcs={}\n',
           lib[lib.index('\t\tlocal function setupEditBox(obj)'):lib.index('\n\t\tlocal function makeFrame(obj)',lib.index('\t\tlocal function setupMouseSelection(obj)'))],
           lib[lib.index('\t\tfuncs.GetSelectionText = function(self)'):lib.index('\t\tfuncs.ResetSelection = function(self, norefresh)')],
-          lib[lib.index('\t\tfuncs.SetEditing = function(self, on, input)'):lib.index('\t\tfuncs.CursorAnim = function(self, on)')],
+          lib[lib.index('\t\tfuncs.SetEditing = function(self, on, input)'):lib.index('\t\tfuncs.CursorAnim =')],
           (root / 'tests/editor_clipboard.spec.luau').read_text(), 'end)()\nend\n']
 parts += ['do\nlocal static, inputService = {}, service.UserInputService\nlocal resizeCursorOwner, resizeDragOwner\n', """
 local assetRequests = 0
@@ -395,7 +396,15 @@ viewport=(root/'src/Apps/ScriptViewer/Components/CodeViewport.lua').read_text()
 parts += ['do\nlocal viewportModule=(function()\n'+viewport+'\nend)()\nviewportModule.InitDeps(deps)\nlocal funcs=viewportModule.Main()\n',
           lib[lib.index('\t\tfuncs.ConnectEditBoxEvent = function(self)',lib.index('Lib.CodeFrame =')):lib.index('\t\tfuncs.DisconnectEditBoxEvent = function(self)')],
           lib[lib.index('\t\tfuncs.UpdateCursor = function(self, input)',lib.index('Lib.CodeFrame =')):lib.index('\t\tlocal function lexLine(')],
-          (root / 'tests/editor_viewport.spec.luau').read_text(), (root/'tests/editor_geometry.spec.luau').read_text(encoding='utf-8'), (root/'tests/editor_find_render.spec.luau').read_text(encoding='utf-8'), 'end\n']
+          (root / 'tests/editor_viewport.spec.luau').read_text(), (root/'tests/editor_geometry.spec.luau').read_text(encoding='utf-8'), (root/'tests/editor_find_render.spec.luau').read_text(encoding='utf-8'),
+          lib[lib.index('\t\tfuncs.ResetSelection ='):lib.index('\t\tfuncs.ScrollDelta =')],
+          lib[lib.index('\t\tfuncs.MoveCursor ='):lib.index('\t\tfuncs.UpdateCursor =')],
+          lib[lib.index('\t\tfuncs.ProcessTextChange ='):lib.index('\t\tfuncs.MakeRichTemplates =')],
+          (root/'tests/editor_caret_follow.spec.luau').read_text(encoding='utf-8'), 'end\n']
+parts += ['do\nlocal funcs={}\n',
+          (root/'tests/editor_caret_blink.spec.luau').read_text(encoding='utf-8').replace(
+              'installCursorAnim()', lib[lib.index('\t\tfuncs.CursorAnim ='):lib.index('\t\tfuncs.MoveCursor =')]),
+          'end\n']
 parts += ['do local Explorer=Apps.Explorer local Properties={ComputeConflicts=function() end} local isa=game.IsA local getAttribute=game.GetAttribute local setAttribute=game.SetAttribute\n',
           properties[properties.index('\tProperties.SetProp = function'):properties.index('\n\tProperties.InitInputBox = function')],
           (root / 'tests/history_properties.spec.luau').read_text(), 'end\n']

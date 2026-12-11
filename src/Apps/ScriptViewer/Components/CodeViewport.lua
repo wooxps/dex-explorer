@@ -191,6 +191,7 @@ local function CreateModule()
 		local x = math.round(geometry.Pixels[index] - origin)
 		local y = display and (display - self.ViewY) * self.FontSize or -self.FontSize
 		local cursor = self.GuiElems.Cursor
+		local wasVisible = cursor.Visible
 		local viewportWidth = lines.AbsoluteSize.X
 		cursor.Visible = not self.ReadOnlySnippet
 			and display ~= nil
@@ -206,12 +207,50 @@ local function CreateModule()
 				width = math.round(nextPixel - origin) - x
 			end
 			x = math.min(x, viewportWidth - 1)
-			cursor.Position = UDim2.fromOffset((self.GutterWidth or 0) + x, y)
+			local position = UDim2.fromOffset((self.GutterWidth or 0) + x, y)
+			local moved = cursor.Position ~= position
+			cursor.Position = position
 			cursor.Size = UDim2.fromOffset(
 				math.clamp(width, 1, viewportWidth - x),
 				math.min(self.FontSize, lines.AbsoluteSize.Y - y)
 			)
-			self:CursorAnim(true)
+			if input or moved or not wasVisible then
+				self:CursorAnim(true)
+			end
+		elseif wasVisible then
+			self:CursorAnim(false)
+		end
+	end
+	function View.RevealCaret(self: any): ()
+		local lines = self.GuiElems.LinesFrame or self.Frame:FindFirstChild("Lines")
+		if not lines then
+			return
+		end
+		local row = self.CursorY
+		View.RevealSourceLine(self, row)
+		local display = View.SourceToDisplay(self, row)
+		local height = lines.AbsoluteSize.Y
+		if display and height > 0 then
+			local rows = math.max(1, math.floor(height / self.FontSize))
+			local first = math.clamp(self.ViewY, math.max(0, display - rows + 1), display)
+			if first ~= self.ViewY then
+				self.ScrollV:ScrollTo(first, true)
+				self.ViewY = self.ScrollV.Index
+			end
+		end
+		local width = lines.AbsoluteSize.X
+		if width <= 0 then
+			return
+		end
+		local geometry = View.LineGeometry(self, row)
+		local pixel = ColumnPixel(geometry, self.CursorX)
+		local _, origin = LineViewport(geometry, View.ScrollPixelX(self))
+		local x = math.round(pixel - origin)
+		if x < 0 or x > width then
+			local advance = View.ColumnWidth(self)
+			local first = if x < 0 then math.floor(pixel / advance) else math.ceil((pixel - width) / advance)
+			self.ScrollH:ScrollTo(first, true)
+			self.ViewX = self.ScrollH.Index
 		end
 	end
 	function View.Model(self)
