@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "60b7caf7780a5380719b",
+  "release": "fe42d0babd490cbddef6",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -469,9 +469,9 @@
       "sha256": "cf72838b0f20c25f2dd298926279477c5a8ca063ed16bf48442647f8a7a5ac29"
     },
     "src/Apps/Explorer/ExplorerQuickActions.lua": {
-      "bytes": 21393,
-      "checksum": 474964923,
-      "sha256": "5d54cdcf0c20b2312344df64e7bff15cc6c62a3962a52ed534399efae145ac4f"
+      "bytes": 21396,
+      "checksum": 1887659257,
+      "sha256": "75b619d3fcb18d778850a0894ebc2dbf021500517f99f5f4dcccb03d6b8e3d0c"
     },
     "src/Apps/Explorer/Hooks/TooltipActions.lua": {
       "bytes": 6587,

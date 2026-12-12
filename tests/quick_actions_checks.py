@@ -24,7 +24,7 @@ local function object(class,parent)
  function o:FindFirstChildOfClass(name) return self.Children[name] end
  return o
 end
-local Enum={ListenerType={Camera="Camera",ObjectPosition="ObjectPosition"},HighlightDepthMode={Occluded="Occluded"}}
+local Enum={ListenerType={Camera="Camera",ObjectPosition="ObjectPosition"},HighlightDepthMode={Occluded="Occluded",AlwaysOnTop="AlwaysOnTop"}}
 local Color3={fromRGB=function(...) return {...} end}
 local effects={}
 local Instance={new=function(class)
@@ -89,7 +89,7 @@ local touch=object("TouchTransmitter",root) select(touch) click("FIRE_TOUCHTRANS
 local prop=object("Part",workspace)
 select(prop) assert(context.Added.TOGGLE_HIGHLIGHT.Name=="Highlight") click("TOGGLE_HIGHLIGHT")
 local effect=effects[#effects] local ownedRoot=effect.Parent
-assert(effect.Adornee==prop and effect.DepthMode=="Occluded" and not effect.Archivable)
+assert(effect.Adornee==prop and effect.DepthMode=="AlwaysOnTop" and not effect.Archivable)
 assert(ownedRoot.Parent==workspace and Main.SelectionGeometryRoots[ownedRoot])
 select(prop) assert(context.Added.TOGGLE_HIGHLIGHT.Name=="Remove Highlight") click("TOGGLE_HIGHLIGHT")
 assert(effect.Destroyed and ownedRoot.Destroyed and not Main.SelectionGeometryRoots[ownedRoot])

@@ -121,7 +121,7 @@ local function CreateModule()
 		visual.FillTransparency = 0.82
 		visual.OutlineColor = visual.FillColor
 		visual.OutlineTransparency = 0
-		visual.DepthMode = Enum.HighlightDepthMode.Occluded
+		visual.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 		visual.Adornee = object
 		visual.Parent = highlightRoot
 		record.Visual = visual
