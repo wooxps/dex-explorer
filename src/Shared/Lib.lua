@@ -6342,16 +6342,6 @@ local function CreateModule()
 			["&"] = "&amp;",
 		}
 
-		local tabSub = "\205"
-		local tabReplacement = (" %s%s "):format(tabSub, tabSub)
-
-		local tabJumps = {
-			[("[^%s] %s"):format(tabSub, tabSub)] = 0,
-			[(" %s%s"):format(tabSub, tabSub)] = -1,
-			[("%s%s "):format(tabSub, tabSub)] = 2,
-			[("%s [^%s]"):format(tabSub, tabSub)] = 1,
-		}
-
 		local tweenService = service.TweenService
 
 		local function initBuiltIn()
@@ -6442,7 +6432,7 @@ local function CreateModule()
 					if obj.ScreenToEditorPoint then
 						selX, selY = obj:ScreenToEditorPoint(pointer.X, pointer.Y)
 					else
-						selX = math.min(#relativeLine, selX + obj:TabAdjust(selX, selY))
+						selX = math.min(#relativeLine, selX)
 					end
 
 					local handled, span, trackMove, onClick
@@ -6486,7 +6476,7 @@ local function CreateModule()
 						if obj.ScreenToEditorPoint then
 							sel2X, sel2Y = obj:ScreenToEditorPoint(pointer.X, pointer.Y)
 						else
-							sel2X = math.min(#relativeLine, sel2X + obj:TabAdjust(sel2X, sel2Y))
+							sel2X = math.min(#relativeLine, sel2X)
 						end
 
 						if span then
@@ -6728,7 +6718,7 @@ local function CreateModule()
 			return frame
 		end
 
-		funcs.GetSelectionText = function(self)
+		funcs.GetSelectionText = function(self: any): string
 			if not self:IsValidRange() then
 				return ""
 			end
@@ -6736,6 +6726,9 @@ local function CreateModule()
 			local selectionRange = self.SelectionRange
 			local selX, selY = selectionRange[1][1], selectionRange[1][2]
 			local sel2X, sel2Y = selectionRange[2][1], selectionRange[2][2]
+			if sel2Y < selY or sel2Y == selY and sel2X < selX then
+				selX, selY, sel2X, sel2Y = sel2X, sel2Y, selX, selY
+			end
 			local deltaLines = sel2Y - selY
 			local lines = self.Lines
 
@@ -6744,19 +6737,14 @@ local function CreateModule()
 			end
 
 			if deltaLines == 0 then
-				return self:ConvertText(lines[selY + 1]:sub(selX + 1, sel2X), false)
+				return string.sub(lines[selY + 1], selX + 1, sel2X)
 			end
 
-			local leftSub = lines[selY + 1]:sub(selX + 1)
-			local rightSub = lines[sel2Y + 1]:sub(1, sel2X)
-
-			local result = leftSub .. "\n"
-			for i = selY + 1, sel2Y - 1 do
-				result = result .. lines[i + 1] .. "\n"
-			end
-			result = result .. rightSub
-
-			return self:ConvertText(result, false)
+			local selected = table.create(deltaLines + 1)
+			selected[1] = string.sub(lines[selY + 1], selX + 1)
+			table.move(lines, selY + 2, sel2Y, 2, selected)
+			selected[deltaLines + 1] = string.sub(lines[sel2Y + 1], 1, sel2X)
+			return table.concat(selected, "\n")
 		end
 
 		funcs.SetCopyableSelection = function(self)
@@ -6827,10 +6815,7 @@ local function CreateModule()
 					end)
 				elseif keycode == keycodes.Left then
 					setupMove(keycodes.Left, function()
-						local line = self.Lines[self.CursorY + 1] or ""
-						self.CursorX = self.CursorX
-							- 1
-							- (line:sub(self.CursorX - 3, self.CursorX) == tabReplacement and 3 or 0)
+						self.CursorX -= 1
 						if self.CursorX < 0 then
 							self.CursorY = self.CursorY - 1
 							local line2 = self.Lines[self.CursorY + 1] or ""
@@ -6843,9 +6828,7 @@ local function CreateModule()
 				elseif keycode == keycodes.Right then
 					setupMove(keycodes.Right, function()
 						local line = self.Lines[self.CursorY + 1] or ""
-						self.CursorX = self.CursorX
-							+ 1
-							+ (line:sub(self.CursorX + 1, self.CursorX + 4) == tabReplacement and 3 or 0)
+						self.CursorX += 1
 						if self.CursorX > #line then
 							self.CursorY = self.CursorY + 1
 							self.CursorX = 0
@@ -6865,10 +6848,7 @@ local function CreateModule()
 						end
 
 						if not startRange then
-							local line = self.Lines[self.CursorY + 1] or ""
-							self.CursorX = self.CursorX
-								- 1
-								- (line:sub(self.CursorX - 3, self.CursorX) == tabReplacement and 3 or 0)
+							self.CursorX -= 1
 							if self.CursorX < 0 then
 								self.CursorY = self.CursorY - 1
 								local line2 = self.Lines[self.CursorY + 1] or ""
@@ -6896,9 +6876,7 @@ local function CreateModule()
 
 						if not endRange then
 							local line = self.Lines[self.CursorY + 1] or ""
-							local endCursorX = self.CursorX
-								+ 1
-								+ (line:sub(self.CursorX + 1, self.CursorX + 4) == tabReplacement and 3 or 0)
+							local endCursorX = self.CursorX + 1
 							local endCursorY = self.CursorY
 							if endCursorX > #line then
 								endCursorY = endCursorY + 1
@@ -6941,7 +6919,7 @@ local function CreateModule()
 			local selX, selY = selectionRange[1][1], selectionRange[1][2]
 			local sel2X, sel2Y = selectionRange[2][1], selectionRange[2][2]
 
-			if selX == -1 or (selX == sel2X and selY == sel2Y) then
+			if selX < 0 or sel2X < 0 or (selX == sel2X and selY == sel2Y) then
 				return false
 			end
 
@@ -6957,6 +6935,9 @@ local function CreateModule()
 			local lines = self.Lines
 			local selX, selY = range[1][1], range[1][2]
 			local sel2X, sel2Y = range[2][1], range[2][2]
+			if sel2Y < selY or sel2Y == selY and sel2X < selX then
+				selX, selY, sel2X, sel2Y = sel2X, sel2Y, selX, selY
+			end
 			local deltaLines = sel2Y - selY
 
 			if not lines[selY + 1] or not lines[sel2Y + 1] then
@@ -6967,9 +6948,12 @@ local function CreateModule()
 			local rightSub = lines[sel2Y + 1]:sub(sel2X + 1)
 			lines[selY + 1] = leftSub .. rightSub
 
-			local remove = table.remove
-			for i = 1, deltaLines do
-				remove(lines, selY + 2)
+			if deltaLines > 0 then
+				local count = #lines
+				table.move(lines, sel2Y + 2, count, selY + 2)
+				for i = count - deltaLines + 1, count do
+					lines[i] = nil
+				end
 			end
 
 			if range == self.SelectionRange then
@@ -7011,17 +6995,15 @@ local function CreateModule()
 				end
 				text = "\n" .. indent
 			end
-			text = text:gsub("\r\n", "\n")
-			text = self:ConvertText(text, true)
+			text = string.gsub(text, "\r\n?", "\n")
 
 			local textLines = text:split("\n")
-			local insert = table.insert
+			if #textLines > 1 then
+				table.move(lines, cursorY + 2, #lines, cursorY + #textLines + 1)
+			end
 
 			for i = 1, #textLines do
 				local linePos = cursorY + i
-				if i > 1 then
-					insert(lines, linePos, "")
-				end
 
 				local textLine = textLines[i]
 				local newBefore = (i == 1 and before or "")
@@ -7047,28 +7029,6 @@ local function CreateModule()
 		funcs.ScrollDelta = function(self, x, y)
 			self.ScrollV:ScrollTo(self.ScrollV.Index + y)
 			self.ScrollH:ScrollTo(self.ScrollH.Index + x)
-		end
-
-		funcs.TabAdjust = function(self, x, y)
-			local lines = self.Lines
-			local line = lines[y + 1]
-			x = x + 1
-
-			if line then
-				local left = line:sub(x - 1, x - 1)
-				local middle = line:sub(x, x)
-				local right = line:sub(x + 1, x + 1)
-				local selRange = (#left > 0 and left or " ")
-					.. (#middle > 0 and middle or " ")
-					.. (#right > 0 and right or " ")
-
-				for i, v in pairs(tabJumps) do
-					if selRange:find(i) then
-						return v
-					end
-				end
-			end
-			return 0
 		end
 
 		funcs.SetEditing = function(self, on, input)
@@ -7192,8 +7152,6 @@ local function CreateModule()
 			elseif cursorY < 0 then
 				cursorY = 0
 			end
-
-			cursorX = cursorX + self:TabAdjust(cursorX, cursorY)
 
 			self.CursorX = cursorX
 			self.CursorY = cursorY
@@ -7416,14 +7374,17 @@ local function CreateModule()
 			end
 			local maxCols = self.MaxTextCols
 			local lines = self.Lines
-			if self.ProcessedText and changedRow and previousLine and (#previousLine < maxCols or #lines[changedRow] >= maxCols) then
-				maxCols = math.max(maxCols, #lines[changedRow])
+			local textColumns = Apps.CodeViewport.TextColumns
+			local changedWidth = changedRow and textColumns(lines[changedRow])
+			if self.ProcessedText and changedWidth and previousLine
+				and (changedWidth >= maxCols or textColumns(previousLine) < maxCols) then
+				maxCols = math.max(maxCols, changedWidth)
 			else
 				maxCols = 0
 				for i = 1, #lines do
-					local lineLen = #lines[i]
-					if lineLen > maxCols then
-						maxCols = lineLen
+					local width = textColumns(lines[i])
+					if width > maxCols then
+						maxCols = width
 					end
 				end
 			end
@@ -7443,26 +7404,13 @@ local function CreateModule()
 			self:Refresh()
 		end
 
-		funcs.ConvertText = function(self, text, toEditor)
-			if toEditor then
-				return text:gsub("\t", "    ")
-			else
-				return text:gsub((" %s%s "):format(tabSub, tabSub), "\t")
-			end
-		end
-
-		funcs.GetText = function(self)
-			local source = self.Text
-			if self.DecodedTextSource ~= source then
-				self.DecodedTextSource = source
-				self.DecodedText = if source:find(tabSub, 1, true) then self:ConvertText(source, false) else source
-			end
-			return self.DecodedText
+		funcs.GetText = function(self: any): string
+			return self.Text
 		end
 
 		funcs.SetText = function(self, txt)
 			local began = os.clock()
-			txt = self:ConvertText(txt, true):gsub("\r\n", "\n"):gsub("\r", "\n")
+			txt = string.gsub(txt, "\r\n?", "\n")
 			local lines = self.Lines
 			local first = 1
 			local offset = 1

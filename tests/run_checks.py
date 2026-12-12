@@ -341,7 +341,7 @@ parts += ['do\n(function()\nlocal nativeMenuFixture='+luau_fixture(native_menu_f
           (root/'tests/studio_editor_menu.spec.luau').read_text(encoding='utf-8'), 'end)()\nend\n']
 parts += ['do\n(function()\nlocal funcs={}\n',
           lib[lib.index('\t\tlocal function setupEditBox(obj)'):lib.index('\n\t\tlocal function makeFrame(obj)',lib.index('\t\tlocal function setupMouseSelection(obj)'))],
-          lib[lib.index('\t\tfuncs.GetSelectionText = function(self)'):lib.index('\t\tfuncs.ResetSelection = function(self, norefresh)')],
+          lib[lib.index('\t\tfuncs.GetSelectionText ='):lib.index('\t\tfuncs.ResetSelection = function(self, norefresh)')],
           lib[lib.index('\t\tfuncs.SetEditing = function(self, on, input)'):lib.index('\t\tfuncs.CursorAnim =')],
           (root / 'tests/editor_clipboard.spec.luau').read_text(), 'end)()\nend\n']
 parts += ['do\nlocal static, inputService = {}, service.UserInputService\nlocal resizeCursorOwner, resizeDragOwner\n', """
@@ -400,7 +400,9 @@ parts += ['do\nlocal viewportModule=(function()\n'+viewport+'\nend)()\nviewportM
           lib[lib.index('\t\tfuncs.ResetSelection ='):lib.index('\t\tfuncs.ScrollDelta =')],
           lib[lib.index('\t\tfuncs.MoveCursor ='):lib.index('\t\tfuncs.UpdateCursor =')],
           lib[lib.index('\t\tfuncs.ProcessTextChange ='):lib.index('\t\tfuncs.MakeRichTemplates =')],
-          (root/'tests/editor_caret_follow.spec.luau').read_text(encoding='utf-8'), 'end\n']
+          lib[lib.index('\t\tfuncs.GetSelectionText ='):lib.index('\t\tfuncs.SetCopyableSelection =')],
+          (root/'tests/editor_caret_follow.spec.luau').read_text(encoding='utf-8'),
+          (root/'tests/editor_source_preservation.spec.luau').read_text(encoding='utf-8'), 'end\n']
 parts += ['do\nlocal funcs={}\n',
           (root/'tests/editor_caret_blink.spec.luau').read_text(encoding='utf-8').replace(
               'installCursorAnim()', lib[lib.index('\t\tfuncs.CursorAnim ='):lib.index('\t\tfuncs.MoveCursor =')]),

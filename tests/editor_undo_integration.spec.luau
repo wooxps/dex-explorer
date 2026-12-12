@@ -59,13 +59,13 @@ do
 		editor.Undo(false)
 		assert(cf:GetText() == source)
 		editor.OpenDocument("source-derived-normalized", "Normalized baseline", "é\r\n\tsecond")
-		local normalized = cf:GetText()
+		local normalized = "é\n\tsecond"
 		cf:MoveCursor(0, 0)
 		cf:AppendText("x")
 		editor.Undo(false)
 		assert(
 			cf:GetText() == normalized and not editor.CanUndo(false),
-			"initial history baseline uses displayed CRLF/tab normalization"
+			"initial history baseline normalizes line endings and preserves source tabs"
 		)
 		print(
 			"PASS: actual source-derived history adapter, UTF-8 selection/caret restoration, redo branching, tabs, reopen and read-only capabilities"

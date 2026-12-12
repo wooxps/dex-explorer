@@ -35,4 +35,3 @@ task.spawn = function(fn)
 	fn()
 end
 local funcs = {}
-local tabSub = "\205"

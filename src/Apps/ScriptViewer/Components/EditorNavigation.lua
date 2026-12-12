@@ -108,22 +108,12 @@ local function CreateModule()
 			end
 			return document
 		end
-		local function offset(column, row)
-			local doc = getDocument()
-			local prefix = (cf.Lines[row + 1] or ""):sub(1, column)
-			if cf.ConvertText then
-				prefix = cf:ConvertText(prefix, false)
-			end
-			return doc:LineColumnToPosition(row + 1, #prefix + 1)
+		local function offset(column: number, row: number): number
+			return getDocument():LineColumnToPosition(row + 1, column + 1)
 		end
-		local function point(position)
-			local doc = getDocument()
-			local line, column = doc:PositionToLineColumn(position)
-			local prefix = doc:GetLine(line):sub(1, column - 1)
-			if cf.ConvertText then
-				prefix = cf:ConvertText(prefix, true)
-			end
-			return #prefix, line - 1
+		local function point(position: number): (number, number)
+			local line, column = getDocument():PositionToLineColumn(position)
+			return column - 1, line - 1
 		end
 		function viewer.JumpToOffset(position, selectionLength)
 			cf.AdditionalSelections = {}

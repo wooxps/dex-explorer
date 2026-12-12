@@ -2,7 +2,10 @@
 
 local Settings, Apps, Main, service
 
-type LineGeometry = { Bytes: { number }, Pixels: { number }, Text: string, Width: number }
+type LineGeometry = { Bytes: { number }, Pixels: { number }, Text: string, Width: number, HasTabs: boolean }
+
+local TabDisplay = "    "
+local TabWidth = #TabDisplay
 
 ------------------------------ Initialization ------------------------------
 
@@ -59,6 +62,18 @@ local function CreateModule()
 		end
 		return self.CodeAdvance
 	end
+	local function TextColumns(text: string): number
+		if not string.find(text, "\t", 1, true) then
+			return #text
+		end
+		local _, tabs = string.gsub(text, "\t", "")
+		return #text + tabs * (TabWidth - 1)
+	end
+	View.TextColumns = TextColumns
+
+	local function IndentColumns(text: string): number
+		return TextColumns(string.match(text, "^[ \t]*") or "")
+	end
 	function View.LineGeometry(self: any, row: number): LineGeometry
 		local advance = View.ColumnWidth(self)
 		local text = self.Lines[row + 1] or ""
@@ -66,25 +81,39 @@ local function CreateModule()
 		if cached then
 			return cached
 		end
-		local geometry = { Bytes = { 0 }, Pixels = { 0 }, Text = text, Width = 0 }
+		local plain = not string.find(text, "[^ -~]")
+		local hasTabs = not plain and string.find(text, "\t", 1, true) ~= nil
+		local geometry = { Bytes = { 0 }, Pixels = { 0 }, Text = text, Width = 0, HasTabs = hasTabs }
 		local bytes, pixels = geometry.Bytes, geometry.Pixels
 		local position = 1
 		local function append(first: number, last: number): ()
 			local byte = text:byte(first)
-			geometry.Width += if first == last and byte >= 32 and byte <= 126
-				then advance
-				else measured(self, text:sub(first, last))
+			if first == last and byte == 9 then
+				geometry.Width += TabWidth * advance
+			elseif first == last and byte >= 32 and byte <= 126 then
+				geometry.Width += advance
+			else
+				geometry.Width += measured(self, string.sub(text, first, last))
+			end
 			bytes[#bytes + 1] = last
 			pixels[#pixels + 1] = geometry.Width
 		end
-		if not text:find("[^ -~]") then
+		if plain or hasTabs and not string.find(text, "[^\t -~]") then
 			bytes = table.create(#text + 1)
 			pixels = table.create(#text + 1)
 			bytes[1], pixels[1] = 0, 0
-			for i = 1, #text do
-				bytes[i + 1], pixels[i + 1] = i, i * advance
+			if hasTabs then
+				local columns = 0
+				for i = 1, #text do
+					columns += if string.byte(text, i) == 9 then TabWidth else 1
+					bytes[i + 1], pixels[i + 1] = i, columns * advance
+				end
+			else
+				for i = 1, #text do
+					bytes[i + 1], pixels[i + 1] = i, i * advance
+				end
 			end
-			geometry.Bytes, geometry.Pixels, geometry.Width = bytes, pixels, #text * advance
+			geometry.Bytes, geometry.Pixels, geometry.Width = bytes, pixels, pixels[#text + 1]
 			position = #text + 1
 		elseif utf8.graphemes then
 			local valid = pcall(function()
@@ -93,7 +122,7 @@ local function CreateModule()
 				end
 			end)
 			if not valid then
-				geometry = { Bytes = { 0 }, Pixels = { 0 }, Text = text, Width = 0 }
+				geometry = { Bytes = { 0 }, Pixels = { 0 }, Text = text, Width = 0, HasTabs = hasTabs }
 				bytes, pixels = geometry.Bytes, geometry.Pixels
 			end
 			if valid then
@@ -530,6 +559,9 @@ local function CreateModule()
 				return
 			end
 			local text = line:sub(runStart, lastByte):gsub("['\"<>&]", syntax.richReplace)
+			if geometry.HasTabs then
+				text = string.gsub(text, "\t", TabDisplay)
+			end
 			if currentTemplate ~= self.RichTemplates.Text then
 				text = currentTemplate .. text .. "</font>"
 			end
@@ -949,14 +981,14 @@ local function CreateModule()
 					guideHost.Size = UDim2.fromScale(1, 1)
 					guideHost.Parent = lineFrame
 				end
-				local whitespace = #(lineText:match("^ *") or "")
+				local whitespace = IndentColumns(lineText)
 				if not lineText:find("%S") and self.Lines[relaY] then
 					if relaY > blankEnd then
 						local before, after = 0, 0
 						for index = relaY - 1, 1, -1 do
 							local text = self.Lines[index]
 							if text:find("%S") then
-								before = #(text:match("^ *") or "")
+								before = IndentColumns(text)
 								break
 							end
 						end
@@ -964,7 +996,7 @@ local function CreateModule()
 						for index = relaY + 1, #self.Lines do
 							local text = self.Lines[index]
 							if text:find("%S") then
-								after = #(text:match("^ *") or "")
+								after = IndentColumns(text)
 								break
 							end
 							blankEnd = index

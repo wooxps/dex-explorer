@@ -67,25 +67,17 @@ local function CreateModule()
 				document:SetText(source, changedLine)
 			end
 		end
-		local function offset(point)
+		local function offset(point: { number }): number
 			local y = math.clamp(point[2] or 0, 0, #cf.Lines - 1)
-			local prefix = (cf.Lines[y + 1] or ""):sub(1, math.max(0, point[1] or 0))
-			if cf.ConvertText then
-				prefix = cf:ConvertText(prefix, false)
-			end
-			return document:LineColumnToPosition(y + 1, #prefix + 1)
+			return document:LineColumnToPosition(y + 1, (point[1] or 0) + 1)
 		end
 		function viewer.GetEditorOffset(column, row)
 			sync()
 			return offset({ column, row })
 		end
-		local function point(position)
+		local function point(position: number): { number }
 			local y, x = document:PositionToLineColumn(position)
-			local prefix = document:GetLine(y):sub(1, x - 1)
-			if cf.ConvertText then
-				prefix = cf:ConvertText(prefix, true)
-			end
-			return { #prefix, y - 1 }
+			return { x - 1, y - 1 }
 		end
 		local function selection()
 			sync()
@@ -373,8 +365,8 @@ local function CreateModule()
 			return result.Changed
 		end
 		viewer.ApplyEditorEdit = apply
-		local function normalizeInput(text)
-			return text:gsub("\r\n", "\n"):gsub("\r", "\n"):gsub("\t", "    ")
+		local function normalizeInput(text: string): string
+			return (string.gsub(text, "\r\n?", "\n"))
 		end
 		local cursorDrag
 		local pointerClick

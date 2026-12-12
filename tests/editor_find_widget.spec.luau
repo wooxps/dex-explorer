@@ -224,8 +224,8 @@ do
 	editor.RefreshFind(true)
 	editor.Replace(false)
 	assert(
-		cf:GetText() == "    B\n a" and cf.SelectionRange[1][1] == 1 and cf.SelectionRange[1][2] == 1,
-		"normalized replacement offsets select the correct next result"
+		cf:GetText() == "\tB\n a" and cf.SelectionRange[1][1] == 1 and cf.SelectionRange[1][2] == 1,
+		"replacement preserves a tab, normalizes line endings, and selects the correct next result"
 	)
 	editor.CloseFind()
 	assert(not view.Gui.Visible and not cf.SearchVisible, "closing Find removes search decoration state")
@@ -252,4 +252,35 @@ do
 	print(
 		"PASS: native find widget geometry/icons, live toggles, result feedback, regex replacements, undo and read-only state"
 	)
+end
+
+do
+	local view = editor.FindWidget
+	editor.CloseFind()
+	editor.SetRegex(false)
+	editor.SetWholeWord(false)
+	local source = "return 'before\tafter'"
+	local doc = editor.OpenDocument({}, "Literal tabs", source)
+	assert(cf:GetText() == source and doc.text == source, "opening a script preserves literal tabs")
+	editor.OpenFind(true)
+	view.Find.Text = "after"
+	editor.RefreshFind(true)
+	local match = editor.GetSelectionState()
+	assert(match.First == 16 and match.Last == 21 and cf.SelectionRange[1][1] == 15, "Find uses source byte offsets after a tab")
+	view.Find.Text = "\tafter"
+	view.Replace.Text = "\tchanged"
+	editor.RefreshFind(true)
+	assert(editor.Replace(true) and cf:GetText() == "return 'before\tchanged'", "Find replaces a tab verbatim")
+	editor.Undo(false)
+	assert(cf:GetText() == source, "undo restores the exact source")
+
+	editor.CloseFind()
+	cf.SelectionRange = { { 8, 0 }, { 20, 0 } }
+	cf:MoveCursor(20, 0)
+	local packet = editor.CaptureClipboardPacket()
+	assert(packet.Text == "before\tafter", "copy reads the literal tab from the editor source")
+	assert(editor.PasteText("one\ttwo") and cf:GetText() == "return 'one\ttwo'", "paste preserves a tab inside a string")
+	editor.Undo(false)
+	assert(cf:GetText() == source, "paste undo restores the original tab")
+	print("PASS: literal tabs survive opening, Find, Replace, copy, paste, and undo")
 end

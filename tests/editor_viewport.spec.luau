@@ -336,9 +336,6 @@ cf:ToggleFold(0)
 cf.GuiElems.LinesFrame = lines
 cf.GuiElems.Cursor = Instance.new("Frame", frame)
 cf.CursorAnim = function() end
-cf.TabAdjust = function()
-	return 0
-end
 actualCursorUpdate(cf, { Position = Vector2.new(lines.AbsolutePosition.X, lines.AbsolutePosition.Y + cf.FontSize) })
 assert(
 	cf.CursorY == 8 and cf.GuiElems.Cursor.Position.Y.Offset == cf.FontSize,

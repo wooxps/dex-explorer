@@ -719,11 +719,10 @@ local function CreateModule()
 			end
 			return findDocument
 		end
-		local function position(offset)
+		local function position(offset: number): { number }
 			local document = currentFindDocument()
 			local line, column = document:PositionToLineColumn(offset)
-			local prefix = document:GetLine(line):sub(1, column - 1)
-			return { #codeFrame:ConvertText(prefix, true), line - 1 }
+			return { column - 1, line - 1 }
 		end
 		local function currentFindSelection()
 			local selected = ScriptViewer.GetSelectionState()
@@ -854,7 +853,7 @@ local function CreateModule()
 					matchIndex = findModel.Step(matches, caret, false, nil)
 				end
 			end
-			local replacement = findView.Replace.Text:gsub("\r\n", "\n"):gsub("\r", "\n"):gsub("\t", "    ")
+			local replacement = string.gsub(findView.Replace.Text, "\r\n?", "\n")
 			local result = all and findModel.ReplaceAll(codeFrame:GetText(), matches, replacement)
 				or findModel.Replace(codeFrame:GetText(), matches[matchIndex], replacement)
 			if result.Error then
@@ -947,10 +946,11 @@ local function CreateModule()
 			end
 		end)
 		local function openFind(replace)
-			local selected = codeFrame:GetSelectionText()
+			local range = codeFrame.SelectionRange
+			local selected = if range[1][2] == range[2][2] then codeFrame:GetSelectionText() else ""
 			findBar.Visible = true
 			setReplace(replace == true)
-			if selected ~= "" and not selected:find("\n", 1, true) then
+			if selected ~= "" then
 				findBox.Text = selected
 			end
 			ScriptViewer.RefreshFind(false)
@@ -1028,9 +1028,6 @@ local function CreateModule()
 		end
 		globalSearchSession = Apps.EditorGlobalSearch.Create({
 			NormalizeSource = function(source: string): string
-				if string.find(source, "\t", 1, true) then
-					source = codeFrame:ConvertText(source, true)
-				end
 				if string.find(source, "\r", 1, true) then
 					source = string.gsub(source, "\r\n?", "\n")
 				end
