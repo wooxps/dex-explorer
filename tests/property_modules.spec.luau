@@ -130,11 +130,51 @@ do
 		FormatValue = function(prop, value)
 			return codec.Format(prop.ValueType.Name, value)
 		end,
-		RoundableTypes = {},
+		RoundableTypes = { double = true },
 		IsSoundPlaying = function()
 			return false
 		end,
 	})
+	local live = property("Label", "string")
+	automatic["Instance.Label"] = selected
+	selected.Label = "Initial"
+	cell(live, 1)
+	local originalSize, originalPosition = elements.ValueBox.Size, elements.ValueBox.Position
+	activeProperty = live
+	elements.ValueBox.Visible = false
+	selected.Label = "Updated"
+	cell(live, 1, true)
+	assert(elements.ValueBox.Text == "Updated" and not elements.ValueBox.Visible, "a live value cannot cover the active text editor")
+	assert(rawequal(originalSize, elements.ValueBox.Size) and rawequal(originalPosition, elements.ValueBox.Position),
+		"live values leave the cell layout intact")
+	activeProperty = nil
+	cell(live, 1)
+	assert(elements.ValueBox.Visible and elements.ValueBox.Text == "Updated")
+	do
+		local originalSettings = Settings.Properties
+		Settings.Properties = { NumberRounding = 2 }
+		local amount = property("Value", "double")
+		automatic["Instance.Value"] = selected
+		selected.Value = 1.2851
+		cell(amount, 1)
+		assert(elements.ValueBox.Text == "1.29")
+		selected.Value = -2.543
+		cell(amount, 1, true)
+		assert(elements.ValueBox.Text == "-2.54")
+		Settings.Properties = originalSettings
+
+		local originalSequence, originalBytes = ColorSequence, Lib.ColorToBytes
+		ColorSequence = { new = function(color: Color3): any return { Color = color } end }
+		Lib.ColorToBytes = function(color: Color3): string return tostring(math.round(color.R * 255)) end
+		local tint = property("Tint", "Color3")
+		automatic["Instance.Tint"] = selected
+		selected.Tint = Color3.new(0, 0, 0)
+		cell(tint, 1)
+		selected.Tint = Color3.new(1, 0, 0)
+		cell(tint, 1, true)
+		assert(elements.Gradient.Color.Color == selected.Tint and elements.ValueBox.Text == "[255]")
+		ColorSequence, Lib.ColorToBytes = originalSequence, originalBytes
+	end
 	local boolean = property("Enabled", "bool")
 	cell(boolean, 1)
 	assert(elements.Checkbox.Visible and not elements.ValueBox.Visible and checkboxController.State == false)
@@ -142,6 +182,9 @@ do
 	boolean.Tags.ReadOnly = true
 	cell(boolean, 1)
 	assert(checkboxController.State == true and checkboxController.Disabled == true)
+	selected.Enabled = false
+	cell(boolean, 1, true)
+	assert(checkboxController.State == false and checkboxController.Disabled, "live read-only checkbox changes are visible")
 	selected.Enabled = nil
 	cell(boolean, 1)
 	assert(checkboxController.State == nil, "mixed/unavailable booleans preserve the indeterminate state")

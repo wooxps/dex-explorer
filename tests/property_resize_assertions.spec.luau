@@ -18,6 +18,7 @@ assert(
 object:SetAttribute("Test", true)
 object:GetPropertyChangedSignal("attr_Test"):Fire()
 assert(propEntries[2].GuiElems.ValueBox.Text == "true", "retained attribute listeners still update resized cells")
+assert(liveReads == 2, "only value changes use the lightweight cell update")
 viewList[3] =
 	{ Class = "Instance", Name = "Archivable", ValueType = { Name = "bool", Category = "Primitive" }, Tags = {} }
 Properties.ViewLayout = View.Layout(viewList)

@@ -138,6 +138,7 @@ parts += [(root/'tests/reconstructor_explorer.spec.luau').read_text(encoding='ut
 
 properties = (root / 'src/Apps/Properties/Properties.lua').read_text(encoding='utf-8')
 parts += ['do\n',(root/'tests/property_resize.spec.luau').read_text(),
+          properties[properties.index('\tlocal previewEntry, previewConnection'):properties.index('\n\tProperties.DisplayTagMenu =')],
           properties[properties.index('\tlocal function disconnectPropertyRow('):properties.index('\n\tProperties.SetProp = function')],
           (root/'tests/property_resize_assertions.spec.luau').read_text(),'end\n']
 parts += ['do\nlocal inputProp\nlocal propEntries, viewList = {}, {}\nlocal Properties = {Index=0}\nlocal refreshes=0\nProperties.Refresh=function() refreshes+=1 end\n',

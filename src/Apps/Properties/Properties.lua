@@ -491,7 +491,8 @@ local function CreateModule()
 				inputTextBox:ReleaseFocus()
 			end
 		end
-		if Explorer.HasInferredSelection and Explorer.HasInferredSelection() then
+		local hidden = window and not window:IsContentVisible()
+		if not hidden and Explorer.HasInferredSelection and Explorer.HasInferredSelection() then
 			clearAttributeCache()
 			table.clear(props)
 			local objects = {}
@@ -525,6 +526,18 @@ local function CreateModule()
 		if window then
 			local obj = #sList == 1 and sList[1].Obj
 			window:SetTitle(obj and ("Properties - " .. obj.ClassName .. ' "' .. obj.Name .. '"') or "Properties")
+		end
+		if hidden then
+			if valueEditors then valueEditors.Cancel() end
+			inputProp, inputSelection = nil, nil
+			if #props > 0 or next(Properties.ClassLists) then
+				table.clear(props)
+				table.clear(viewList)
+				table.clear(autoUpdateObjs)
+				Properties.ClassLists = {}
+				Properties.ViewLayout = View.Layout(viewList)
+			end
+			return
 		end
 		local classesByType = {}
 		local typeCounts, totals = {}, {}
@@ -1002,34 +1015,56 @@ local function CreateModule()
 		return createPropertyRow(index)
 	end
 
-	Properties.GetSoundPreviewEntry = function()
-		for i = 1, #viewList do
-			if viewList[i] == Properties.SoundPreviewProp then
-				return propEntries[i - Properties.Index]
+	local previewEntry, previewConnection
+	Properties.GetSoundPreviewEntry = function(): any?
+		return previewEntry
+	end
+
+	local function UpdatePreviewPosition(): ()
+		local sound = Properties.PreviewSound
+		if not previewEntry or not sound then return end
+		local length = sound.TimeLength
+		local fraction = if length > 0 then math.clamp(sound.TimePosition / length, 0, 1) else 0
+		previewEntry.GuiElems.SoundPreviewSlider.Position = UDim2.new(fraction, -4, 0, -8)
+	end
+
+	local function SyncPreviewPlayback(): ()
+		local sound = Properties.PreviewSound
+		local playing = sound and sound.Playing
+		if previewEntry and playing then
+			if not previewConnection then
+				previewConnection = service.RunService.RenderStepped:Connect(UpdatePreviewPosition)
 			end
+		elseif previewConnection then
+			previewConnection:Disconnect()
+			previewConnection = nil
+		end
+		if previewEntry and sound then
+			local icon = previewEntry.GuiElems.SoundPreview.ControlButton.Icon
+			Main.MiscIcons:DisplayByKey(icon, playing and "Pause" or "Play")
+			UpdatePreviewPosition()
 		end
 	end
 
-	Properties.SetSoundPreview = function(soundObj, noplay)
+	local function BindPreviewRow(entry: any?): ()
+		if entry == previewEntry then return end
+		previewEntry = entry
+		SyncPreviewPlayback()
+	end
+
+	Properties.SetSoundPreview = function(soundObj: any, noplay: boolean?): ()
 		local sound = Properties.PreviewSound
 		if not sound then
 			sound = Instance.new("Sound")
 			sound.Name = "Preview"
-			sound.Paused:Connect(function()
-				local entry = Properties.GetSoundPreviewEntry()
-				if entry then
-					Main.MiscIcons:DisplayByKey(entry.GuiElems.SoundPreview.ControlButton.Icon, "Play")
-				end
-			end)
-			sound.Resumed:Connect(function()
-				Properties.Refresh()
-			end)
+			sound.Paused:Connect(SyncPreviewPlayback)
+			sound.Resumed:Connect(SyncPreviewPlayback)
+			sound.Stopped:Connect(SyncPreviewPlayback)
 			sound.Ended:Connect(function()
-				local entry = Properties.GetSoundPreviewEntry()
-				if entry then
-					entry.GuiElems.SoundPreviewSlider.Position = UDim2.new(0, -4, 0, -8)
+				SyncPreviewPlayback()
+				if previewEntry then
+					previewEntry.GuiElems.SoundPreviewSlider.Position = UDim2.new(0, -4, 0, -8)
 				end
-				Properties.Refresh()
 			end)
 			sound.Parent = window.Gui
 			Properties.PreviewSound = sound
@@ -1048,22 +1083,8 @@ local function CreateModule()
 			if not noplay then
 				sound:Resume()
 			end
-
-			coroutine.wrap(function()
-				local previewTime = tick()
-				Properties.SoundPreviewTime = previewTime
-				while previewTime == Properties.SoundPreviewTime and sound.Playing do
-					local entry = Properties.GetSoundPreviewEntry()
-					if entry then
-						local tl = sound.TimeLength
-						local perc = sound.TimePosition / (tl == 0 and 1 or tl)
-						entry.GuiElems.SoundPreviewSlider.Position = UDim2.new(perc, -4, 0, -8)
-					end
-					Lib.FastWait()
-				end
-			end)()
-			Properties.Refresh()
 		end
+		SyncPreviewPlayback()
 	end
 
 	Properties.DisplayTagMenu = function(anchor)
@@ -1379,13 +1400,17 @@ local function CreateModule()
 		end
 	end
 	local function SuspendPropertyRows(): ()
+		BindPreviewRow(nil)
 		for _, entry in propEntries do
 			disconnectPropertyRow(entry)
 			entry.BoundObject = nil
 			entry.BoundProperty = nil
 		end
 	end
-	Properties.Refresh = function(layoutOnly)
+	Properties.Refresh = function(layoutOnly: boolean?, scrollOffset: number?): ()
+		if scrollOffset ~= nil then
+			Properties.ScrollOffset = scrollOffset
+		end
 		if window and window.IsContentVisible and not window:IsContentVisible() then
 			SuspendPropertyRows()
 			return
@@ -1398,10 +1423,12 @@ local function CreateModule()
 		if rename and viewList[rename.RowIndex + Properties.Index] ~= rename.Prop then
 			Properties.CancelAttributeRename()
 		end
+		local scrollOnly = scrollOffset ~= nil and not inputProp and not rename
 		local maxEntries = math.max(0, last - first + 1)
 		local maxX = viewportWidth or propsFrame.AbsoluteSize.X
 		local valueWidth = math.max(Properties.MinInputWidth, maxX - Properties.ViewWidth)
 		local inputPropVisible = false
+		local previewRow
 		local isa = game.IsA
 		local UDim2 = UDim2
 		local stringSplit = string.split
@@ -1451,12 +1478,18 @@ local function CreateModule()
 			entryData.BoundProperty = prop
 			entryData.BoundObject = boundObject
 			if prop then
+				if prop == Properties.SoundPreviewProp then
+					previewRow = entryData
+				end
 				local entryXOffset = (scaleType == 0 and scrollH.Index or 0)
+				entry.Position =
+					UDim2.new(0, -entryXOffset, 0, Properties.ViewLayout.Offsets[i + Properties.Index] - offset)
+				if scrollOnly and reuse and not entryData.Editing then
+					continue
+				end
 				entry.Visible = true
 				local rowHeight = View.RowHeight(prop)
 				expand.Position = UDim2.new(0, -20, 0, math.floor((rowHeight - 20) / 2))
-				entry.Position =
-					UDim2.new(0, -entryXOffset, 0, Properties.ViewLayout.Offsets[i + Properties.Index] - offset)
 				entry.Size = UDim2.new(
 					scaleType == 0 and 0 or 1,
 					scaleType == 0 and Properties.ViewWidth + valueWidth or 0,
@@ -1564,23 +1597,24 @@ local function CreateModule()
 							Properties.DisplayProp(prop, i)
 						end
 						if propObj and not reuse then
+							local function UpdateValue(): ()
+								if window and not window:IsContentVisible() then
+									return
+								end
+								local row = propEntries[i]
+								if row and row.BoundProperty == prop and row.BoundObject == propObj then
+									Properties.DisplayProp(prop, i, true)
+								end
+							end
 							local frameUpdate = Lib.FrameTask
 								and service.RunService
 								and service.RunService.RenderStepped
-								and Lib.FrameTask(function()
-									if window and not window:IsContentVisible() then
-										return
-									end
-									local row = propEntries[i]
-									if row and row.BoundProperty == prop and row.BoundObject == propObj then
-										Properties.DisplayProp(prop, i)
-									end
-								end)
+								and Lib.FrameTask(UpdateValue)
 							local function changed()
 								if frameUpdate then
 									frameUpdate:Push(true)
 								else
-									Properties.DisplayProp(prop, i)
+									UpdateValue()
 								end
 							end
 							local signal = prop.IsAttribute and getAttributeChangedSignal(propObj, prop.AttributeName)
@@ -1657,6 +1691,7 @@ local function CreateModule()
 			end
 		end
 
+		BindPreviewRow(previewRow)
 		if not inputPropVisible then
 			inputBox.Visible = false
 		end
@@ -2816,8 +2851,12 @@ local function CreateModule()
 			window.OnResizeApplied = nil
 			SuspendPropertyRows()
 		end)
-		window.OnDeactivate:Connect(SuspendPropertyRows)
-		window.OnMinimize:Connect(SuspendPropertyRows)
+		local function SuspendProperties(): ()
+			clearAttributeCache()
+			SuspendPropertyRows()
+		end
+		window.OnDeactivate:Connect(SuspendProperties)
+		window.OnMinimize:Connect(SuspendProperties)
 		window.GuiElems.Main:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 			if Properties.Window:IsContentVisible() then
 				resizeView:Push(true)
@@ -2825,8 +2864,7 @@ local function CreateModule()
 		end)
 		local function resumeProperties(): ()
 			if not window:IsContentVisible() then return end
-			Properties.Update()
-			Properties.Refresh()
+			Properties.ShowExplorerProps()
 		end
 		window.OnActivate:Connect(resumeProperties)
 		window.OnRestore:Connect(resumeProperties)
@@ -2838,8 +2876,7 @@ local function CreateModule()
 		scrollV.Gui.Position = UDim2.new(1, -16, 0, View.ToolbarHeight)
 		scrollV:SetScrollFrame(propsFrame)
 		scrollV.Scrolled:Connect(function()
-			Properties.ScrollOffset = scrollV.Index
-			Properties.Refresh(true)
+			Properties.Refresh(true, scrollV.Index)
 		end)
 
 		scrollH = Lib.ScrollBar.new(true)

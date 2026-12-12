@@ -87,7 +87,9 @@ function Properties.NewPropEntry()
 	end
 	return row
 end
-function Properties.DisplayProp(prop, index)
+local liveReads = 0
+function Properties.DisplayProp(prop, index, valueOnly)
+	if valueOnly then liveReads += 1 end
 	reads += 1
 	local key = prop.Class .. "." .. prop.Name
 	local target = autoUpdateObjs[key]

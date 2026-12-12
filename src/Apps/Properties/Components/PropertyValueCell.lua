@@ -28,18 +28,11 @@ local function CreateModule()
 		local checkboxes = assert(options.Checkboxes, "PropertyValueCell requires checkbox controllers")
 		local autoUpdateObjs = options.AutoUpdateObjs
 		local Colors = options.Colors
-		local function renderValue(prop, entryIndex)
+		local function ConfigureCell(prop: any, entryIndex: number, guiElems: any, gName: string): ()
 			local inputProp = options.GetInputProp()
-			local propName = prop.Name
 			local typeData = prop.ValueType
 			local typeName = typeData.Name
 			local tags = prop.Tags
-			local gName = prop.Class .. "." .. prop.Name .. (prop.SubName or "")
-			local propObj = autoUpdateObjs[gName]
-			local entryData = propEntries[entryIndex]
-			local UDim2 = UDim2
-
-			local guiElems = entryData.GuiElems
 			local valueFrame = guiElems.ValueFrame
 			local valueBox = guiElems.ValueBox
 			valueFrame.ClipsDescendants = true
@@ -47,13 +40,11 @@ local function CreateModule()
 			valueBox.TextTruncate = Enum.TextTruncate.AtEnd
 			local colorButton = guiElems.ColorButton
 			local colorPreview = guiElems.ColorPreview
-			local gradient = guiElems.Gradient
 			local enumArrow = guiElems.EnumArrow
 			local checkbox = guiElems.Checkbox
 			local rightButton = guiElems.RightButton
 			local soundPreview = guiElems.SoundPreview
 
-			local propVal = options.ReadValue(prop, propObj)
 			local inputFullName = inputProp and (inputProp.Class .. "." .. inputProp.Name .. (inputProp.SubName or ""))
 
 			local offset = 4
@@ -62,13 +53,6 @@ local function CreateModule()
 			if typeName == "Color3" or typeName == "BrickColor" or typeName == "ColorSequence" then
 				colorButton.Visible = true
 				enumArrow.Visible = false
-				if propVal then
-					gradient.Color = (typeName == "Color3" and ColorSequence.new(propVal))
-						or (typeName == "BrickColor" and ColorSequence.new(propVal.Color))
-						or propVal
-				else
-					gradient.Color = ColorSequence.new(Color3.new(1, 1, 1))
-				end
 				colorPreview.BorderColor3 = (typeName == "ColorSequence" and Color3.new(1, 1, 1) or Color3.new(0, 0, 0))
 				offset = 22
 				endOffset = 24 + (typeName == "ColorSequence" and 20 or 0)
@@ -127,51 +111,70 @@ local function CreateModule()
 				rightButton.Visible = false
 			end
 
-			if typeName == "bool" or typeName == "PhysicalProperties" then
-				valueBox.Visible = false
-				checkbox.Visible = true
-				soundPreview.Visible = false
+			local isCheckbox = typeName == "bool" or typeName == "PhysicalProperties"
+			checkbox.Visible = isCheckbox
+			soundPreview.Visible = typeName == "SoundPlayer"
+			valueBox.Visible = not isCheckbox and typeName ~= "SoundPlayer"
+			if isCheckbox then
 				checkboxes[entryIndex].Disabled = tags.ReadOnly
-				if typeName == "PhysicalProperties" and autoUpdateObjs[gName] then
-					checkboxes[entryIndex]:SetState(propVal and true or false)
-				else
-					checkboxes[entryIndex]:SetState(propVal)
-				end
-			elseif typeName == "SoundPlayer" then
-				valueBox.Visible = false
-				checkbox.Visible = false
-				soundPreview.Visible = true
-				local playing = options.IsSoundPlaying()
-				Main.MiscIcons:DisplayByKey(soundPreview.ControlButton.Icon, playing and "Pause" or "Play")
-			else
-				valueBox.Visible = true
-				checkbox.Visible = false
-				soundPreview.Visible = false
-
-				if propVal ~= nil then
-					if typeName == "Color3" then
-						valueBox.Text = "[" .. Lib.ColorToBytes(propVal) .. "]"
-					elseif typeData.Category == "Enum" then
-						valueBox.Text = propVal.Name
-					elseif options.RoundableTypes[typeName] and Settings.Properties.NumberRounding then
-						local rawStr = options.FormatValue(prop, propVal)
-						valueBox.Text = rawStr:gsub("-?%d+%.%d+", function(num)
-							return tostring(tonumber(("%." .. Settings.Properties.NumberRounding .. "f"):format(num)))
-						end)
-					else
-						local text = options.FormatValue(prop, propVal)
-						text = PropertyValueCell.PreviewText(text)
-						valueBox.Text = text
-					end
-				else
-					valueBox.Text = ""
-				end
-
+			elseif typeName ~= "SoundPlayer" then
 				valueBox.TextColor3 = tags.ReadOnly and Colors.ReadOnly or Colors.Text
 			end
 		end
 
-		return renderValue
+		local function RenderValue(prop: any, entryIndex: number, valueOnly: boolean?): ()
+			local gName = prop.Class .. "." .. prop.Name .. (prop.SubName or "")
+			local guiElems = propEntries[entryIndex].GuiElems
+			if not valueOnly then
+				ConfigureCell(prop, entryIndex, guiElems, gName)
+			end
+			local typeName = prop.ValueType.Name
+			local propObj = autoUpdateObjs[gName]
+			local propVal = options.ReadValue(prop, propObj)
+			if typeName == "bool" or typeName == "PhysicalProperties" then
+				if typeName == "PhysicalProperties" and propObj then
+					checkboxes[entryIndex]:SetState(propVal and true or false)
+				else
+					checkboxes[entryIndex]:SetState(propVal)
+				end
+				return
+			end
+			if typeName == "SoundPlayer" then
+				local playing = options.IsSoundPlaying()
+				Main.MiscIcons:DisplayByKey(guiElems.SoundPreview.ControlButton.Icon, playing and "Pause" or "Play")
+				return
+			end
+			if typeName == "Color3" or typeName == "BrickColor" or typeName == "ColorSequence" then
+				if propVal then
+					guiElems.Gradient.Color = (typeName == "Color3" and ColorSequence.new(propVal))
+						or (typeName == "BrickColor" and ColorSequence.new(propVal.Color))
+						or propVal
+				else
+					guiElems.Gradient.Color = ColorSequence.new(Color3.new(1, 1, 1))
+				end
+			end
+
+			local text = ""
+			if propVal ~= nil then
+				if typeName == "Color3" then
+					text = "[" .. Lib.ColorToBytes(propVal) .. "]"
+				elseif prop.ValueType.Category == "Enum" then
+					text = propVal.Name
+				elseif options.RoundableTypes[typeName] and Settings.Properties.NumberRounding then
+					local format = "%." .. Settings.Properties.NumberRounding .. "f"
+					text = options.FormatValue(prop, propVal):gsub("-?%d+%.%d+", function(num: string): string
+						return tostring(tonumber(format:format(num)))
+					end)
+				else
+					text = PropertyValueCell.PreviewText(options.FormatValue(prop, propVal))
+				end
+			end
+			if guiElems.ValueBox.Text ~= text then
+				guiElems.ValueBox.Text = text
+			end
+		end
+
+		return RenderValue
 	end
 	return PropertyValueCell
 end

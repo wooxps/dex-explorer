@@ -44,15 +44,25 @@ function Properties.DisplayProp() paints+=1 end
 function Properties.NewPropEntry(i)
  local gui=Instance.new("TextButton",propsFrame) local elems={}
  for _,name in ipairs({"NameFrame","PropName","ValueFrame","Expand","ValueBox","RightButton","EditAttributeButton","ToggleAttributes","RowButton","EmptyAttributes","TagRemove"}) do elems[name]=Instance.new("TextLabel",gui) end
+ elems.SoundPreview={ControlButton={Icon={}}}
+ elems.SoundPreviewSlider=Instance.new("Frame",gui)
  return {Gui=gui,GuiElems=elems}
 end
-'''+props[props.index('\tlocal function getWindowSize()'):props.index('\n\tProperties.MakeSubProp = function')]+props[props.index('\tlocal function disconnectPropertyRow('):props.index('\n\tProperties.SetProp = function')]+r'''
+'''+props[props.index('\tlocal function getWindowSize()'):props.index('\n\tProperties.MakeSubProp = function')]+props[props.index('\tlocal previewEntry, previewConnection'):props.index('\n\tProperties.DisplayTagMenu =')]+props[props.index('\tlocal function disconnectPropertyRow('):props.index('\n\tProperties.SetProp = function')]+r'''
 Properties.Refresh()
 assert(propEntries[1].Gui.Size.Y.Offset==26 and propEntries[2].Gui.Size.Y.Offset==21 and propEntries[3].Gui.Size.Y.Offset==24)
 assert(propEntries[2].Gui.Position.Y.Offset==26 and propEntries[3].Gui.Position.Y.Offset==47,"production renderer stacks different heights without gaps")
 Properties.ScrollOffset=27 Properties.Refresh()
 assert(Properties.Index==1 and propEntries[1].BoundProperty==viewList[2] and propEntries[1].Gui.Position.Y.Offset==-1,"partial first row retains the correct property binding")
 local previous=paints Properties.Refresh(true) assert(paints==previous,"layout-only refresh retains value bindings")
+local firstSize=propEntries[1].Gui.Size
+Properties.Refresh(true,30)
+assert(rawequal(firstSize,propEntries[1].Gui.Size) and propEntries[1].Gui.Position.Y.Offset==-4,
+ "partial scrolling only repositions retained rows")
+Properties.Refresh(true,47)
+assert(propEntries[1].BoundProperty==viewList[3] and propEntries[1].Gui.Position.Y.Offset==0,
+ "newly visible rows still update their bindings")
+Properties.ScrollOffset=27 Properties.Refresh(true)
 propsFrame.Size=UDim2.fromOffset(240,22) Properties.Refresh(true)
 assert(#propEntries<=3 and propEntries[1].Gui.Size.X.Scale==1,"narrow and short viewports keep bounded rows")
 Properties.ScrollOffset=100000 Properties.Refresh()
@@ -81,6 +91,64 @@ Properties.UpdateView()
 Properties.Refresh(true)
 assert(#propEntries==#viewList and Properties.Index==0,"rows and scroll clamping use the applied panel size while AbsoluteSize lags")
 instMT.__index=priorIndex
+do
+ local oldNew,oldRun,oldWait,oldIcons=Instance.new,service.RunService,Lib.FastWait,Main.MiscIcons.DisplayByKey
+ local frames=signal()
+ local listeners,waits=0,0
+ service.RunService={RenderStepped={Connect=function(_,fn)
+  listeners+=1
+  local connection=frames:Connect(fn)
+  return {Disconnect=function() listeners-=1 connection:Disconnect() end}
+ end}}
+ Lib.FastWait=function() waits+=1 coroutine.yield() end
+ Main.MiscIcons.DisplayByKey=function(_,icon,key) icon.Key=key end
+ Instance.new=function(class,...)
+  if class~="Sound" then return oldNew(class,...) end
+  local s={TimePosition=0,TimeLength=10,Playing=false,Resumed=signal(),Paused=signal(),Ended=signal(),Stopped=signal()}
+  function s:Resume() self.Playing=true self.Resumed:Fire() end
+  function s:Pause() self.Playing=false self.Paused:Fire() end
+  return s
+ end
+ local original=viewList[2]
+ Properties.SoundPreviewProp={Class="Sound",Name="Preview",ValueType={Name="SoundPlayer"},Tags={}}
+ viewList[2]=Properties.SoundPreviewProp
+ Properties.Refresh()
+ local sound={SoundId="Sample",PlaybackSpeed=1,Volume=.5}
+ Properties.SetSoundPreview(sound)
+ local playback=Properties.PreviewSound
+ local preview=Properties.GetSoundPreviewEntry()
+ assert(preview==propEntries[2] and playback.Playing and listeners==1 and waits==0,"a visible sound owns one frame listener")
+ Properties.SetSoundPreview(sound,true)
+ assert(listeners==1,"scrubbing cannot duplicate the playback listener")
+ playback.TimePosition=5
+ frames:Fire()
+ assert(preview.GuiElems.SoundPreviewSlider.Position.X.Scale==.5)
+ main.Size=UDim2.fromOffset(340,toolbarHeight+35)
+ Properties.UpdateView()
+ Properties.ScrollOffset=60
+ Properties.Refresh(true)
+ assert(playback.Playing and listeners==0 and not Properties.GetSoundPreviewEntry(),"scrolling offscreen stops slider updates only")
+ playback.TimePosition=7
+ Properties.ScrollOffset=0
+ Properties.Refresh(true)
+ assert(listeners==1 and Properties.GetSoundPreviewEntry().GuiElems.SoundPreviewSlider.Position.X.Scale==.7)
+ SuspendPropertyRows()
+ assert(listeners==0 and playback.Playing and not Properties.GetSoundPreviewEntry(),"hidden sound preview releases its listener")
+ Properties.Refresh()
+ assert(listeners==1)
+ Properties.SetSoundPreview(false)
+ assert(not playback.Playing and listeners==0 and Properties.GetSoundPreviewEntry().GuiElems.SoundPreview.ControlButton.Icon.Key=="Play")
+ Properties.SetSoundPreview(sound)
+ playback.Playing=false
+ playback.Ended:Fire()
+ assert(listeners==0 and Properties.GetSoundPreviewEntry().GuiElems.SoundPreviewSlider.Position.X.Scale==0)
+ viewList[2]=original
+ main.Size=UDim2.fromOffset(340,toolbarHeight+Properties.ViewLayout.Total)
+ Properties.UpdateView()
+ Properties.Refresh()
+ Instance.new,service.RunService,Lib.FastWait,Main.MiscIcons.DisplayByKey=oldNew,oldRun,oldWait,oldIcons
+ print("PASS: sound preview playback, seeking, scrolling, suspension, pause and end cleanup")
+end
 local original=viewList[2]
 viewList[2]={SpecialRow="Plugin",Class="Plugin/a",Name="Count",PluginText="Count: 3",Tags={}}
 Properties.Refresh()
@@ -158,6 +226,7 @@ do
 local Properties = {ConflictSubProps={}, ConflictIgnore={}, TypeNameConvert={}}
 local window
 local Explorer = {Selection={List={}}}
+local viewList = {}
 local props, indexableProps, autoUpdateObjs, categoryOrder = {}, {}, {}, {}
 local API = {Classes={}}
 for _, entry in {{"Instance"}, {"BasePart","Instance"}, {"Part","BasePart"}, {"MeshPart","BasePart"}, {"Folder","Instance"}} do
@@ -308,6 +377,42 @@ do
  assert(found,"a deferred attribute signal hid a same-turn edit")
  cleanup() flushTasks()
  Instance.new,Main.AddCleanup,task.wait=savedNew,savedCleanup,savedWait
+ local visible=false
+ window={IsContentVisible=function() return visible end,SetTitle=function() end}
+ local oldReads=count
+ local updates=0
+ Properties.Update=function() updates+=1 end
+ local oldGetTags=service.CollectionService.GetTags
+ local tags=0
+ service.CollectionService.GetTags=function(self,item) tags+=1 return oldGetTags(self,item) end
+ for i=1,100 do
+  Properties.ShowExplorerProps()
+ end
+ assert(count==oldReads and tags==0 and updates==0,"hidden Properties must skip attribute, tag and conflict scans")
+ assert(not next(autoUpdateObjs) and not next(Properties.ClassLists),"hidden selections release old instance references")
+ local newest={ClassName="Part",Name="Newest",Attributes={Ready=true},Tags={"Fresh"}}
+ Explorer.Selection={List={{Obj=newest}}}
+ Properties.ShowExplorerProps()
+ assert(updates==0)
+""" + props[props.index('\t\tlocal function resumeProperties'):props.index('\n\t\twindow.OnActivate:Connect(resumeProperties)')] + r"""
+ visible=true
+ resumeProperties()
+ assert(updates==1 and Properties.ClassLists.Part[1]==newest and autoUpdateObjs["Instance.ATTR_Ready"]==newest)
+ local function hasRow(name)
+  for _,row in props do if row.Name==name then return true end end
+  return false
+ end
+ assert(hasRow("ATTR_Ready") and hasRow("Fresh"),"restoring builds the latest selection")
+ visible=false
+ newest.Tags={"Current"}
+ newest.Attributes={Replaced=3}
+ resumeProperties()
+ assert(updates==1)
+ visible=true
+ resumeProperties()
+ assert(updates==2 and hasRow("ATTR_Replaced") and hasRow("Current") and not hasRow("Fresh") and not hasRow("ATTR_Ready"),
+   "restoring the same selection rereads tag and attribute membership")
+ print("PASS: hidden Properties skips 100 selections and reopens with current tags and attributes")
 end
 end
 """
@@ -319,6 +424,34 @@ local rowLine, columnLine = entry.RowDivider, entry.ValueFrame.Line
 assert(rowLine.BackgroundColor3 == Colors.Grid and columnLine.BackgroundColor3 == Colors.Grid)
 assert(rowLine.Size.Y.Offset == 1 and rowLine.Position.Y.Scale == 1 and rowLine.Position.Y.Offset == -1)
 assert(columnLine.Size.X.Offset == 1 and columnLine.Position.X.Offset == 0 and columnLine.Size.Y.Scale == 1)
+local module=(function()
+""" + (ROOT/'src/Apps/Properties/Components/PropertyRow.lua').read_text(encoding='utf-8') + """
+end)()
+local tooltips={}
+Lib.StudioTooltip=function(gui,callback) tooltips[gui]=callback end
+Lib.Checkbox={new=function() return {Gui=Instance.new("Frame"), OnInput=signal()} end}
+Main.MiscIcons.GetLabel=function() return Instance.new("ImageLabel") end
+createSimple("TextButton",{Name="TagRemove",Parent=entry})
+local attached=false
+Properties.FullNameFrame={TextLabel={},Visible=false}
+Properties.FullNameFrameAttach={SetData=function() end,Enable=function() attached=true end,Disable=function() attached=false end}
+module.InitDeps({Main=Main,Lib=Lib,Apps={},service=service})
+local items={{CategoryName="Appearance"}}
+Properties.Index=0
+local row=module.Main().Create(Properties,{ViewList=items,Expanded={},Checkboxes={},GetFrame=function() return propsFrame end})(1)
+local label=row.GuiElems.PropName
+local mouse={UserInputType=Enum.UserInputType.MouseMovement}
+label.Text="Appearance"
+label.TextFits=false
+label.InputBegan:Fire(mouse)
+assert(attached and Properties.FullNameFrame.TextLabel.Text=="Appearance","a clipped category displays its own title")
+label.InputEnded:Fire(mouse)
+assert(not attached and not Properties.FullNameFrame.Visible)
+items[1]={Class="Instance",Name="ATTR_Name",DisplayName="Name",IsAttribute=true}
+label.Text="Name"
+label.InputBegan:Fire(mouse)
+assert(attached and Properties.FullNameFrame.TextLabel.Text=="Name" and not tooltips[row.GuiElems.NameFrame]())
+print("PASS: clipped category and attribute labels on a recycled Properties row")
 end
 """
 with tempfile.TemporaryDirectory() as d:

@@ -47,7 +47,7 @@ local function CreateModule()
 			end)
 			Lib.StudioTooltip(nameFrame, function()
 				local prop = viewList[index + Properties.Index]
-				if not prop or prop.CategoryName or prop.TagName or prop.Attribute then
+				if not prop or prop.CategoryName or prop.SpecialRow or prop.IsAttribute then
 					return nil
 				end
 				return Apps.ReflectionService.GetSummary(prop.Class, prop.Name)
@@ -128,10 +128,11 @@ local function CreateModule()
 				end
 				if input.UserInputType == Enum.UserInputType.MouseMovement and not nameFrame.PropName.TextFits then
 					local fullNameFrame = Properties.FullNameFrame
-					local nameArr = string.split(prop.Class .. "." .. prop.Name .. (prop.SubName or ""), ".")
-					local dispName = prop.DisplayName or nameArr[#nameArr]
-					local sizeX =
-						service.TextService:GetTextSize(dispName, 14, Lib.StudioFont, Vector2.new(math.huge, 20)).X
+					local label = nameFrame.PropName
+					local dispName = label.Text
+					local sizeX = service.TextService:GetTextSize(
+						dispName, label.TextSize, label.Font, Vector2.new(math.huge, 20)
+					).X
 
 					fullNameFrame.TextLabel.Text = dispName
 					fullNameFrame.Size = UDim2.new(0, sizeX + 4, 0, 22)
