@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "fe42d0babd490cbddef6",
+  "release": "4fc932d56c884f81e0c6",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -64,6 +64,7 @@
     "ExplorerPolicy": "src/Apps/Explorer/ExplorerPolicy.lua",
     "ExplorerQuickActions": "src/Apps/Explorer/ExplorerQuickActions.lua",
     "TooltipActions": "src/Apps/Explorer/Hooks/TooltipActions.lua",
+    "HighlightLabel": "src/Apps/Explorer/Rendering/HighlightLabel.lua",
     "SelectionGeometryMask": "src/Apps/Explorer/Rendering/SelectionGeometryMask.lua",
     "SelectionRenderer": "src/Apps/Explorer/Rendering/SelectionRenderer.lua",
     "EditingService": "src/Apps/Explorer/Services/EditingService.lua",
@@ -469,14 +470,19 @@
       "sha256": "cf72838b0f20c25f2dd298926279477c5a8ca063ed16bf48442647f8a7a5ac29"
     },
     "src/Apps/Explorer/ExplorerQuickActions.lua": {
-      "bytes": 21396,
-      "checksum": 1887659257,
-      "sha256": "75b619d3fcb18d778850a0894ebc2dbf021500517f99f5f4dcccb03d6b8e3d0c"
+      "bytes": 22526,
+      "checksum": 3647922698,
+      "sha256": "533b485076d0b2e9a32e336c4a7ec2b0c043db6b5f992dac4228df4ea2308567"
     },
     "src/Apps/Explorer/Hooks/TooltipActions.lua": {
       "bytes": 6587,
       "checksum": 3045726178,
       "sha256": "b393638955d1f2ec00e414de7c90a9fcae7552d4572f722a56e455421290c1df"
+    },
+    "src/Apps/Explorer/Rendering/HighlightLabel.lua": {
+      "bytes": 5207,
+      "checksum": 735539254,
+      "sha256": "a5fcd0d9af8ff518340a20cca0f5806ae3f94b837a7852acba9ab16367e8598c"
     },
     "src/Apps/Explorer/Rendering/SelectionGeometryMask.lua": {
       "bytes": 12224,
@@ -1154,9 +1160,9 @@
       "sha256": "403ef993a4be8ed8c91cb5e06c8ede1aa38fceb9f6532a3c830abf086b0961a0"
     },
     "main.lua": {
-      "bytes": 100583,
-      "checksum": 3290316933,
-      "sha256": "9ba1c101e52317c6ec7888ae446f3de047e670a202006a81154837b2681d6811"
+      "bytes": 101402,
+      "checksum": 4291183606,
+      "sha256": "4a67d17bf0a615661070fecec5d7aaa62949c1fa2fe1df72f4d97a3048eafe80"
     },
     "studio_assets.lua": {
       "bytes": 1133578,

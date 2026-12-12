@@ -12,8 +12,15 @@ local function signal()
  return s
 end
 local function object(class,parent)
- local o={ClassName=class,Parent=parent,Children={},Destroying=signal(),AncestryChanged=signal()}
- function o:IsA(c) return c==self.ClassName or c=="BasePart" and (class=="Seat" or class=="VehicleSeat" or class=="Part") or c=="GuiObject" and class=="Frame" or c=="LayerCollector" and class=="ScreenGui" or c=="BaseScript" and class=="LocalScript" end
+ local o={ClassName=class,Name=class,Parent=parent,Children={},Destroying=signal(),AncestryChanged=signal(),Signals={}}
+ function o:GetPropertyChangedSignal(key)
+  self.Signals[key]=self.Signals[key] or signal()
+  return self.Signals[key]
+ end
+ function o:FindFirstChildWhichIsA(kind)
+  for _,child in self.Children do if child:IsA(kind) then return child end end
+ end
+ function o:IsA(c) return c==self.ClassName or c=="BasePart" and (class=="Seat" or class=="VehicleSeat" or class=="Part" or class=="MeshPart" or class=="UnionOperation") or c=="GuiObject" and class=="Frame" or c=="LayerCollector" and class=="ScreenGui" or c=="BaseScript" and class=="LocalScript" end
  function o:IsDescendantOf(ancestor)
   local p=self.Parent
   while p do if p==ancestor then return true end p=p.Parent end
@@ -26,18 +33,49 @@ local function object(class,parent)
 end
 local Enum={ListenerType={Camera="Camera",ObjectPosition="ObjectPosition"},HighlightDepthMode={Occluded="Occluded",AlwaysOnTop="AlwaysOnTop"}}
 local Color3={fromRGB=function(...) return {...} end}
-local effects={}
-local Instance={new=function(class)
- local item=object(class)
+Enum.Font={BuilderSans="BuilderSans",BuilderSansMedium="BuilderSansMedium"}
+Enum.TextTruncate={AtEnd="AtEnd"}
+local vectors={}
+local Vector3={new=function(x,y,z) return setmetatable({X=x,Y=y,Z=z},vectors) end}
+function vectors.__add(a,b) return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+function vectors.__sub(a,b) return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+local Vector2={new=Vector3.new}
+local UDim={new=function(_,n) return n end}
+local UDim2={new=function(...) return {...} end,fromOffset=Vector2.new}
+local textService={GetTextSize=function(_,text) return Vector2.new(#text*7,16) end}
+local effects,labels,instances={},{},{}
+local Instance={new=function(class,parent)
+ local item=object(class,parent)
+ instances[#instances+1]=item
+ if class=="BillboardGui" then labels[#labels+1]=item end
  if class=="Highlight" then effects[#effects+1]=item end
  return item
 end}
 local deferred={} local task={defer=function(fn) deferred[#deferred+1]=fn end}
+task.wait=function() end
+local scheduled={}
+task.delay=function(_,fn) table.insert(scheduled,fn) end
+local function tickLabels()
+ local batch=scheduled
+ scheduled={}
+ for _,fn in batch do fn() end
+end
+local function line(gui,name)
+ for _,item in instances do
+  if item.Name==name and item.Parent and item.Parent.Parent==gui then return item end
+ end
+end
 local workspace={}
 local clicks,touches,prompts={},{},{}
 local function fireclickdetector(...) clicks[#clicks+1]=table.pack(...) end
 local function firetouchinterest(...) touches[#touches+1]=table.pack(...) end
 local function fireproximityprompt(o) prompts[#prompts+1]=o end
+local labelModule=(function()
+""" + (root/'src/Apps/Explorer/Rendering/HighlightLabel.lua').read_text(encoding='utf-8') + """
+end)()
+local policy=(function()
+""" + (root/'src/Apps/Explorer/ExplorerPolicy.lua').read_text(encoding='utf-8') + """
+end)()
 local controller=(function()
 """
 suffix=r"""
@@ -65,7 +103,10 @@ function sound:GetListener() return self.kind,self.target end
 function sound:SetListener(k,t) self.kind=k self.target=t end
 local history={Run=function(_,fn) fn() end,Set=function(o,k,v) o[k]=v end}
 local Apps={History=history,Explorer={HasInferredSelection=function() return false end,HasReconstructedSelection=function() return false end}}
-controller.InitDeps({Main=Main,Apps=Apps,env={},service={SoundService=sound,Players=players,Workspace=workspace},plr=plr})
+Apps.ExplorerPolicy=policy.Main()
+Apps.HighlightLabel=labelModule.Main(Apps)
+local settings={Explorer={}}
+controller.InitDeps({Main=Main,Apps=Apps,Settings=settings,env={},service={SoundService=sound,Players=players,Workspace=workspace,TextService=textService},plr=plr})
 local actions=controller.Main()
 local selection={List={}}
 local context={Registered={},Added={}}
@@ -91,13 +132,61 @@ select(prop) assert(context.Added.TOGGLE_HIGHLIGHT.Name=="Highlight") click("TOG
 local effect=effects[#effects] local ownedRoot=effect.Parent
 assert(effect.Adornee==prop and effect.DepthMode=="AlwaysOnTop" and not effect.Archivable)
 assert(ownedRoot.Parent==workspace and Main.SelectionGeometryRoots[ownedRoot])
+local board=labels[#labels]
+assert(board.Adornee==prop and board.AlwaysOnTop and board.Parent==ownedRoot and not board.Archivable)
+assert(board.ExtentsOffset.Y==1 and board.SizeOffset.Y==0.5 and #scheduled==0)
+local title=line(board,"ObjectName")
+assert(title.Text=="Part" and title.TextSize==14 and title.Font==Enum.Font.BuilderSansMedium)
+local class=line(board,"ClassNameLabel")
+assert(class.Text=="Part" and class.TextSize==12 and table.concat(class.TextColor3,",")=="117,183,255")
+prop.Name="Crate\n01" prop.Signals.Name:Fire()
+assert(title.Text=="Crate 01")
+prop.Name=string.rep("A",300) prop.Signals.Name:Fire()
+assert(board.Size.X==240 and title.TextTruncate=="AtEnd")
+settings.Explorer.HighlightLabels=false actions.RefreshHighlightLabels()
+assert(board.Destroyed and not effect.Destroyed and not prop.Signals.Name.callbacks[1][1].Connected)
+prop.Position=Vector3.new(1,2,3) prop.Size=Vector3.new(3,4,5) prop.Material={Name="Wood"}
+settings.Explorer.HighlightLabels=true settings.Explorer.HighlightDetails=true actions.RefreshHighlightLabels()
+board=labels[#labels]
+assert(line(board,"MaterialLabel").Text=="Wood" and line(board,"SizeLabel").Text=="Size  3.0, 4.0, 5.0")
+prop.Position=Vector3.new(6,7,8) tickLabels()
+assert(line(board,"PositionLabel").Text=="Position  6.0, 7.0, 8.0")
+settings.Explorer.HighlightDetails=false
 select(prop) assert(context.Added.TOGGLE_HIGHLIGHT.Name=="Remove Highlight") click("TOGGLE_HIGHLIGHT")
 assert(effect.Destroyed and ownedRoot.Destroyed and not Main.SelectionGeometryRoots[ownedRoot])
+tickLabels()
+assert(board.Destroyed and #scheduled==0)
+for kind,color in {MeshPart="181,155,255",UnionOperation="112,221,179",Seat="168,175,188"} do
+ local item=object(kind,workspace)
+ select(item) click("TOGGLE_HIGHLIGHT")
+ assert(table.concat(line(labels[#labels],"ClassNameLabel").TextColor3,",")==color)
+ click("TOGGLE_HIGHLIGHT")
+end
+local model=object("Model",workspace)
+select(model) click("TOGGLE_HIGHLIGHT")
+local badge=labels[#labels]
+assert(not badge.Enabled and badge.Adornee==nil and table.concat(line(badge,"ClassNameLabel").TextColor3,",")=="255,191,112")
+local anchor=object("Part",model) anchor.Position=Vector3.new(1,2,3)
+model.Children.Part=anchor
+local function bounds()
+ return {Position=Vector3.new(3,4,5),RightVector={Y=0},UpVector={Y=1},LookVector={Y=0}},Vector3.new(4,6,8)
+end
+model.GetBoundingBox=bounds
+tickLabels()
+assert(badge.Enabled and badge.Adornee==anchor and badge.StudsOffsetWorldSpace.Y==5 and badge.StudsOffsetWorldSpace.X==2)
+model.PrimaryPart=object("Part",model) model.PrimaryPart.Position=Vector3.new(2,3,4)
+tickLabels()
+assert(badge.Adornee==model.PrimaryPart and badge.StudsOffsetWorldSpace.Y==4)
+click("TOGGLE_HIGHLIGHT")
+tickLabels()
+assert(badge.Destroyed and #scheduled==0)
+root.Position=Vector3.new(0,0,0) c.GetBoundingBox=bounds
 select(plr,c) local before=#effects click("TOGGLE_HIGHLIGHT")
 assert(#effects==before+1 and effects[#effects].Adornee==c,"player and character must share one highlight")
 local previous=effects[#effects]
+local oldLabel=labels[#labels]
 plr.CharacterRemoving:Fire(c)
-assert(previous.Destroyed)
+assert(previous.Destroyed and oldLabel.Destroyed)
 plr.Character=nil
 select(plr) assert(context.Added.TOGGLE_HIGHLIGHT.Name=="Remove Highlight","toggle disappears while awaiting respawn")
 local replacement=object("Model",workspace)
@@ -119,7 +208,10 @@ prop.Parent=workspace
 select(prop) click("TOGGLE_HIGHLIGHT") local teardown=effects[#effects]
 select(anim) click("LOAD_ANIMATION") track=animator.Last
 select(other) click("LISTEN_PLAYER") for _,fn in ipairs(cleanup) do fn() end assert(track.Destroyed and sound.kind=="Camera" and teardown.Destroyed)
-print("PASS: quick-action eligibility, equip/unequip/drop, visibility and enabled toggles, animation ownership, listener restoration, highlight toggling/respawn/cleanup, click buttons, prompt and touch release")
+tickLabels()
+assert(#scheduled==0)
+for _,label in labels do assert(label.Destroyed,"highlight label leaked") end
+print("PASS: quick-action eligibility, equip/unequip/drop, visibility and enabled toggles, animation ownership, listener restoration, highlight toggling/respawn/cleanup, label colors/details/renames/model bounds, click buttons, prompt and touch release")
 """
 with tempfile.TemporaryDirectory(prefix='dex-quick-actions-') as temp:
  harness=Path(temp)/'check.luau';harness.write_text(prefix+source+suffix,encoding='utf-8');subprocess.run([args.luau,str(harness)],check=True)

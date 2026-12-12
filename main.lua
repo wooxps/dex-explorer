@@ -71,6 +71,8 @@ DefaultSettings = (function()
 			IncrementNames = false,
 			ExpandHierarchy = true,
 			AutoUpdateMode = 0,
+			HighlightLabels = true,
+			HighlightDetails = false,
 			PartSelectionBox = true,
 			GuiSelectionBox = true,
 			CopyPathUseGetChildren = true,
@@ -293,6 +295,7 @@ Main = (function()
 		"SelectionGeometryMask",
 		"SelectionRenderer",
 		"WindowLayout",
+		"HighlightLabel",
 		"ExplorerQuickActions",
 		"ModuleReconstruction",
 		"ReconstructorEvidence",
@@ -1103,6 +1106,7 @@ Main = (function()
 				or v == "CodeViewport"
 				or v == "StudioEditorSkin"
 				or v == "StudioMenuDefinition"
+				or v == "HighlightLabel"
 				or v == "PreviewCamera"
 				or v == "PreviewScene"
 				or v == "ReferenceScan"
@@ -2778,7 +2782,7 @@ Main = (function()
 			BorderSizePixel = 0,
 			Position = UDim2.fromOffset(12, 10),
 			Size = UDim2.new(1, -24, 1, -54),
-			CanvasSize = UDim2.fromOffset(0, 336),
+			CanvasSize = UDim2.fromOffset(0, 436),
 			ScrollBarThickness = 3,
 			ScrollBarImageColor3 = Settings.Theme.PlaceholderText,
 		})
@@ -2947,6 +2951,33 @@ Main = (function()
 			end,
 			function(value)
 				Settings.Explorer.ExpandHierarchy = value
+				return true
+			end
+		)
+
+		settingsRows[#settingsRows + 1] = makeToggleRow(
+			"Highlight labels",
+			"Show names and classes above highlights.",
+			318,
+			function()
+				return Settings.Explorer.HighlightLabels ~= false
+			end,
+			function(value)
+				Settings.Explorer.HighlightLabels = value
+				Apps.ExplorerQuickActions.RefreshHighlightLabels()
+				return true
+			end
+		)
+		settingsRows[#settingsRows + 1] = makeToggleRow(
+			"Highlight details",
+			"Add position, size and part material to labels.",
+			368,
+			function()
+				return Settings.Explorer.HighlightDetails == true
+			end,
+			function(value)
+				Settings.Explorer.HighlightDetails = value
+				Apps.ExplorerQuickActions.RefreshHighlightLabels()
 				return true
 			end
 		)

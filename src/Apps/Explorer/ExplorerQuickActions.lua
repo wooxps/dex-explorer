@@ -1,11 +1,12 @@
 --!strict
 
-local Main, Apps, env, service, plr, Lib
+local Main, Apps, env, service, plr, Lib, Settings
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
 	Main, Apps, env, service, plr, Lib = d.Main, d.Apps, d.env, d.service, d.plr, d.Lib
+	Settings = d.Settings
 end
 ------------------------------ Module ------------------------------
 
@@ -75,7 +76,35 @@ local function CreateModule()
 			return object
 		end
 	end
+	local function ClearLabel(record: any): ()
+		if record.RemoveLabel then
+			record.RemoveLabel()
+			record.RemoveLabel = nil
+		end
+	end
+	local function AttachLabel(record: any, visual: Highlight): (() -> ())?
+		local attach = Apps.HighlightLabel.Attach
+		if record.Visual ~= visual or record.RemoveLabel or Settings.Explorer.HighlightLabels == false then return nil end
+		if not visual.Adornee then return nil end
+		return attach(visual.Adornee, highlightRoot, Settings.Explorer.HighlightDetails == true, service.TextService)
+	end
+	local function RefreshLabel(record: any): ()
+		ClearLabel(record)
+		if not record.Visual or Settings.Explorer.HighlightLabels == false then return end
+		local ok, remove = pcall(AttachLabel, record, record.Visual)
+		if not ok then
+			warn("[Dex] Highlight label: " .. tostring(remove))
+		elseif remove then
+			record.RemoveLabel = remove
+		end
+	end
+	function Actions.RefreshHighlightLabels(): ()
+		for _, record in highlights do
+			RefreshLabel(record)
+		end
+	end
 	local function clearHighlight(record)
+		ClearLabel(record)
 		if record.TargetConnection then
 			record.TargetConnection:Disconnect()
 			record.TargetConnection = nil
@@ -125,6 +154,7 @@ local function CreateModule()
 		visual.Adornee = object
 		visual.Parent = highlightRoot
 		record.Visual = visual
+		RefreshLabel(record)
 	end
 	local function addHighlight(target)
 		local record = { Connections = {} }
@@ -135,7 +165,7 @@ local function CreateModule()
 					return
 				end
 				showHighlight(record, character)
-				if character then
+				if character and record.Visual and record.Visual.Adornee == character then
 					record.TargetConnection = character.Destroying:Connect(function()
 						if record.Visual and record.Visual.Adornee == character then
 							clearHighlight(record)

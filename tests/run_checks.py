@@ -501,6 +501,29 @@ assert(footer.Shutdown.Icon.Image==Lib.PanelAsset("close-launcher") and footer.S
 footer.Settings.MouseButton1Click:Fire()
 assert(menu.SettingsPage.Visible and not Main.AppsFrame.Visible and Main.MainGuiOpen,"settings page opens inline")
 assert(footer.Information.Text=="Back","settings page exposes Back action")
+do
+ local originalActions, originalSave=Apps.ExplorerQuickActions, Main.SaveSettings
+ local refreshes,saves=0,0
+ Apps.ExplorerQuickActions={RefreshHighlightLabels=function() refreshes+=1 end}
+ Main.SaveSettings=function() saves+=1 end
+ local function toggle(name)
+  for _,label in menu.SettingsPage:GetDescendants() do
+   if label:IsA("TextLabel") and label.Text==name then
+    label.Parent.Toggle.MouseButton1Click:Fire()
+    return
+   end
+  end
+  error("missing toggle "..name)
+ end
+ toggle("Highlight labels")
+ assert(Settings.Explorer.HighlightLabels==false)
+ toggle("Highlight details")
+ toggle("Highlight labels")
+ assert(Settings.Explorer.HighlightLabels and Settings.Explorer.HighlightDetails)
+ toggle("Highlight details")
+ assert(not Settings.Explorer.HighlightDetails and refreshes==4 and saves==4)
+ Apps.ExplorerQuickActions, Main.SaveSettings=originalActions,originalSave
+end
 footer.Information.MouseButton1Click:Fire()
 assert(not menu.SettingsPage.Visible and not menu.Credits.Visible and Main.AppsFrame.Visible,"Back returns from settings to tools")
 footer.Settings.MouseButton1Click:Fire()
