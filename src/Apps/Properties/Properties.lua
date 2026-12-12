@@ -246,8 +246,8 @@ local function CreateModule()
 		return nil
 	end
 
-	Properties.ComputeConflicts = function(p)
-		local maxConflictCheck = Settings.Properties.MaxConflictCheck
+	Properties.ComputeConflicts = function(p: any?): ()
+		local maxConflictCheck = Settings.Properties.MaxConflictCheck or 0
 		local sList = Explorer.Selection.List
 		local classLists = Properties.ClassLists
 		local stringSplit = string.split
@@ -255,11 +255,14 @@ local function CreateModule()
 		local conflictIgnore = Properties.ConflictIgnore
 		local conflictMap = {}
 		local propList = p and { p } or props
+		local function ReadProperty(object: any, name: string): any
+			return object[name]
+		end
 
 		if p then
 			local gName = p.Class .. "." .. p.Name
 			autoUpdateObjs[gName] = nil
-			local subProps = Properties.ConflictSubProps[p.ValueType.Name] or {}
+			local subProps = Properties.ConflictSubProps[(p.RootType or p.ValueType).Name] or {}
 			for i = 1, #subProps do
 				autoUpdateObjs[gName .. "." .. subProps[i]] = nil
 			end
@@ -276,7 +279,6 @@ local function CreateModule()
 				local attributeName = prop.AttributeName
 				local gName = propClass .. "." .. propName
 
-				local checked = 0
 				local subProps = Properties.ConflictSubProps[typeName] or {}
 				local subPropCount = #subProps
 				local toCheck = subPropCount + 1
@@ -290,85 +292,59 @@ local function CreateModule()
 				t_clear(conflictMap)
 
 				if not isMultiType then
-					local firstVal, firstObj, firstSet
+					local firstVal, firstObj
 					local classList = classLists[prop.Class] or {}
-					for c = 1, #classList do
+					local limit = if maxConflictCheck > 0 then math.min(#classList, maxConflictCheck) else #classList
+					local read = if isAttribute then getAttribute else ReadProperty
+					local name = if isAttribute then attributeName else propName
+					for c = 1, limit do
 						local obj = classList[c]
-						if not firstSet then
-							if isAttribute then
-								firstVal = getAttribute(obj, attributeName)
-								if firstVal ~= nil then
-									firstObj = obj
-									firstSet = true
-								end
-							else
-								firstVal = obj[propName]
-								firstObj = obj
-								firstSet = true
-							end
+						local ok, propVal = pcall(read, obj, name)
+						if not ok or (isAttribute and propVal == nil) then
+							continue
+						end
+						if not firstObj then
+							firstVal, firstObj = propVal, obj
 							if ignored then
 								break
 							end
-						else
-							local propVal, skip
-							if isAttribute then
-								propVal = getAttribute(obj, attributeName)
-								if propVal == nil then
-									skip = true
+							continue
+						end
+						if firstVal == propVal then
+							continue
+						end
+						if not conflictMap[1] and (not truthyCheck or (firstVal ~= nil) ~= (propVal ~= nil)) then
+							conflictMap[1] = true
+							conflictsFound += 1
+						end
+
+						for sPropInd = 1, subPropCount do
+							local mapInd = sPropInd + 1
+							if conflictMap[mapInd] then continue end
+							local indexes = indexNames[sPropInd]
+							if not indexes then
+								indexes = stringSplit(subProps[sPropInd], ".")
+								indexNames[sPropInd] = indexes
+								local component = firstVal
+								for _, key in indexes do
+									if not component then break end
+									component = component[key]
 								end
-							else
-								propVal = obj[propName]
+								firstComponents[sPropInd] = component
 							end
 
-							if not skip then
-								if not conflictMap[1] then
-									if truthyCheck then
-										if (firstVal and true or false) ~= (propVal and true or false) then
-											conflictMap[1] = true
-											conflictsFound = conflictsFound + 1
-										end
-									elseif firstVal ~= propVal then
-										conflictMap[1] = true
-										conflictsFound = conflictsFound + 1
-									end
-								end
-
-								if subPropCount > 0 and firstVal ~= propVal then
-									for sPropInd = 1, subPropCount do
-										local mapInd = sPropInd + 1
-										if conflictMap[mapInd] then continue end
-										local indexes = indexNames[sPropInd]
-										if not indexes then
-											indexes = stringSplit(subProps[sPropInd], ".")
-											indexNames[sPropInd] = indexes
-											local component = firstVal
-											for _, name in indexes do
-												if not component then break end
-												component = component[name]
-											end
-											firstComponents[sPropInd] = component
-										end
-
-										local component = propVal
-										for _, name in indexes do
-											if not component then break end
-											component = component[name]
-										end
-										if firstComponents[sPropInd] ~= component then
-											conflictMap[mapInd] = true
-											conflictsFound = conflictsFound + 1
-										end
-									end
-								end
-
-								if conflictsFound == toCheck then
-									break
-								end
+							local component = propVal
+							for _, key in indexes do
+								if not component then break end
+								component = component[key]
+							end
+							if firstComponents[sPropInd] ~= component then
+								conflictMap[mapInd] = true
+								conflictsFound += 1
 							end
 						end
 
-						checked = checked + 1
-						if checked == maxConflictCheck then
+						if conflictsFound == toCheck then
 							break
 						end
 					end

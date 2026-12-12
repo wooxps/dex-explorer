@@ -194,6 +194,24 @@ for class, objects in Properties.ClassLists do
  assert(matched==#objects)
 end
 assert(autoUpdateObjs["Part.Setting"]==list[1].Obj and not autoUpdateObjs["BasePart.Setting"])
+do
+ local prop={Class="Part",Name="Position",ValueType={Name="Vector3"}}
+ local first={Position=Vector3.new(1,2,3)}
+ local other={Position=first.Position}
+ local denied=setmetatable({}, {__index=function() error("unavailable read") end})
+ local key="Part.Position"
+ local old=Properties.ClassLists.Part
+ Properties.ClassLists.Part={denied, first, denied, other}
+ Properties.ConflictSubProps.Vector3={"X","Y","Z"}
+ Properties.ComputeConflicts(prop)
+ assert(autoUpdateObjs[key]==first and autoUpdateObjs[key..".X"]==first,"an unavailable read cannot abort the properties refresh")
+ other.Position=Vector3.new(9,2,3)
+ Properties.ComputeConflicts({Class="Part",Name="Position",SubName=".X",RootType=prop.ValueType,ValueType={Name="float"}})
+ assert(not autoUpdateObjs[key] and not autoUpdateObjs[key..".X"],"component edits clear stale uniform values when the root now differs")
+ assert(autoUpdateObjs[key..".Y"]==first and autoUpdateObjs[key..".Z"]==first,"unaffected matching components still have readable values")
+ Properties.ClassLists.Part=old
+ Properties.ConflictSubProps.Vector3=nil
+end
 local seen={}
 for _, prop in props do
  if prop.IsAttribute then assert(prop.MultiType and prop.Tags.ReadOnly) end

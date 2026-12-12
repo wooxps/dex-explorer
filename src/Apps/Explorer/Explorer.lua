@@ -312,6 +312,28 @@ local function CreateModule()
 	local nilMap, nilCons = {}, {}
 	local connectSignal = game.DescendantAdded.Connect
 	local addObject, removeObject, moveObject = nil, nil, nil
+	local selectionPruneQueued = false
+	local function PruneRemovedSelection(): ()
+		selectionPruneQueued = false
+		local current, kept = selection.List, nil
+		for index, node in current do
+			local live = if node == nilNode then node else nodes[node.Obj]
+			if live ~= node and not kept then
+				kept = table.create(#current)
+				table.move(current, 1, index - 1, 1, kept)
+			end
+			if kept and live then
+				kept[#kept + 1] = live
+			end
+		end
+		if kept then
+			selection:SetTable(kept)
+		end
+		local pivot = selection.Piviot
+		if pivot and pivot ~= nilNode and nodes[pivot.Obj] ~= pivot then
+			selection.Piviot = nodes[pivot.Obj] or selection.List[1]
+		end
+	end
 	local function unwatchNil(obj)
 		local connections = nilCons[obj]
 		if connections then
@@ -500,10 +522,14 @@ local function CreateModule()
 			scheduleDeletedChildrenCleanup()
 		end
 
+		local selected = selection and selection.Map
+		local pivot = selection and selection.Piviot
+		local removedSelection = (selected and selected[node] == true) or pivot == node
 		local function recur(root)
 			for i = 1, #root do
 				local node = root[i]
 				if not node.Del and nodes[node.Obj] == node and node.Obj:IsDescendantOf(root.Obj) then
+					removedSelection = removedSelection or (selected and selected[node] == true) or pivot == node
 					nodes[node.Obj] = nil
 					sortedSearchChildren[node] = nil
 					evidenceCandidates[node.Obj] = nil
@@ -528,6 +554,7 @@ local function CreateModule()
 				Explorer.PerformRefresh()
 			end
 		end
+		return removedSelection
 	end
 
 	moveObject = function(obj)
@@ -1247,15 +1274,23 @@ local function CreateModule()
 		if not visible then
 			local node = nodes[obj]
 			local parent = node and node.Parent
-			removeObject(obj)
+			local removedSelection = removeObject(obj)
+			if batchRemoval then
+				return parent ~= nil, removedSelection
+			end
 			if parent then
-				if batchRemoval then
-					return true
-				end
 				local i = table.find(parent, node)
 				if i then
 					table.remove(parent, i)
 				end
+			end
+			if removedSelection and not selectionPruneQueued then
+				selectionPruneQueued = true
+				task.defer(function()
+					if Main.Alive and selectionPruneQueued then
+						PruneRemovedSelection()
+					end
+				end)
 			end
 		else
 			local parent = obj.Parent
@@ -2273,12 +2308,13 @@ local function CreateModule()
 				local batch = pending
 				pending = {}
 				scheduled = false
-				local renamedVisible, needsPaint, removals = false, false, false
+				local renamedVisible, needsPaint, removals, removedSelection = false, false, false, false
 				for object, flags in pairs(batch) do
 					if bit32.band(flags, 1) ~= 0 then
 						needsPaint = Apps.RowStatus.Invalidate(object, "Parent") or needsPaint
-						local ok, removed = pcall(Explorer.SyncHistoryObject, object, true)
+						local ok, removed, selected = pcall(Explorer.SyncHistoryObject, object, true)
 						removals = removals or (ok and removed == true)
+						removedSelection = removedSelection or (ok and selected == true)
 					end
 					if flags >= 2 then
 						local node = nodes[object]
@@ -2289,6 +2325,9 @@ local function CreateModule()
 				end
 				if removals then
 					Explorer.CleanDeletedChildren()
+				end
+				if removedSelection then
+					PruneRemovedSelection()
 				end
 				if Explorer.Window:IsVisible() then
 					if renamedVisible and not (searchRefreshQueued and searchView) then
@@ -3479,16 +3518,6 @@ local function CreateModule()
 			end,
 		})
 
-		local clth = function(str)
-			if str:sub(1, 28) == 'game:GetService("Workspace")' then
-				str = str:gsub('game:GetService%("Workspace"%)', "workspace", 1)
-			end
-			if str:sub(1, 27 + #plr.Name) == 'game:GetService("Players").' .. plr.Name then
-				str = str:gsub('game:GetService%("Players"%).' .. plr.Name, 'game:GetService("Players").LocalPlayer', 1)
-			end
-			return str
-		end
-
 		context:Register("COPY_PATH", {
 			Name = "Copy Path",
 			IconMap = Explorer.LegacyClassIcons,
@@ -3496,12 +3525,12 @@ local function CreateModule()
 			OnClick = function()
 				local sList = table.clone(selection.List)
 				if #sList == 1 then
-					env.setclipboard(clth(Explorer.GetInstancePath(sList[1].Obj)))
+					env.setclipboard(Explorer.GetInstancePath(sList[1].Obj, true))
 				elseif #sList > 1 then
 					local resList = { "{" }
 					local count = 2
 					for i = 1, #sList do
-						local path = "\t" .. clth(Explorer.GetInstancePath(sList[i].Obj)) .. ","
+						local path = "\t" .. Explorer.GetInstancePath(sList[i].Obj, true) .. ","
 						if #path > 0 then
 							resList[count] = path
 							count = count + 1
@@ -3967,15 +3996,7 @@ local function CreateModule()
 	end
 
 	Explorer.FinishNilRefresh = function()
-		local kept = {}
-		for _, node in ipairs(selection.List) do
-			if node == nilNode or nodes[node.Obj] == node then
-				kept[#kept + 1] = node
-			end
-		end
-		if #kept ~= #selection.List then
-			selection:SetTable(kept)
-		end
+		PruneRemovedSelection()
 		if Explorer.Query and Explorer.Query ~= "" and canRefreshDisplayedSearch() then
 			Explorer.DoSearch(Explorer.Query)
 		else

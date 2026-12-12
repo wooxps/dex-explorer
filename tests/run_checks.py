@@ -115,6 +115,8 @@ parts += [(root / 'tests/nil_instances.spec.luau').read_text()]
 parts += [(root / 'tests/studio_parity.spec.luau').read_text()]
 parts += [(root / 'tests/selection_outline.spec.luau').read_text()]
 parts += [(root / 'tests/explorer_interactions.spec.luau').read_text()]
+parts += [lib[lib.index('\tLib.FormatLuaString ='):lib.index('\tLib.CheckMouseInGui =')],
+          (root / 'tests/explorer_inherited_regressions.spec.luau').read_text(encoding='utf-8')]
 parts += [(root / 'tests/runtime_parity.spec.luau').read_text()]
 parts += [(root / 'tests/session_services.spec.luau').read_text()]
 parts += [(root / 'tests/studio_discovery.spec.luau').read_text()]
