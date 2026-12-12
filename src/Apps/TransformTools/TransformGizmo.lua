@@ -14,6 +14,11 @@ local function Main()
 	local Gizmo = { Style = "StudioFullRing" }
 	local axisColors = { Color3.new(1, 0, 0), Color3.new(0, 1, 0), Color3.new(0.15, 0.15, 1) }
 	local white = Color3.new(1, 1, 1)
+	local ringCos, ringSin = table.create(65), table.create(65)
+	for index = 0, 64 do
+		local angle = index * math.rad(360) / 64
+		ringCos[index + 1], ringSin[index + 1] = math.cos(angle), math.sin(angle)
+	end
 	local function component(v, index)
 		return index == 1 and v.X or index == 2 and v.Y or v.Z
 	end
@@ -171,6 +176,8 @@ local function Main()
 				not geometryChanged
 				and self.Hover == hover
 				and self.Active == active
+				and self.DragAngle == (active and active.DragAngle)
+				and self.DragStart == (active and active.DragStart)
 				and self.TickDegrees == tickDegrees
 			then
 				return
@@ -186,6 +193,8 @@ local function Main()
 			self.Tool = tool
 			self.Hover = hover
 			self.Active = active
+			self.DragAngle = active and active.DragAngle
+			self.DragStart = active and active.DragStart
 			self.TickDegrees = tickDegrees
 			self.Sweep.Visible = false
 			for _, tick in ipairs(self.Ticks) do
@@ -207,6 +216,7 @@ local function Main()
 					continue
 				end
 				if tool == "Rotate" and active and not sameHandle(active, handle) then
+					handle.ProjectedRadius = nil
 					handle.Visible = false
 					continue
 				end
@@ -343,15 +353,19 @@ local function Main()
 							)
 						end
 					end
-					if geometryChanged then
-						local points = {}
-						for index = 0, 64 do
-							local angle = index * math.rad(arc) / 64
-							local position = origin + (a * math.cos(angle) + b * math.sin(angle)) * handle.Radius
-							local x, y, z = project(camera, position)
-							points[#points + 1] =
-								{ X = x, Y = y, Z = z, Radial = a * math.cos(angle) + b * math.sin(angle) }
+					if geometryChanged or handle.ProjectedRadius ~= handle.Radius then
+						local points = handle.ProjectedRing or table.create(65)
+						for index = 1, 65 do
+							local radial = a * ringCos[index] + b * ringSin[index]
+							local point = points[index]
+							if not point then
+								point = {}
+								points[index] = point
+							end
+							point.X, point.Y, point.Z = project(camera, origin + radial * handle.Radius)
+							point.Radial = radial
 						end
+						handle.ProjectedRadius = handle.Radius
 						handle.ProjectedRing = points
 					end
 				else
@@ -371,14 +385,17 @@ local function Main()
 			if not self.Visible or self.Destroyed or camera ~= self.Camera then
 				return nil
 			end
-			local ray = camera:ScreenPointToRay(screenPoint.X, screenPoint.Y)
-			local direction = ray.Direction.Unit
+			local ray, direction
 			local best, bestScore = nil, math.huge
 			for _, handle in ipairs(self.Handles) do
 				if not handle.Visible then
 					continue
 				end
 				local score
+				if not ray and (handle.Kind == "Scale" or handle.Kind == "Free" or handle.Kind == "Plane") then
+					ray = camera:ScreenPointToRay(screenPoint.X, screenPoint.Y)
+					direction = ray.Direction.Unit
+				end
 				if handle.Kind == "Scale" or handle.Kind == "Free" then
 					local t = raySphere(ray.Origin, direction, handle.Position, handle.Radius * 1.25)
 					if t then

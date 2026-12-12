@@ -256,6 +256,28 @@ do
 				and card.Signature.Text == "add(value: number): number"
 				and card.DescriptionViewport.Description.Text == "Adds one."
 		)
+		do
+			local window = editor.Window
+			local previous = window.Minimized
+			window.Minimized = true
+			window.OnMinimize:Fire()
+			assert(not card.Visible, "minimizing dismisses the editor hover card")
+			local pointer, reads = Apps.EditorHitTest.Pointer, 0
+			Apps.EditorHitTest.Pointer = function(...)
+				reads += 1
+				return pointer(...)
+			end
+			for _ = 1, 1000 do user.InputChanged:Fire(movement) end
+			flushTasks()
+			Apps.EditorHitTest.Pointer = pointer
+			assert(reads == 0 and not card.Visible, "minimized editor made " .. reads .. " pointer reads")
+			window.Minimized = previous
+			window.OnRestore:Fire()
+			pointerAt(1, 2)
+			user.InputChanged:Fire(movement)
+			flushTasks()
+			assert(card.Visible, "hover resumes on restore")
+		end
 		local hoverView = Apps.EditorHover.Create(editor.Window.GuiElems.Content, cf)
 		hoverView:Show(
 			"xpcall",

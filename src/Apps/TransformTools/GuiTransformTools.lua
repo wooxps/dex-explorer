@@ -338,6 +338,7 @@ local function CreateModule()
 			p = Vector2.new(raw.X - (ok and inset.X or 0), raw.Y - (ok and inset.Y or 0))
 		end
 		if not measured then g = geometry() end
+		if not g and not gesture and not view.Visible then return end
 		if
 			not gesture
 			and g
@@ -371,8 +372,12 @@ local function CreateModule()
 			return
 		end
 		if not gesture then
-			hover = not blocked(p) and view:HitTest(p) or nil
-			view:Update(g, T.Tool, hover, nil, editCapabilities)
+			local nextHover = view:HitTest(p)
+			if nextHover and blocked(p) then nextHover = nil end
+			if nextHover ~= hover then
+				hover = nextHover
+				view:Update(g, T.Tool, hover, nil, editCapabilities)
+			end
 		end
 		showCursor(gesture and gesture.Handle or hover, p)
 	end
@@ -495,8 +500,10 @@ local function CreateModule()
 			and Apps.GuiTransformSession.Visible(object)
 	end
 	function T.CapturesPointer(x, y)
-		return gesture ~= nil
-			or (T.Enabled and view and not blocked(Vector2.new(x, y)) and view:HitTest(Vector2.new(x, y)) ~= nil)
+		if gesture then return true end
+		if not T.Enabled or not view or not view.Visible then return false end
+		local p = Vector2.new(x, y)
+		return view:HitTest(p) ~= nil and not blocked(p)
 	end
 	function T.Init()
 		if gui then
@@ -573,7 +580,7 @@ local function CreateModule()
 						and not input:GetFocusedTextBox()
 					then
 						local p = point(e.Position)
-						if not blocked(p) and begin(view:HitTest(p), e) then
+						if begin(view:HitTest(p), e) then
 							return Enum.ContextActionResult.Sink
 						end
 					end

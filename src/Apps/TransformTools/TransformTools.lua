@@ -463,6 +463,7 @@ local function CreateModule()
 		end
 		local camera = workspace.CurrentCamera
 		if not camera then
+			lastCameraObject = nil
 			gizmo:Hide()
 			return
 		end
@@ -499,10 +500,11 @@ local function CreateModule()
 				Tools.Tool,
 				hover,
 				drag and drag.Handle,
-				Tools.Snapping and not Lib.IsShiftDown() and Tools.RotateSnap or nil
+				tickDegrees
 			)
 			if not drag and (changed or pointerChanged) then
-				local nextHover = not overUI(position) and gizmo:HitTest(camera, position) or nil
+				local nextHover = gizmo:HitTest(camera, position)
+				if nextHover and overUI(position) then nextHover = nil end
 				if nextHover ~= hover then
 					hover = nextHover
 					gizmo:Update(
@@ -512,7 +514,7 @@ local function CreateModule()
 						Tools.Tool,
 						hover,
 						nil,
-						Tools.Snapping and not Lib.IsShiftDown() and Tools.RotateSnap or nil
+						tickDegrees
 					)
 				end
 			end

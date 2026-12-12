@@ -134,6 +134,13 @@ assert(
 	#view.Ticks == 24 and view.Ticks[1].Visible,
 	"hovering a complete ring renders snap ticks at the configured angle"
 )
+local function checkRingProjection()
+	local point = ring.ProjectedRing[25]
+	local expected = camera:WorldToScreenPoint(ring.Position + point.Radial * ring.Radius)
+	assert(math.abs(point.X - expected.X) < 0.001 and math.abs(point.Y - expected.Y) < 0.001, "hit region follows the highlighted ring radius")
+end
+checkRingProjection()
+assert(sample == ring.ProjectedRing[25], "hover reuses projected ring points")
 ring.DragStart = vec(1, 0, 0)
 ring.DragAngle = math.pi * 0.5
 view:Update(camera, CFrame.new(), vec(2, 2, 2), "Rotate", ring, ring, 15)
@@ -146,6 +153,9 @@ for _, h in ipairs(view.Handles) do
 		assert(not h.Visible, "inactive rotation rings are hidden during the gesture")
 	end
 end
+ring.DragAngle = math.pi / 4
+view:Update(camera, view.Pivot, view.Size, "Rotate", ring, ring, 15)
+assert(view.Sweep.Angle == 45, "drag changes the sweep even when the world pivot stays fixed")
 view:Update(camera, CFrame.new(), vec(2, 2, 2), "Scale")
 local scale
 for _, h in ipairs(view.Handles) do
@@ -409,6 +419,27 @@ for _ = 1, 100 do
 	service.RunService.RenderStepped:Fire()
 end
 assert(geometryCalls <= 1, "stationary selection does not recalculate bounds on every display frame")
+do
+	local savedPointer, savedBlock = pointer, Main.IsPointInDexUI
+	local checks = 0
+	Main.IsPointInDexUI = function(...)
+		checks += 1
+		return savedBlock(...)
+	end
+	for i = 1, 120 do
+		pointer = Vector2.new(200 + i, 710)
+		service.RunService.RenderStepped:Fire()
+	end
+	assert(checks == 0, "missing all 3D handles ran " .. checks .. " UI hit tests")
+	Main.IsPointInDexUI, pointer = savedBlock, savedPointer
+	service.RunService.RenderStepped:Fire()
+	workspace.CurrentCamera = nil
+	service.RunService.RenderStepped:Fire()
+	assert(not gizmo.Visible)
+	workspace.CurrentCamera = camera
+	service.RunService.RenderStepped:Fire()
+	assert(gizmo.Visible, "restoring the same camera restores handles without pointer movement")
+end
 tools.Snapping = true
 tools.MoveSnap = 1
 service.RunService.RenderStepped:Fire()

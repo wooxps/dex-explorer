@@ -197,6 +197,31 @@ for _ = 1, 120 do
 	service.RunService.RenderStepped:Fire()
 end
 assert(hitChecks == idleChecks, "stationary UI selection does not repeat Dex window hit-testing every frame")
+do
+	local saved = rawPointer
+	for i = 1, 120 do
+		rawPointer = Vector2.new(700 + i, 700)
+		service.RunService.RenderStepped:Fire()
+	end
+	assert(hitChecks == idleChecks, "missing all GUI handles ran " .. (hitChecks - idleChecks) .. " UI hit tests")
+	local pos = view.Handles[1].Position
+	rawPointer = Vector2.new(pos.X, pos.Y + 36)
+	service.RunService.RenderStepped:Fire()
+	assert(hitChecks > idleChecks and view.Hover == view.Handles[1], "handle still checks for overlays")
+	local updates, originalUpdate = 0, view.Update
+	view.Update = function(self, ...)
+		updates += 1
+		return originalUpdate(self, ...)
+	end
+	parent.Visible = false
+	for i = 1, 120 do service.RunService.RenderStepped:Fire() end
+	assert(updates <= 1 and not view.Visible, "invisible selection redrew " .. updates .. " times")
+	parent.Visible = true
+	rawPointer = saved
+	service.RunService.RenderStepped:Fire()
+	assert(view.Visible, "restoring an ancestor shows GUI handles")
+	view.Update = originalUpdate
+end
 Main.IsPointInDexUI = originalBlock
 assert(
 	tools.IsActive() and view.Visible and #view.Handles == 16,

@@ -645,6 +645,7 @@ local function CreateModule()
 		local function targetAt(x, y)
 			if
 				not x
+				or window.Minimized
 				or not window:IsVisible()
 				or not hit.Contains(lines, x, y)
 				or (Apps.ContextMenu.IsAnyShown and Apps.ContextMenu.IsAnyShown())
@@ -659,8 +660,13 @@ local function CreateModule()
 			Apps.CodeViewport.SetDefinitionLink(cf, nil)
 		end
 		local function updateLink(input)
+			if window.Minimized or not window:IsVisible() then return end
+			if not Lib.IsCtrlDown() then
+				if cf.DefinitionLink then clearLink() end
+				return
+			end
 			local x, y = hit.Pointer(input)
-			local position = Lib.IsCtrlDown() and targetAt(x, y)
+			local position = targetAt(x, y)
 			local result = position and prepareDefinition(updateLink) and viewer.GetDefinition(position, true)
 			if not result then
 				clearLink()
@@ -683,7 +689,7 @@ local function CreateModule()
 			return position ~= nil and viewer.GoToDeclaration(position, true, true)
 		end
 		Main.TrackSignal(user.InputChanged, function(input)
-			if input.UserInputType == Enum.UserInputType.MouseMovement and (Lib.IsCtrlDown() or cf.DefinitionLink) then
+			if input.UserInputType == Enum.UserInputType.MouseMovement then
 				updateLink(input)
 			end
 		end)

@@ -19,16 +19,9 @@ local function CreateModule()
 		end
 		return o
 	end
-	local function transform(x, y, g)
-		local r = math.rad(g.Rotation)
-		local c, s = math.cos(r), math.sin(r)
-		return Vector2.new(g.Center.X + x * c - y * s, g.Center.Y + x * s + y * c)
-	end
-	local function localPoint(p, g)
-		local r = math.rad(-g.Rotation)
-		local c, s = math.cos(r), math.sin(r)
-		local x, y = p.X - g.Center.X, p.Y - g.Center.Y
-		return x * c - y * s, x * s + y * c
+	local function LocalPoint(p: Vector2, center: Vector2, c: number, s: number): (number, number)
+		local x, y = p.X - center.X, p.Y - center.Y
+		return x * c + y * s, y * c - x * s
 	end
 	function V.Create(gui, onPress)
 		local view = { Handles = {}, Visible = false, Instances = {} }
@@ -251,13 +244,17 @@ local function CreateModule()
 			root.Rotation = g.Rotation
 			body.Active = self.Capabilities.Move == true
 			body.Visible = body.Active
+			local angle = math.rad(g.Rotation)
+			local c, s = math.cos(angle), math.sin(angle)
+			self.Cos, self.Sin = c, s
 			for _, h in ipairs(self.Handles) do
 				local resize = h.Kind == "Resize"
 				local enabled = resize and self.Capabilities.Scale or not resize and self.Capabilities.Rotate
 				h.Visible = enabled == true
 				h.Frame.Visible = h.Visible
 				local extra = resize and 2 or 10
-				h.Position = transform(h.X * (g.Size.X * 0.5 + extra), h.Y * (g.Size.Y * 0.5 + extra), g)
+				local x, y = h.X * (g.Size.X * 0.5 + extra), h.Y * (g.Size.Y * 0.5 + extra)
+				h.Position = Vector2.new(g.Center.X + x * c - y * s, g.Center.Y + x * s + y * c)
 				h.Frame.Position = UDim2.fromOffset(h.Position.X, h.Position.Y)
 				h.Frame.Rotation = g.Rotation
 				if resize then
@@ -270,18 +267,19 @@ local function CreateModule()
 			if not self.Visible or not self.Geometry then
 				return nil
 			end
-			for _, kind in ipairs({ "Resize", "Rotate" }) do
-				for _, h in ipairs(self.Handles) do
-					if h.Visible and h.Kind == kind then
-						local x, y = localPoint(p, { Center = h.Position, Rotation = self.Geometry.Rotation })
-						local radius = kind == "Resize" and 6 or 10
-						if math.abs(x) <= radius and math.abs(y) <= radius then
-							return h
-						end
-					end
+			local c, s = self.Cos, self.Sin
+			local rotate
+			for _, h in self.Handles do
+				if not h.Visible then continue end
+				local x, y = LocalPoint(p, h.Position, c, s)
+				if h.Kind == "Resize" then
+					if math.abs(x) <= 6 and math.abs(y) <= 6 then return h end
+				elseif not rotate and math.abs(x) <= 10 and math.abs(y) <= 10 then
+					rotate = h
 				end
 			end
-			local x, y = localPoint(p, self.Geometry)
+			if rotate then return rotate end
+			local x, y = LocalPoint(p, self.Geometry.Center, c, s)
 			if
 				self.Capabilities.Move
 				and math.abs(x) <= self.Geometry.Size.X * 0.5

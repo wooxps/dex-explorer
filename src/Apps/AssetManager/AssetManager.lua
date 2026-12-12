@@ -102,6 +102,27 @@ local function CreateModule()
 			report(#records .. " assets")
 		end)
 	end
+	local mediaConnection
+	local function SyncMediaClock(): ()
+		local needed = not suspended and selected and (selected.Kind == "Sounds" or selected.Kind == "Animations")
+		if not needed then
+			if mediaConnection then
+				mediaConnection:Disconnect()
+				mediaConnection = nil
+			end
+			return
+		end
+		if mediaConnection then return end
+		local elapsed = 0
+		mediaConnection = service.RunService.Heartbeat:Connect(function(dt)
+			elapsed += dt
+			if elapsed < 0.2 then return end
+			elapsed = 0
+			local pos, length = preview:Time()
+			local text = length > 0 and string.format("%.1f / %.1f s", pos, length) or "—"
+			if mediaTime.Text ~= text then mediaTime.Text = text end
+		end)
+	end
 	local function resume()
 		if Main.Alive == false or window.Minimized or not window:IsVisible() then
 			return
@@ -110,6 +131,7 @@ local function CreateModule()
 			suspended = false
 			if selected then
 				preview:Show(selected)
+				SyncMediaClock()
 			end
 			refreshList(true)
 		end
@@ -555,8 +577,8 @@ local function CreateModule()
 			b.Icon.Image = Main.GetStudioAsset("class/" .. use.Object.ClassName) or ""
 		end)
 		local function layoutPreview(record)
-			local audio = record and record.Kind == "Sounds"
-			local animation = record and record.Kind == "Animations"
+			local audio = record ~= nil and record.Kind == "Sounds"
+			local animation = record ~= nil and record.Kind == "Animations"
 			local media = audio or animation
 			for _, control in ipairs({ play, loop, stopPlayback, speed, seek, mediaTime }) do
 				control.Visible = media
@@ -580,6 +602,7 @@ local function CreateModule()
 		end
 		clearSelection = function()
 			selected = nil
+			SyncMediaClock()
 			applySidebar()
 			preview:Stop()
 			layoutPreview(nil)
@@ -600,8 +623,10 @@ local function CreateModule()
 			end
 			useList:Set(record.Uses)
 			if not preservePreview then
+				mediaTime.Text = ""
 				preview:Show(record)
 			end
+			SyncMediaClock()
 			assetList.Paint()
 		end
 		assetList = Apps.AssetRows.Create(results, choose, function(b, record, isGrid)
@@ -695,27 +720,12 @@ local function CreateModule()
 		Lib.StudioTooltip(volume, "Volume (%)")
 		Lib.StudioTooltip(speed, "Playback speed")
 		Lib.StudioTooltip(seek, "Seek to time (seconds)")
-		local elapsed = 0
-		Main.TrackSignal(service.RunService.Heartbeat, function(dt)
-			if window.Closed or window.Minimized then
-				return
-			end
-			elapsed += dt
-			if elapsed < 0.2 then
-				return
-			end
-			elapsed = 0
-			if not selected or (selected.Kind ~= "Sounds" and selected.Kind ~= "Animations") then
-				return
-			end
-			local pos, length = preview:Time()
-			mediaTime.Text = length > 0 and string.format("%.1f / %.1f s", pos, length) or "—"
-		end)
 		local function stop()
 			if suspended then
 				return
 			end
 			suspended = true
+			SyncMediaClock()
 			revision += 1
 			filtering += 1
 			running = false

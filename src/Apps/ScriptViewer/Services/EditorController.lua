@@ -1743,16 +1743,21 @@ local function CreateModule()
 			setTextCursor(false)
 		end
 		Main.TrackSignal(textArea.MouseLeave, resetPointer)
-		Main.TrackSignal(window.OnDeactivate, resetPointer)
-		Main.TrackSignal(window.OnMinimize, resetPointer)
+		local function SuspendPointer(): ()
+			cursorDrag = nil
+			hideHover()
+			resetPointer()
+		end
+		Main.TrackSignal(window.OnDeactivate, SuspendPointer)
+		Main.TrackSignal(window.OnMinimize, SuspendPointer)
 		if service.UserInputService.WindowFocusReleased then
 			Main.TrackSignal(service.UserInputService.WindowFocusReleased, resetPointer)
 		end
 		Main.AddCleanup(resetPointer)
 		local function refreshTextCursor()
-			if Main.Alive then
+			if Main.Alive and not window.Minimized and window:IsVisible() then
 				local x, y = hit.Pointer()
-				updateTextCursor(x, y, x and window:IsVisible() and hit.Contains(textArea, x, y))
+				updateTextCursor(x, y, x and hit.Contains(textArea, x, y))
 			end
 		end
 		local function watchOverlay(overlay)
@@ -1780,9 +1785,9 @@ local function CreateModule()
 			Main.TrackSignal(search.GuiElems.Main.MouseLeave, refreshTextCursor)
 		end
 		local function updateHover(input, x, y, insideText)
+			if not insideText and not hoverTarget and not hover.Gui.Visible then return end
 			if
 				not x
-				or not window:IsVisible()
 				or Lib.IsCtrlDown()
 				or popup.Visible
 				or (viewer.EditorContextMenu and viewer.EditorContextMenu.Shown)
@@ -1917,23 +1922,22 @@ local function CreateModule()
 			end)
 		end
 		Main.TrackSignal(service.UserInputService.InputChanged, function(input)
-			if input.UserInputType == Enum.UserInputType.MouseMovement then
-				local x, y = hit.Pointer(input)
-				local insideText = x and window:IsVisible() and hit.Contains(textArea, x, y)
-				updateTextCursor(x, y, insideText)
+			local kind = input.UserInputType
+			if kind ~= Enum.UserInputType.MouseMovement and kind ~= Enum.UserInputType.MouseWheel then return end
+			if window.Minimized or not window:IsVisible() then return end
+			if kind == Enum.UserInputType.MouseMovement then
+				local screenX, screenY = hit.Pointer(input)
+				local insideText = screenX and hit.Contains(textArea, screenX, screenY)
+				updateTextCursor(screenX, screenY, insideText)
 				if not cursorDrag then
-					updateHover(input, x, y, insideText)
+					updateHover(input, screenX, screenY, insideText)
+					return
 				end
-			elseif input.UserInputType == Enum.UserInputType.MouseWheel then
-				hideHover()
-			end
-			if cursorDrag and input.UserInputType == Enum.UserInputType.MouseMovement then
 				local drag = cursorDrag
-				if drag.Document ~= viewer.ActiveDocument or drag.Source ~= cf:GetText() or not window:IsVisible() then
+				if drag.Document ~= viewer.ActiveDocument or drag.Source ~= cf:GetText() then
 					cursorDrag = nil
 					return
 				end
-				local screenX, screenY = Apps.EditorHitTest.Pointer(input)
 				if not screenX or not cf.ScreenToEditorPoint then
 					return
 				end
@@ -1965,11 +1969,8 @@ local function CreateModule()
 				setSelections(all)
 				return
 			end
-			if
-				input.UserInputType ~= Enum.UserInputType.MouseWheel
-				or not Lib.IsCtrlDown()
-				or not window:IsVisible()
-			then
+			hideHover()
+			if not Lib.IsCtrlDown() then
 				return
 			end
 			local x, y = Apps.EditorHitTest.Pointer(input)

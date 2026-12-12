@@ -31,7 +31,8 @@ local function CreateModule()
 			local bottom = math.max(0, canvasHeight - list.AbsoluteSize.Y)
 			local scroll = math.clamp(list.CanvasPosition.Y, 0, bottom)
 			local firstRow = math.floor(scroll / height)
-			local count = (math.ceil(list.AbsoluteSize.Y / height) + 1) * columns
+			local capacity = (math.ceil(list.AbsoluteSize.Y / height) + 1) * columns
+			local count = math.min(capacity, math.max(0, #items - firstRow * columns))
 			if
 				not force
 				and lastWidth == width
@@ -41,6 +42,7 @@ local function CreateModule()
 			then
 				return
 			end
+			local previousCount = lastCount or 0
 			lastWidth, lastHeight, lastFirst, lastCount = width, list.AbsoluteSize.Y, firstRow, count
 			if lastCanvasHeight ~= canvasHeight then
 				lastCanvasHeight = canvasHeight
@@ -117,7 +119,7 @@ local function CreateModule()
 					render(button, item, grid)
 				end
 			end
-			for slot = count + 1, #pool do
+			for slot = count + 1, previousCount do
 				pool[slot].Visible = false
 				bindings[pool[slot]] = nil
 			end

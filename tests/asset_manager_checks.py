@@ -192,8 +192,8 @@ Lib.Window.new=function()
  w.Close=function(self) self.Closed=true self.OnDeactivate:Fire() end
  return w
 end
-local stopped=0 local shown=0
-Apps.AssetPreview={Create=function() return {Stop=function() stopped+=1 end,Show=function() shown+=1 end,Time=function() return 0,0 end} end}
+local stopped,shown,timeReads=0,0,0
+Apps.AssetPreview={Create=function() return {Stop=function() stopped+=1 end,Show=function() shown+=1 end,Time=function() timeReads+=1 return 0,0 end} end}
 Apps.Explorer={GetNodes=function() return objects end,DisplayClassIcon=function() end,Selection={List={}}}
 task={spawn=function(fn) fn() end,wait=function() end}
 modules.AssetManager.Open() assert(modules.AssetManager.Window)
@@ -205,6 +205,7 @@ assert(not root:FindFirstChild("Sidebar").Visible and browser.Size.X.Offset>oldW
 root:FindFirstChild("Toolbar"):FindFirstChild("ToggleSidebar").Activated:Fire()
 assert(root:FindFirstChild("Sidebar").Visible and browser.Size.X.Offset==oldWidth)
 assert(not root.Inspector.Visible,"empty selection does not reserve a blank inspector column")
+assert(root.Inspector.Playback.Visible==false and root.Inspector.Volume.Visible==false and root.Inspector.RigPicker.Visible==false,"empty preview sets boolean visibility")
 local assets=browser:FindFirstChild("Assets")
 local rendered=0 local first
 for _,child in ipairs(assets:GetChildren()) do
@@ -239,8 +240,24 @@ for _,child in ipairs(root:FindFirstChild("Toolbar"):GetChildren()) do if child.
 task.spawn=scheduler
 assert(first.Icon.Size.Y.Offset==96,"grid mode recycles existing rows as tiles")
 for _,row in ipairs(assets:GetChildren()) do if row.ClassName=="TextButton" and row.Visible and row.Caption.Text==anim.Name then row.Activated:Fire() break end end
+local mediaWindow=modules.AssetManager.Window
+local function expectTicks(count)
+ local initial=timeReads
+ for _=1,10 do services.RunService.Heartbeat:Fire(0.21) end
+ assert(timeReads-initial==count,"media preview timer expected "..count.." updates, got "..(timeReads-initial))
+end
+expectTicks(10)
+local isVisible=mediaWindow.IsVisible
+mediaWindow.IsVisible=function() return false end
+mediaWindow.OnDeactivate:Fire()
+expectTicks(0)
+mediaWindow.IsVisible=isVisible
+mediaWindow.OnActivate:Fire()
+mediaWindow.OnActivate:Fire()
+expectTicks(10)
 for _,item in ipairs(root.Sidebar:GetChildren()) do if item.ClassName=="TextButton" and item.Text=="Images" then item.Activated:Fire() break end end
 assert(not inspector.Playback.Visible and not inspector.RigPicker.Visible,"type filters clear an incompatible media preview")
+expectTicks(0)
 assert(root.Toolbar.ViewMode.Size.X.Offset==root.Toolbar.ViewMode.Size.Y.Offset,"view button is square")
 for _,item in ipairs(root:GetDescendants()) do assert(item.Text~="IN THIS GAME") end
 local beforeClose=stopped modules.AssetManager.Hide() assert(stopped==beforeClose+1,"closing stops owned preview")
@@ -270,6 +287,8 @@ task=oldTask
 -- Large lists recycle a bounded pool and rebind click targets after scrolling.
 local recycled=Instance.new("ScrollingFrame") recycled.Size=UDim2.fromOffset(400,300) recycled.CanvasPosition=Vector2.new(0,0)
 local paints=0 local picked local list=modules.AssetRows.Create(recycled,function(item) picked=item end,function(row,item) if item then paints+=1 row.Caption.Text=tostring(item) end end)
+list:Set({}) assert(#recycled:GetChildren()==0,"empty lists do not allocate unused rows")
+list:Set({12,13}) assert(#recycled:GetChildren()==2,"short lists allocate only populated rows")
 local many={} for index=1,10000 do many[index]=index end
 list:Set(many) assert(#recycled:GetChildren()<30)
 local initialPaints=paints
