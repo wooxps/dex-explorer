@@ -157,7 +157,8 @@ end
 function main.AddCleanup(fn)
 	table.insert(main.cleanups, fn)
 end
-function main.GetStudioAsset()
+function main.GetStudioAsset(key)
+	if key == "native/plugins/more" then return nil end
 	return "asset"
 end
 local visible = false
@@ -222,6 +223,7 @@ console.Init()
 console.Init()
 assert(window.Title == "Console" and #LogService.MessageOut.listeners == 1)
 
+assert(named("Options").Text == utf8.char(0x2026), "the console fallback is one ellipsis")
 local output = named("Output")
 local filter = named("Filter")
 for i = 1, 5000 do
@@ -243,8 +245,20 @@ LogService.MessageOut:Fire("warning [marker] <value>&", Enum.MessageType.Message
 LogService.MessageOut:Fire("error [marker]", Enum.MessageType.MessageError)
 drain()
 assert(#rows() == 500 and #LogService.MessageOut.listeners == 1, "a burst keeps rows and subscriptions bounded")
+local existing = rows()
+local previousCount = #instances
+filter.Text = "visible"
+filter:GetPropertyChangedSignal("Text"):Fire()
+flushFrame()
+assert(#rows() == 498 and #instances == previousCount and rows()[1] == existing[1], "narrowing keeps matching rows without rebuilding")
+filter.Text = ""
+filter:GetPropertyChangedSignal("Text"):Fire()
+drain()
+assert(#rows() == 500 and #instances == previousCount + 4, "widening only creates the two missing rows and padding")
 filter.Text = "[MARKER]"
 filter:GetPropertyChangedSignal("Text"):Fire()
+flushFrame()
+assert(#rows() == 2 and #tasks == 0, "a sparse filter reaches the end of a full history without waiting on misses")
 drain()
 assert(#rows() == 2 and rows()[1].Text:find("&lt;value&gt;&amp;", 1, true), "filter is case insensitive and literal")
 named("MessageType").Activated:Fire()
@@ -266,6 +280,17 @@ assert(
 	"view options update rows"
 )
 
+filter.Text = ""
+filter:GetPropertyChangedSignal("Text"):Fire()
+flushFrame()
+assert(#rows() == 33, "a broad filter adds at most 32 rows to its existing match per batch")
+filter.Text = "visible29"
+filter:GetPropertyChangedSignal("Text"):Fire()
+drain()
+assert(#rows() == 100 and rows()[1].Text:find("visible2900", 1, true), "changing a filter midway discards obsolete work")
+filter.Text = "[marker]"
+filter:GetPropertyChangedSignal("Text"):Fire()
+drain()
 local command = named("Command")
 local syntax = named("CommandSyntax")
 command.Focused:Fire()

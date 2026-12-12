@@ -64,9 +64,13 @@ local function CreateModule()
 			end)
 			return ok and path or value.Name
 		end
-		local text = tostring(value):gsub("\r", "\\r"):gsub("\n", "\\n"):gsub("\t", "\\t")
+		local text = tostring(value)
+		if #text > 301 then
+			text = text:sub(1, 301)
+		end
+		text = text:gsub("\r", "\\r"):gsub("\n", "\\n"):gsub("\t", "\\t")
 		if #text > 300 then
-			text = text:sub(1, 297) .. "..."
+			text = text:sub(1, utf8.offset(text, 0, 298) - 1) .. "..."
 		end
 		return type(value) == "string" and '"' .. text .. '"' or text
 	end
@@ -206,7 +210,7 @@ local function CreateModule()
 			end
 			local event = pending[key]
 			if event then
-				event.After = Session.Format(after)
+				event.After = if type(after) == "string" then nil else Session.Format(after)
 				event.AfterValue = snapshot(after)
 				event.Changes += 1
 				return event
@@ -219,7 +223,7 @@ local function CreateModule()
 				Kind = kind,
 				Name = name,
 				Before = known == false and "Not observed" or Session.Format(before),
-				After = Session.Format(after),
+				After = if type(after) == "string" then nil else Session.Format(after),
 				BeforeKnown = known ~= false,
 				BeforeValue = snapshot(before),
 				AfterValue = snapshot(after),
@@ -539,6 +543,9 @@ local function CreateModule()
 						end
 						event.ResolveParent = nil
 						event.Direct = nil
+					end
+					if event.After == nil then
+						event.After = Session.Format(event.AfterValue.Data[1])
 					end
 					append(event)
 				end

@@ -75,6 +75,22 @@ local sound for _,record in ipairs(records) do if record.Kind=="Sounds" then sou
 assert(#sound.Uses==2 and sound.Search:find("other",1,true) and sound.Search:find("music",1,true))
 assert(catalog.IsCurrent(sound,sound.Uses[1])) sound.Uses[1].Object.SoundId="rbxassetid://999" assert(not catalog.IsCurrent(sound,sound.Uses[1]))
 assert(catalog.Scan(objects,function() return false end)==nil)
+do
+ local assets={}
+ for i=1,512 do assets[{ClassName="ImageLabel",Image="rbxassetid://"..i,Name="Asset"..i}]=true end
+ local cancelled,reason=catalog.Scan(assets,function(count) return count<512 end,true)
+ assert(not cancelled and reason=="Cancelled","catalog normalization can be interrupted after collection")
+ local sorted=catalog.Scan(assets)
+ local unsorted=catalog.Scan(assets,nil,true)
+ local query=modules.AssetQuery.Create()
+ local expected=query.Filter(sorted,"All","","Name",false)
+ local actual=query.Filter(unsorted,"All","","Name",false)
+ assert(#expected==512 and #actual==512)
+ for i=1,#expected do
+  assert(i==1 or sorted[i-1].URI<sorted[i].URI)
+  assert(expected[i].Key==actual[i].Key,"manager ordering is independent of catalog order")
+ end
+end
 local live=table.clone(objects)
 local snapshotRecords,snapshotStats=catalog.Scan(live,function(count)
  if count==0 then table.clear(live) end
@@ -109,6 +125,12 @@ Instance.new=function(class,parent) local object=originalNew(class,parent)
  if class=="Sound" then object.Play=function() end object.Stop=function() end object.Pause=function() end object.Resume=function() end end return object end
 local player=modules.AssetPreview.Create(viewport,img,function() end)
 local oldTask=task task={delay=function() end,spawn=function(fn) fn() end}
+services.ContentProvider={PreloadAsync=function(_,uris,report) report(uris[1],Enum.AssetFetchStatus.Failure) end}
+player:Show({Kind="Images",URI="rbxassetid://123"})
+assert(not img.Visible and not player.Loading,"failed images cannot cover the unavailable message")
+services.ContentProvider.PreloadAsync=function() end
+player:Show({Kind="Images",URI="rbxassetid://456"})
+assert(img.Visible and img.Image=="rbxassetid://456","image previews recover after an error")
 player:Show({Kind="Sounds",URI="rbxassetid://123"}) assert(#services.SoundService:GetChildren()==1)
 player:SetVolume(.2) player:SetLoop(false) player:SetSpeed(2)
 player:Stop() assert(#services.SoundService:GetChildren()==0)
@@ -211,7 +233,10 @@ for _,row in ipairs(assets:GetChildren()) do
   else assert(not inspector.Volume.Visible and not inspector.RigPicker.Visible) end
  end
 end
+local scheduler=task.spawn
+task.spawn=function() error("view mode must not restart a full asset query") end
 for _,child in ipairs(root:FindFirstChild("Toolbar"):GetChildren()) do if child.ClassName=="TextButton" and child.Name=="ViewMode" then child.Activated:Fire() end end
+task.spawn=scheduler
 assert(first.Icon.Size.Y.Offset==96,"grid mode recycles existing rows as tiles")
 for _,row in ipairs(assets:GetChildren()) do if row.ClassName=="TextButton" and row.Visible and row.Caption.Text==anim.Name then row.Activated:Fire() break end end
 for _,item in ipairs(root.Sidebar:GetChildren()) do if item.ClassName=="TextButton" and item.Text=="Images" then item.Activated:Fire() break end end
@@ -253,6 +278,9 @@ assert(paints==initialPaints,"pixel scrolling within a row must not repaint or r
 list:Paint() assert(paints>initialPaints,"selection repaint remains explicit")
 recycled.CanvasPosition=Vector2.new(0,297000) recycled:GetPropertyChangedSignal("CanvasPosition"):Fire()
 local firstRow=recycled:GetChildren()[1] firstRow.Activated:Fire() assert(picked==9901)
+list:Set({12,13})
+assert(recycled.CanvasPosition.Y==0 and firstRow.Visible,"shrinking a scrolled list immediately shows the remaining items")
+firstRow.Activated:Fire() assert(picked==12,"clamped rows point to current items")
 list:SetGrid(true) assert(#recycled:GetChildren()<30)
 list:Set({}) for _,row in ipairs(recycled:GetChildren()) do assert(not row.Visible) end
 print("PASS: asset deduplication, shared-object names, reference invalidation, cancellation, download formats/denials/host confinement and preview teardown")

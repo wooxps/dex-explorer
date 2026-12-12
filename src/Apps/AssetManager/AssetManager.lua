@@ -72,7 +72,7 @@ local function CreateModule()
 					deadline = os.clock() + 0.002
 				end
 				return token == revision and Main.Alive ~= false
-			end)
+			end, true)
 			if token ~= revision or Main.Alive == false then
 				return
 			end
@@ -236,7 +236,6 @@ local function CreateModule()
 		local view = button(toolbar, "", UDim2.new(1, -76, 0, 6), UDim2.fromOffset(28, 28), function()
 			grid = not grid
 			assetList:SetGrid(grid)
-			refreshList()
 		end)
 		view.Name = "ViewMode"
 		Lib.StudioTooltip(view, "List / Grid")

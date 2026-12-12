@@ -1,7 +1,7 @@
 from pathlib import Path
 import subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[1]
-lib=(ROOT/'src/Shared/Lib.lua').read_text();props=(ROOT/'src/Apps/Properties/Properties.lua').read_text()
+lib=(ROOT/'src/Shared/Lib.lua').read_text(encoding='utf-8');props=(ROOT/'src/Apps/Properties/Properties.lua').read_text()
 prefix=lib[lib.index('\tLib.StudioFont ='):lib.index('\n\tlocal renderStepped')]
 search=props[props.index('\tProperties.InitSearch = function()'):props.index('\n\tProperties.InitEntryStuff')]
 fixture=(ROOT/'tests/roblox_mock.luau').read_text()+"""
@@ -19,6 +19,18 @@ local window={IsVisible=function() return true end}
 local Properties={GuiElems={ToolBar=toolbar},InitObjectPicker=function() end,Update=function() end,Refresh=function() end}
 """+prefix+search+"""
 Properties.InitSearch()
+do
+ local native=Main.GetStudioAsset
+ Main.GetStudioAsset=function() return nil end
+ local control=Instance.new("TextButton")
+ for kind,expected in {Previous=0x2039,Next=0x203a,Refresh=0x21bb,History=0x21b6,SelectAll=0x25a1} do
+  Lib.StudioIcon(control,kind)
+  assert(control.Text==utf8.char(expected),"corrupted fallback icon: "..kind)
+ end
+ Lib.SetSidebarIcon(control,true,false) assert(control.Text==utf8.char(0x203a))
+ Lib.SetSidebarIcon(control,false,false) assert(control.Text==utf8.char(0x2039))
+ Main.GetStudioAsset=native
+end
 assert(not field:FindFirstChildOfClass("UICorner"),"pixel border must not retain a UICorner that suppresses native border rendering")
 local stroke=field:FindFirstChildOfClass("UIStroke")
 assert(not stroke.Enabled and field.BorderSizePixel==1 and field.BorderMode==Enum.BorderMode.Inset and field.BorderColor3.R==40/255,"solid inset border preserves the latest reference RGB without a blended UIStroke")
@@ -84,5 +96,5 @@ print("PASS: horizontal/vertical legacy rail insets, arrow alignment and resized
 """
 row=(ROOT/'src/Apps/Properties/Components/PropertyRow.lua').read_text()
 with tempfile.TemporaryDirectory() as d:
- p=Path(d)/'check.luau';p.write_text(fixture)
+ p=Path(d)/'check.luau';p.write_text(fixture,encoding='utf-8')
  subprocess.run([str(ROOT/'.tools/bin/luau.exe'),str(p)],check=True)

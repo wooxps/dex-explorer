@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "7a5a419da8c11bfb0319",
+  "release": "6703942ef1c3f2672429",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -184,14 +184,14 @@
   },
   "files": {
     "src/Apps/ActivityViewer/ActivitySession.lua": {
-      "bytes": 16505,
-      "checksum": 2354816885,
-      "sha256": "f52928cd0d671496de0f6cfc6d5b94c68aedcec016be3fb8b9fb0b4986a3142a"
+      "bytes": 16784,
+      "checksum": 2562718543,
+      "sha256": "54ec8c835913163a64b825dbd0ef7ea85f1232fc2f73d6ae6c3f789ffc8405f7"
     },
     "src/Apps/ActivityViewer/ActivityViewer.lua": {
-      "bytes": 17730,
-      "checksum": 2593501836,
-      "sha256": "db925b3f6ffa4da0bcf7a44b2d1f56d190c16270278f78d3dbcf128f85a7d7ee"
+      "bytes": 18089,
+      "checksum": 1950886337,
+      "sha256": "e22f534509f1ee1816f15bc08357dd7b86ce4c846edef80b09b560d7df8ad171"
     },
     "src/Apps/AIBridge/AIBridge.lua": {
       "bytes": 11490,
@@ -309,9 +309,9 @@
       "sha256": "976c04ff4c43f1afc906a8886ecd7f3346814bf70848d0d3eea83e520649f124"
     },
     "src/Apps/AssetManager/AssetCatalog.lua": {
-      "bytes": 5898,
-      "checksum": 1050206865,
-      "sha256": "31540ebd894f214908aa8ec959c375a48ce1acb0f8fb841336c15b0fed638634"
+      "bytes": 6138,
+      "checksum": 577251648,
+      "sha256": "4f458427a4ed83525f2c22781af11e8ac11199a5ffecaee9e845c404d388cf52"
     },
     "src/Apps/AssetManager/AssetDownload.lua": {
       "bytes": 3563,
@@ -319,9 +319,9 @@
       "sha256": "d090224fe8a0e2dfdf47d5f292d10579f9efb2c899d378ef2d069538091cb7ae"
     },
     "src/Apps/AssetManager/AssetManager.lua": {
-      "bytes": 23621,
-      "checksum": 228063670,
-      "sha256": "aeb47923136c638f0c459f950b1680eecaf12ae65866de7def34e1563a48dfa0"
+      "bytes": 23610,
+      "checksum": 2300311233,
+      "sha256": "302997e46e719d792efabe3a981f3f6a2b44c2c003afe8004e45724826a6e5a8"
     },
     "src/Apps/AssetManager/AssetPlayback.lua": {
       "bytes": 2231,
@@ -329,9 +329,9 @@
       "sha256": "aafdc4f9a7b67b374c6a69c82d01f157be704e432dbc1530677a59334dad5f4e"
     },
     "src/Apps/AssetManager/AssetPreview.lua": {
-      "bytes": 8018,
-      "checksum": 1346060115,
-      "sha256": "c7eff460801fcaf9a3ddab55526210045a8af754c0ebdb093adcccef3023983c"
+      "bytes": 8086,
+      "checksum": 3967898991,
+      "sha256": "075c50108f4acfbe7ccf14cce3fc08d428c822bad0c8bdb64c61d840f3724c09"
     },
     "src/Apps/AssetManager/AssetQuery.lua": {
       "bytes": 2456,
@@ -349,14 +349,14 @@
       "sha256": "9bf8553adbb7e3e35efc447278ce8cd561b7049bc55632dcef8abe64957e5977"
     },
     "src/Apps/AssetManager/AssetRows.lua": {
-      "bytes": 4376,
-      "checksum": 4074245610,
-      "sha256": "3058004f5fc7cccf8b75578ac5af838802c5e2509b5086f2178f54e80f656e99"
+      "bytes": 4741,
+      "checksum": 2274133395,
+      "sha256": "f9e52238d6b54bc85f467d2e587be95cecda6400f57bcbba98f499205f590a8b"
     },
     "src/Apps/Console/Console.lua": {
-      "bytes": 24214,
-      "checksum": 1770384075,
-      "sha256": "0e9b08910584e17c106fb39f7d2fb81d0c34782d64d3b7e93bc9deccf1afe494"
+      "bytes": 24660,
+      "checksum": 1281633863,
+      "sha256": "8d7459548eb6db8eb301630fb8133f70d0d4b0e755c5e928a930e685c21bc664"
     },
     "src/Apps/Explorer/Components/BoxSelectIndicator.lua": {
       "bytes": 952,
@@ -1019,9 +1019,9 @@
       "sha256": "186a25aea100dd7148e1eee7fa9afec34422d7ad286f2d342d647ca3e6ea7441"
     },
     "src/Shared/Lib.lua": {
-      "bytes": 348239,
-      "checksum": 2382045573,
-      "sha256": "eca3c9bad1266772f4b3965296dcb25d47b32ef5fb2c2b0dcb393e79f4cb7537"
+      "bytes": 348099,
+      "checksum": 3424043795,
+      "sha256": "5f3fde05422ff2ec956e790407e7e2a367710b3c69b19b7c3ead80bcb908a0a2"
     },
     "src/Shared/LoadingSplash.lua": {
       "bytes": 9123,

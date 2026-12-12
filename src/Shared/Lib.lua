@@ -186,13 +186,13 @@ local function CreateModule()
 		if not asset then
 			local fallback = {
 				Insert = "+",
-				History = "Ã¢â€ Â¶",
-				Options = "Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢",
-				Previous = "Ã¢â‚¬Â¹",
-				Next = "Ã¢â‚¬Âº",
-				SelectAll = "Ã¢â€“Â¡",
-				Refresh = "Ã¢â€ Â»",
-				Sidebar = "Ã¢â‚¬Â¹",
+				History = "↶",
+				Options = "•••",
+				Previous = "‹",
+				Next = "›",
+				SelectAll = "□",
+				Refresh = "↻",
+				Sidebar = "‹",
 			}
 			button.Text = fallback[kind] or ""
 			return
@@ -256,7 +256,7 @@ local function CreateModule()
 			if icon then
 				icon.Visible = false
 			end
-			button.Text = (hidden ~= rightSide) and "Ã¢â‚¬Âº" or "Ã¢â‚¬Â¹"
+			button.Text = (hidden ~= rightSide) and "›" or "‹"
 			return
 		end
 		if not icon then
@@ -10445,7 +10445,7 @@ local function CreateModule()
 					picking = nil
 					return
 				end
-				pickScreen.Text = "Click an object Ã‚Â· Esc to cancel"
+				pickScreen.Text = "Click an object · Esc to cancel"
 				picking = user.InputBegan:Connect(function(input)
 					if
 						input.KeyCode == Enum.KeyCode.Escape

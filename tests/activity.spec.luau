@@ -1,5 +1,10 @@
 --!strict
 
+do
+	local prefix = string.rep("a", 296)
+	local clipped = Apps.ActivitySession.Format(prefix .. utf8.char(0x1F680) .. "extra")
+	assert(utf8.len(clipped) and clipped == '"' .. prefix .. '..."', "truncated values keep whole UTF-8 characters")
+end
 local originalTypeof = typeof
 typeof = function(value)
 	return getmetatable(value) == instMT and "Instance" or originalTypeof(value)
@@ -112,6 +117,24 @@ assert(
 	"ring order and separate add/remove events survive overflow"
 )
 recording:Clear()
+do
+	local format = Apps.ActivitySession.Format
+	local formatted = 0
+	Apps.ActivitySession.Format = function(value: any): string
+		if type(value) == "string" then formatted += 1 end
+		return format(value)
+	end
+	for i = 1, 1000 do
+		object:SetAttribute("Text", string.rep("z", 200) .. i)
+		object.AttributeChanged:Fire("Text")
+	end
+	recording:Flush()
+	Apps.ActivitySession.Format = format
+	local event = recording:Events()[1]
+	assert(formatted <= 2 and event.Changes == 1000 and event.After:find("1000", 1, true), "only format the final combined string")
+	assert(Apps.ActivitySession.Restore(event) and object:GetAttribute("Text") == nil)
+	recording:Clear()
+end
 local destination = Instance.new("Folder", workspace)
 destination.Name = "Destination"
 child.Parent = object
@@ -517,6 +540,22 @@ assert(
 	viewer.Rows[2].Object.Text == "Leaf.with.dots",
 	"object labels preserve literal dots rather than splitting names as paths"
 )
+viewer.Filter.Text = "no matching events here"
+viewer.Filter:GetPropertyChangedSignal("Text"):Fire()
+assert(not panel.Visible and viewer.List.Size.Y.Offset == -76, "filtered-out selections release the detail panel")
+viewer.Filter.Text = ""
+viewer.Filter:GetPropertyChangedSignal("Text"):Fire()
+viewer.Window.Hidden = true
+viewer.Window.OnDeactivate:Fire()
+local hiddenStatus = viewer.Status.Text
+local hiddenCount = viewer.Session.Count
+leaf.Anchored = false
+leaf.Changed:Fire("Anchored")
+service.RunService.Heartbeat:Fire(0.2)
+assert(viewer.Session.Count == hiddenCount + 1 and viewer.Status.Text == hiddenStatus, "hidden docks keep recording without repainting")
+viewer.Window.Hidden = false
+viewer.Window.OnActivate:Fire()
+assert(viewer.Status.Text ~= hiddenStatus, "showing a dock catches up immediately")
 local countBeforeAlias = viewer.Session.Count
 leaf.Transparency = 0.4
 leaf.Changed:Fire("Transparency")

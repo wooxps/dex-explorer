@@ -21,13 +21,16 @@ local function CreateModule()
 			end
 			return item
 		end
-		local lastWidth, lastHeight, lastFirst, lastCount
+		local lastWidth, lastHeight, lastFirst, lastCount, lastCanvasHeight
 		local function paint(force)
 			local width = math.max(1, list.AbsoluteSize.X - 6)
 			local columns = grid and math.max(1, math.floor(width / 128)) or 1
 			local height = grid and 146 or 30
 			local cell = grid and width / columns or width
-			local firstRow = math.floor(list.CanvasPosition.Y / height)
+			local canvasHeight = math.ceil(#items / columns) * height
+			local bottom = math.max(0, canvasHeight - list.AbsoluteSize.Y)
+			local scroll = math.clamp(list.CanvasPosition.Y, 0, bottom)
+			local firstRow = math.floor(scroll / height)
 			local count = (math.ceil(list.AbsoluteSize.Y / height) + 1) * columns
 			if
 				not force
@@ -39,7 +42,13 @@ local function CreateModule()
 				return
 			end
 			lastWidth, lastHeight, lastFirst, lastCount = width, list.AbsoluteSize.Y, firstRow, count
-			list.CanvasSize = UDim2.fromOffset(0, math.ceil(#items / columns) * height)
+			if lastCanvasHeight ~= canvasHeight then
+				lastCanvasHeight = canvasHeight
+				list.CanvasSize = UDim2.fromOffset(0, canvasHeight)
+			end
+			if force and list.CanvasPosition.Y > bottom then
+				list.CanvasPosition = Vector2.new(0, bottom)
+			end
 			for slot = 1, count do
 				local button = pool[slot]
 				if not button then

@@ -130,7 +130,11 @@ local function Main()
 		fields[class] = result
 		return result
 	end
-	function Catalog.Scan(objects, checkpoint)
+	function Catalog.Scan(
+		objects: { [Instance]: any },
+		checkpoint: ((number, number) -> boolean)?,
+		_skipSort: boolean?
+	): ({ any }?, any)
 		local records, index = {}, {}
 		local checked = 0
 		local unreadable = 0
@@ -181,17 +185,22 @@ local function Main()
 				end
 			end
 		end
-		for _, record in ipairs(records) do
+		for i, record in records do
+			if checkpoint and i % 256 == 0 and not checkpoint(checked, #records) then
+				return nil, "Cancelled"
+			end
 			record.Search = (table.concat(record.Names, " ") .. " " .. record.URI):lower()
 			record.Names = nil
 			record.SeenNames = nil
 		end
-		table.sort(records, function(a, b)
-			if a.Kind ~= b.Kind then
-				return a.Kind < b.Kind
-			end
-			return a.URI < b.URI
-		end)
+		if not _skipSort then
+			table.sort(records, function(a, b)
+				if a.Kind ~= b.Kind then
+					return a.Kind < b.Kind
+				end
+				return a.URI < b.URI
+			end)
+		end
 		return records, { Objects = checked, Unreadable = unreadable }
 	end
 	function Catalog.IsCurrent(record, use)

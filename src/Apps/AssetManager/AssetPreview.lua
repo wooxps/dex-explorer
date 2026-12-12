@@ -148,7 +148,7 @@ local function CreateModule()
 					local failed = false
 					local ok, problem = pcall(function()
 						service.ContentProvider:PreloadAsync({ record.URI }, function(_, state)
-							if state == Enum.AssetFetchStatus.Failure then
+							if state == Enum.AssetFetchStatus.Failure or state == Enum.AssetFetchStatus.TimedOut then
 								failed = true
 							end
 						end)
@@ -159,6 +159,7 @@ local function CreateModule()
 					end
 					if generation == self.Generation and Main.Alive ~= false then
 						self.Loading = false
+						image.Visible = ok
 						report(ok and "Ready" or "Image unavailable: " .. tostring(problem))
 					end
 				end)

@@ -319,8 +319,9 @@ local function CreateModule()
 		if force or revision ~= session.Revision or query ~= current then
 			local endY = math.max(0, list.CanvasSize.Y.Offset - list.AbsoluteSize.Y)
 			local follow = list.CanvasPosition.Y >= endY - 24
-			filtered = {}
-			for _, event in ipairs(session:Events()) do
+			local keepSelection = false
+			table.clear(filtered)
+			for _, event in session:Events() do
 				if
 					(kindFilter == "All events" or event.Kind == kindFilter)
 					and (
@@ -331,8 +332,10 @@ local function CreateModule()
 					)
 				then
 					filtered[#filtered + 1] = event
+					if event == selected then keepSelection = true end
 				end
 			end
+			if not keepSelection then selected = nil end
 			list.CanvasSize = UDim2.fromOffset(0, #filtered * 24)
 			if follow then
 				list.CanvasPosition = Vector2.new(0, math.max(0, #filtered * 24 - list.AbsoluteSize.Y))
@@ -575,6 +578,12 @@ local function CreateModule()
 				refresh(true)
 			end
 		end)
+		Main.TrackSignal(window.OnActivate, function()
+			if not window.Minimized then refresh() end
+		end)
+		Main.TrackSignal(window.OnRestore, function()
+			if window:IsVisible() then refresh() end
+		end)
 		Main.TrackSignal(service.RunService.Heartbeat, function(dt)
 			if window.Closed then
 				return
@@ -586,7 +595,7 @@ local function CreateModule()
 			end
 			elapsed = 0
 			session:Flush()
-			if not window.Minimized then
+			if not window.Minimized and window:IsVisible() then
 				refresh()
 			end
 		end)

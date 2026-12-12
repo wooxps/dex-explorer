@@ -528,7 +528,7 @@ local function CreateModule()
 	local options = button(
 		toolbar,
 		"Options",
-		"ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¦",
+		"…",
 		UDim2.new(1, -30, 0, 5),
 		UDim2.fromOffset(24, 22),
 		"native/plugins/more",
@@ -647,7 +647,7 @@ local function CreateModule()
 		local ctrlZoom = false
 		local fontSize = 14
 		local pending = false
-		local needsReset = false
+		local needsReset, reformat = false, false
 		local menu
 
 		local function getRowText(entry)
@@ -714,6 +714,22 @@ local function CreateModule()
 			output.CanvasPosition =
 				Vector2.new(0, math.max(0, layout.AbsoluteContentSize.Y + 8 - output.AbsoluteWindowSize.Y))
 		end
+		local function matches(entry: any): boolean
+			if activeType and entry.Type ~= activeType then
+				return false
+			end
+			if filterText == "" then
+				return true
+			end
+			local text = entry.Search
+			if not text then
+				text = string.lower(entry.Message)
+				if #text <= 4096 then
+					entry.Search = text
+				end
+			end
+			return string.find(text, filterText, 1, true) ~= nil
+		end
 		local function scheduleRender()
 			if pending or not window:IsContentVisible() then
 				return
@@ -723,21 +739,29 @@ local function CreateModule()
 				while Main.Alive and window:IsContentVisible() and (needsReset or paintedId < lastId) do
 					if needsReset then
 						needsReset = false
-						clearRows()
+						if reformat then
+							reformat = false
+							clearRows()
+						else
+							for id, row in rows do
+								if not matches(entries[id]) then
+									row:Destroy()
+									rows[id] = nil
+								end
+							end
+						end
 						paintedId = firstId - 1
 					end
-					local first = math.max(firstId, paintedId + 1)
-					local last = math.min(lastId, first + 31)
-					for id = first, last do
+					local created = 0
+					for id = math.max(firstId, paintedId + 1), lastId do
 						local entry = entries[id]
-						if
-							(not activeType or entry.Type == activeType)
-							and (filterText == "" or string.find(string.lower(entry.Message), filterText, 1, true))
-						then
+						if not rows[id] and matches(entry) then
+							if created == 32 then break end
 							addRow(entry, id)
+							created += 1
 						end
+						paintedId = id
 					end
-					paintedId = last
 					if paintedId < lastId then
 						task.wait()
 					end
@@ -745,11 +769,13 @@ local function CreateModule()
 				pending = false
 			end)
 		end
-		local function refresh(resetScroll)
+		local function refreshFilters(): ()
 			needsReset = true
-			if resetScroll then
-				output.CanvasPosition = Vector2.new(0, 0)
-			end
+			output.CanvasPosition = Vector2.new(0, 0)
+			scheduleRender()
+		end
+		local function refreshFormat(): ()
+			needsReset, reformat = true, true
 			scheduleRender()
 		end
 		local function setFontSize(value)
@@ -782,7 +808,7 @@ local function CreateModule()
 					addToggle(menu, caption, activeType == messageType, function()
 						activeType = messageType
 						severity.Text = caption
-						refresh(true)
+						refreshFilters()
 					end)
 				end
 				addType(nil, "All Messages")
@@ -795,11 +821,11 @@ local function CreateModule()
 			openMenu(options, function(menu)
 				addToggle(menu, "Show Timestamp", showTimestamp, function()
 					showTimestamp = not showTimestamp
-					refresh(false)
+					refreshFormat()
 				end)
 				addToggle(menu, "Show Context", showContext, function()
 					showContext = not showContext
-					refresh(false)
+					refreshFormat()
 				end)
 				addToggle(menu, "Auto Scroll", autoScroll, function()
 					autoScroll = not autoScroll
@@ -837,14 +863,14 @@ local function CreateModule()
 			table.clear(entries)
 			firstId = lastId + 1
 			paintedId = lastId
-			needsReset = false
+			needsReset, reformat = false, false
 			clearRows()
 			output.CanvasPosition = Vector2.new(0, 0)
 		end
 		clear.Activated:Connect(clearOutput)
 		filter:GetPropertyChangedSignal("Text"):Connect(function()
 			filterText = string.lower(filter.Text)
-			refresh(true)
+			refreshFilters()
 		end)
 		layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
 			if autoScroll then
