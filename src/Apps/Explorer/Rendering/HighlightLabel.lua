@@ -56,8 +56,10 @@ local function CreateModule(apps: { ExplorerPolicy: { FormatName: (string) -> st
 		if scheduled then task.delay(0.25, Refresh) end
 	end
 
-	local function Attach(object: BasePart | Model, parent: Instance, details: boolean, textService: TextService): () -> ()
+	local function Attach(object: BasePart | Model, parent: Instance, fields: { [string]: boolean }, textService: TextService): (() -> ())?
 		local isModel = object:IsA("Model")
+		local showMaterial = fields.Material and not isModel
+		if not (fields.Name or fields.Class or fields.Position or fields.Size or showMaterial) then return nil end
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "ObjectHighlightLabel"
 		gui.Archivable = false
@@ -72,19 +74,29 @@ local function CreateModule(apps: { ExplorerPolicy: { FormatName: (string) -> st
 		card.Size = UDim2.new(1, 0, 1, -6)
 		card.Parent = gui
 		Instance.new("UICorner", card).CornerRadius = UDim.new(0, 5)
-		local title = Line(card, "ObjectName", 4, 14, white)
-		local class = Line(card, "ClassNameLabel", 21, 12, classColors[object.ClassName] or neutral)
-		class.Text = object.ClassName
-		local position = if details then Line(card, "PositionLabel", 38, 12, neutral) else nil
-		local size = if details then Line(card, "SizeLabel", 53, 12, neutral) else nil
-		local material = if details and not isModel then Line(card, "MaterialLabel", 68, 12, neutral) else nil
-		local height = if material then 93 elseif details then 78 else 46
+		local y = 4
+		local function AddLine(name: string, fontSize: number, color: Color3): TextLabel
+			local line = Line(card, name, y, fontSize, color)
+			y += fontSize + 3
+			return line
+		end
+		local title = if fields.Name then AddLine("ObjectName", 14, white) else nil
+		local class = if fields.Class then AddLine("ClassNameLabel", 12, classColors[object.ClassName] or neutral) else nil
+		if class then class.Text = object.ClassName end
+		local position = if fields.Position then AddLine("PositionLabel", 12, neutral) else nil
+		local size = if fields.Size then AddLine("SizeLabel", 12, neutral) else nil
+		local material = if showMaterial then AddLine("MaterialLabel", 12, neutral) else nil
+		local height = y + 10
 		local bounds = Vector2.new(10000, 40)
-		local minWidth = if details then 184 else math.max(56, textService:GetTextSize(class.Text, 12, class.Font, bounds).X)
+		local minWidth = if position or size then 184 elseif material then 112 else 56
+		if class then minWidth = math.max(minWidth, textService:GetTextSize(class.Text, 12, class.Font, bounds).X) end
 		local function Rename(): ()
-			local name = apps.ExplorerPolicy.FormatName(object.Name):gsub("\t", " ")
-			title.Text = if name == "" then "(unnamed)" else name
-			local width = textService:GetTextSize(title.Text, 14, title.Font, bounds).X
+			local width = minWidth
+			if title then
+				local name = apps.ExplorerPolicy.FormatName(object.Name):gsub("\t", " ")
+				title.Text = if name == "" then "(unnamed)" else name
+				width = textService:GetTextSize(title.Text, 14, title.Font, bounds).X
+			end
 			gui.Size = UDim2.fromOffset(math.clamp(math.ceil(width), minWidth, 224) + 16, height)
 		end
 
@@ -124,10 +136,11 @@ local function CreateModule(apps: { ExplorerPolicy: { FormatName: (string) -> st
 			gui.Adornee = object
 			gui.ExtentsOffset = Vector3.new(0, 1, 0)
 		end
-		if isModel or details then Update() end
-		local renamed = object:GetPropertyChangedSignal("Name"):Connect(Rename)
+		local dynamic = isModel or position or size or material
+		if dynamic then Update() end
+		local renamed = if title then object:GetPropertyChangedSignal("Name"):Connect(Rename) else nil
 		gui.Parent = parent
-		if isModel or details then
+		if dynamic then
 			updates[Update] = true
 			if not scheduled then
 				scheduled = true
@@ -136,7 +149,7 @@ local function CreateModule(apps: { ExplorerPolicy: { FormatName: (string) -> st
 		end
 		return function()
 			updates[Update] = nil
-			renamed:Disconnect()
+			if renamed then renamed:Disconnect() end
 			gui:Destroy()
 		end
 	end

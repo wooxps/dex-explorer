@@ -105,7 +105,7 @@ local history={Run=function(_,fn) fn() end,Set=function(o,k,v) o[k]=v end}
 local Apps={History=history,Explorer={HasInferredSelection=function() return false end,HasReconstructedSelection=function() return false end}}
 Apps.ExplorerPolicy=policy.Main()
 Apps.HighlightLabel=labelModule.Main(Apps)
-local settings={Explorer={}}
+local settings={Explorer={HighlightFields={Name=true,Class=true}}}
 controller.InitDeps({Main=Main,Apps=Apps,Settings=settings,env={},service={SoundService=sound,Players=players,Workspace=workspace,TextService=textService},plr=plr})
 local actions=controller.Main()
 local selection={List={}}
@@ -143,15 +143,40 @@ prop.Name="Crate\n01" prop.Signals.Name:Fire()
 assert(title.Text=="Crate 01")
 prop.Name=string.rep("A",300) prop.Signals.Name:Fire()
 assert(board.Size.X==240 and title.TextTruncate=="AtEnd")
-settings.Explorer.HighlightLabels=false actions.RefreshHighlightLabels()
+settings.Explorer.HighlightFields={} actions.RefreshHighlightLabels()
 assert(board.Destroyed and not effect.Destroyed and not prop.Signals.Name.callbacks[1][1].Connected)
 prop.Position=Vector3.new(1,2,3) prop.Size=Vector3.new(3,4,5) prop.Material={Name="Wood"}
-settings.Explorer.HighlightLabels=true settings.Explorer.HighlightDetails=true actions.RefreshHighlightLabels()
+local names={"Name","Class","Position","Size","Material"}
+local keys={"ObjectName","ClassNameLabel","PositionLabel","SizeLabel","MaterialLabel"}
+for mask=0,31 do
+ local fields={}
+ for i,key in names do fields[key]=bit32.extract(mask,i-1)==1 end
+ settings.Explorer.HighlightFields=fields
+ local count=#labels
+ actions.RefreshHighlightLabels()
+ assert(not effect.Destroyed)
+ if mask==0 then
+  assert(#labels==count,"empty field selection created a label")
+ else
+  local current=labels[#labels]
+  assert(#labels==count+1)
+  local y=4
+  for i,key in keys do
+   local row=line(current,key)
+   assert((row~=nil)==fields[names[i]])
+   if row then
+    assert(row.Position.Y==y)
+    y+=row.TextSize+3
+   end
+  end
+  assert(current.Size.Y==y+10)
+ end
+end
 board=labels[#labels]
 assert(line(board,"MaterialLabel").Text=="Wood" and line(board,"SizeLabel").Text=="Size  3.0, 4.0, 5.0")
 prop.Position=Vector3.new(6,7,8) tickLabels()
 assert(line(board,"PositionLabel").Text=="Position  6.0, 7.0, 8.0")
-settings.Explorer.HighlightDetails=false
+settings.Explorer.HighlightFields={Name=true,Class=true}
 select(prop) assert(context.Added.TOGGLE_HIGHLIGHT.Name=="Remove Highlight") click("TOGGLE_HIGHLIGHT")
 assert(effect.Destroyed and ownedRoot.Destroyed and not Main.SelectionGeometryRoots[ownedRoot])
 tickLabels()
@@ -165,6 +190,13 @@ end
 local model=object("Model",workspace)
 select(model) click("TOGGLE_HIGHLIGHT")
 local badge=labels[#labels]
+local priorCount=#labels
+settings.Explorer.HighlightFields={Material=true}
+actions.RefreshHighlightLabels()
+assert(badge.Destroyed and #labels==priorCount,"models have no material row or empty label")
+settings.Explorer.HighlightFields={Name=true,Class=true}
+actions.RefreshHighlightLabels()
+badge=labels[#labels]
 assert(not badge.Enabled and badge.Adornee==nil and table.concat(line(badge,"ClassNameLabel").TextColor3,",")=="255,191,112")
 local anchor=object("Part",model) anchor.Position=Vector3.new(1,2,3)
 model.Children.Part=anchor

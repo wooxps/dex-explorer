@@ -423,6 +423,7 @@ parts += ['do\n', (root / 'tests/main_menu.spec.luau').read_text(),
           (root / 'tests/plugins.spec.luau').read_text(encoding='utf-8'),
           main_source[main_source.index('\tlocal menuTools ='):main_source.index('\tMain.StudioAssets =')], """
 Main.Version="2.2 · Studio UI"
+Settings.Explorer.HighlightFields={Name=true,Class=true,Position=false,Size=false,Material=false}
 Main.CreateMainGui()
 verifyPlugins()
 verifyPluginActionsAndOutput()
@@ -515,13 +516,15 @@ do
   end
   error("missing toggle "..name)
  end
- toggle("Highlight labels")
- assert(Settings.Explorer.HighlightLabels==false)
- toggle("Highlight details")
- toggle("Highlight labels")
- assert(Settings.Explorer.HighlightLabels and Settings.Explorer.HighlightDetails)
- toggle("Highlight details")
- assert(not Settings.Explorer.HighlightDetails and refreshes==4 and saves==4)
+ local fields=Settings.Explorer.HighlightFields
+ for _,name in {"Name","Class","Position","Size","Material"} do
+  local was=fields[name]
+  toggle(name)
+  assert(fields[name]==not was)
+  toggle(name)
+  assert(fields[name]==was)
+ end
+ assert(refreshes==10 and saves==10)
  Apps.ExplorerQuickActions, Main.SaveSettings=originalActions,originalSave
 end
 footer.Information.MouseButton1Click:Fire()
@@ -586,6 +589,19 @@ assert(Settings.Properties.ShowAttributes, "bad settings cannot replace the Prop
 decoded = { StudioThemeVersion = 4, Properties = { ShowAttributes = false } }
 Main.LoadSettings()
 assert(Settings.Properties.ShowAttributes == false, "isolated settings still load saved preferences")
+for _,show in {true,false} do
+ for _,details in {true,false} do
+  decoded={StudioThemeVersion=4,Explorer={HighlightLabels=show,HighlightDetails=details}}
+  Main.LoadSettings()
+  local fields=Settings.Explorer.HighlightFields
+  assert(fields.Name==show and fields.Class==show)
+  assert(fields.Size==(show and details) and fields.Position==fields.Size and fields.Material==fields.Size)
+ end
+end
+decoded={StudioThemeVersion=4,Explorer={HighlightFields={Name=false,Class=true,Position=false,Size=true,Material=false}}}
+Main.LoadSettings()
+local fields=Settings.Explorer.HighlightFields
+assert(not fields.Name and fields.Class and not fields.Position and fields.Size and not fields.Material)
 end
 ''']
 with tempfile.TemporaryDirectory(prefix='dex-checks-') as temp:

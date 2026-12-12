@@ -84,13 +84,13 @@ local function CreateModule()
 	end
 	local function AttachLabel(record: any, visual: Highlight): (() -> ())?
 		local attach = Apps.HighlightLabel.Attach
-		if record.Visual ~= visual or record.RemoveLabel or Settings.Explorer.HighlightLabels == false then return nil end
+		if record.Visual ~= visual or record.RemoveLabel then return nil end
 		if not visual.Adornee then return nil end
-		return attach(visual.Adornee, highlightRoot, Settings.Explorer.HighlightDetails == true, service.TextService)
+		return attach(visual.Adornee, highlightRoot, Settings.Explorer.HighlightFields, service.TextService)
 	end
 	local function RefreshLabel(record: any): ()
 		ClearLabel(record)
-		if not record.Visual or Settings.Explorer.HighlightLabels == false then return end
+		if not record.Visual then return end
 		local ok, remove = pcall(AttachLabel, record, record.Visual)
 		if not ok then
 			warn("[Dex] Highlight label: " .. tostring(remove))

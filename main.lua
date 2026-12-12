@@ -71,8 +71,7 @@ DefaultSettings = (function()
 			IncrementNames = false,
 			ExpandHierarchy = true,
 			AutoUpdateMode = 0,
-			HighlightLabels = true,
-			HighlightDetails = false,
+			HighlightFields = { _Recurse = true, Name = true, Class = true, Position = false, Size = false, Material = false },
 			PartSelectionBox = true,
 			GuiSelectionBox = true,
 			CopyPathUseGetChildren = true,
@@ -1420,6 +1419,15 @@ Main = (function()
 							target[k] = v
 						end
 					end
+				end
+				local explorer = deserializedData.Explorer
+				if type(explorer) == "table" then
+					if explorer.HighlightFields == nil and (explorer.HighlightLabels ~= nil or explorer.HighlightDetails ~= nil) then
+						local show = explorer.HighlightLabels ~= false
+						local details = show and explorer.HighlightDetails == true
+						explorer.HighlightFields = { Name = show, Class = show, Position = details, Size = details, Material = details }
+					end
+					explorer.HighlightLabels, explorer.HighlightDetails = nil, nil
 				end
 				merge(Settings, deserializedData)
 				if deserializedData.StudioThemeVersion ~= 3 and deserializedData.StudioThemeVersion ~= 4 then
@@ -2782,7 +2790,7 @@ Main = (function()
 			BorderSizePixel = 0,
 			Position = UDim2.fromOffset(12, 10),
 			Size = UDim2.new(1, -24, 1, -54),
-			CanvasSize = UDim2.fromOffset(0, 436),
+			CanvasSize = UDim2.fromOffset(0, 502),
 			ScrollBarThickness = 3,
 			ScrollBarImageColor3 = Settings.Theme.PlaceholderText,
 		})
@@ -2817,31 +2825,33 @@ Main = (function()
 				Parent = settingsPage,
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(0, y),
-				Size = UDim2.new(1, -6, 0, 48),
+				Size = UDim2.new(1, -6, 0, detailText and 48 or 30),
 			})
 			local titleLabel = createSimple("TextLabel", {
 				Parent = row,
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(2, 1),
+				Position = UDim2.fromOffset(2, detailText and 1 or 5),
 				Size = UDim2.new(1, -42, 0, 20),
 				Text = titleText,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			})
 			Lib.StudioText(titleLabel)
 			titleLabel.TextSize = 13
-			local detail = createSimple("TextLabel", {
-				Parent = row,
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(2, 21),
-				Size = UDim2.new(1, -42, 0, 24),
-				Text = detailText,
-				TextWrapped = true,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextYAlignment = Enum.TextYAlignment.Top,
-			})
-			Lib.StudioText(detail)
-			detail.TextSize = 10
-			detail.TextColor3 = Settings.Theme.PlaceholderText
+			if detailText then
+				local detail = createSimple("TextLabel", {
+					Parent = row,
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(2, 21),
+					Size = UDim2.new(1, -42, 0, 24),
+					Text = detailText,
+					TextWrapped = true,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextYAlignment = Enum.TextYAlignment.Top,
+				})
+				Lib.StudioText(detail)
+				detail.TextSize = 10
+				detail.TextColor3 = Settings.Theme.PlaceholderText
+			end
 
 			local toggle = createSimple("TextButton", {
 				Name = "Toggle",
@@ -2955,32 +2965,17 @@ Main = (function()
 			end
 		)
 
-		settingsRows[#settingsRows + 1] = makeToggleRow(
-			"Highlight labels",
-			"Show names and classes above highlights.",
-			318,
-			function()
-				return Settings.Explorer.HighlightLabels ~= false
-			end,
-			function(value)
-				Settings.Explorer.HighlightLabels = value
+		settingsSection("HIGHLIGHT LABELS", 324)
+		local fields = Settings.Explorer.HighlightFields
+		for index, field in { "Name", "Class", "Position", "Size", "Material" } do
+			settingsRows[#settingsRows + 1] = makeToggleRow(field, nil, 340 + (index - 1) * 30, function()
+				return fields[field] == true
+			end, function(value)
+				fields[field] = value
 				Apps.ExplorerQuickActions.RefreshHighlightLabels()
 				return true
-			end
-		)
-		settingsRows[#settingsRows + 1] = makeToggleRow(
-			"Highlight details",
-			"Add position, size and part material to labels.",
-			368,
-			function()
-				return Settings.Explorer.HighlightDetails == true
-			end,
-			function(value)
-				Settings.Explorer.HighlightDetails = value
-				Apps.ExplorerQuickActions.RefreshHighlightLabels()
-				return true
-			end
-		)
+			end)
+		end
 
 		Main.RefreshSettings = function()
 			for _, entry in ipairs(settingsRows) do

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "4fc932d56c884f81e0c6",
+  "release": "23e6f30d7118170b2903",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -470,9 +470,9 @@
       "sha256": "cf72838b0f20c25f2dd298926279477c5a8ca063ed16bf48442647f8a7a5ac29"
     },
     "src/Apps/Explorer/ExplorerQuickActions.lua": {
-      "bytes": 22526,
-      "checksum": 3647922698,
-      "sha256": "533b485076d0b2e9a32e336c4a7ec2b0c043db6b5f992dac4228df4ea2308567"
+      "bytes": 22425,
+      "checksum": 3843014019,
+      "sha256": "31e032bd85b14812372dcc38f7b83d667f4980e6781e1d3fe3f273474ea013fe"
     },
     "src/Apps/Explorer/Hooks/TooltipActions.lua": {
       "bytes": 6587,
@@ -480,9 +480,9 @@
       "sha256": "b393638955d1f2ec00e414de7c90a9fcae7552d4572f722a56e455421290c1df"
     },
     "src/Apps/Explorer/Rendering/HighlightLabel.lua": {
-      "bytes": 5207,
-      "checksum": 735539254,
-      "sha256": "a5fcd0d9af8ff518340a20cca0f5806ae3f94b837a7852acba9ab16367e8598c"
+      "bytes": 5779,
+      "checksum": 795160832,
+      "sha256": "4689c4bd1a4aac3f8b2226e6a259048519d460249a7e8ec7c0fad2b39e784168"
     },
     "src/Apps/Explorer/Rendering/SelectionGeometryMask.lua": {
       "bytes": 12224,
@@ -1160,9 +1160,9 @@
       "sha256": "403ef993a4be8ed8c91cb5e06c8ede1aa38fceb9f6532a3c830abf086b0961a0"
     },
     "main.lua": {
-      "bytes": 101402,
-      "checksum": 4291183606,
-      "sha256": "4a67d17bf0a615661070fecec5d7aaa62949c1fa2fe1df72f4d97a3048eafe80"
+      "bytes": 101798,
+      "checksum": 1010483680,
+      "sha256": "bf05e8e82dc9fc94a42e9d59b8758fb8d0d06b67ee68d5b291e186f6775663fb"
     },
     "studio_assets.lua": {
       "bytes": 1133578,
