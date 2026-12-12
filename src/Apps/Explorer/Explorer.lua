@@ -306,7 +306,7 @@ local function CreateModule()
 		return copiedJson
 	end
 
-	local renameBox, renamingNode, searchFunc
+	local renameBox, renamingNode, initialRenameText, searchFunc
 	local sortingEnabled, autoUpdateSearch
 	local table, math = table, math
 	local nilMap, nilCons = {}, {}
@@ -729,7 +729,7 @@ local function CreateModule()
 		end)
 		local function commit(node, text)
 			text = Policy.FormatName(text)
-			if node and text ~= "" and text ~= tostring(node.Obj) then
+			if node and text ~= "" and text ~= initialRenameText and text ~= tostring(node.Obj) then
 				local ok, problem = pcall(Apps.EditingService.Rename, node.Obj, text)
 				if not ok then
 					warn("Dex rename failed: " .. tostring(problem))
@@ -817,7 +817,8 @@ local function CreateModule()
 		end
 		Explorer.ViewNode(node)
 		renamingNode = node
-		renameBox.Text = tostring(node.Obj)
+		initialRenameText = Policy.FormatName(tostring(node.Obj))
+		renameBox.Text = initialRenameText
 		renameBox:CaptureFocus()
 		Explorer.Refresh()
 	end
@@ -1341,25 +1342,37 @@ local function CreateModule()
 		selection:SetTable(selected)
 		Explorer.ForceUpdate()
 	end
-	local function readOrder(parents)
-		local state = {}
-		for parent in pairs(parents) do
-			for _, node in ipairs(parent) do
-				state[#state + 1] = { Obj = node.Obj, Order = node.ManualOrder }
+	type SiblingOrder = { Objects: { Instance }, Orders: { number? } }
+	local function readOrder(parents: { [any]: boolean }): SiblingOrder
+		local count = 0
+		for parent in parents do
+			count += #parent
+		end
+		local objects, orders = table.create(count), table.create(count)
+		local index = 0
+		for parent in parents do
+			for i = 1, #parent do
+				local node = parent[i]
+				index += 1
+				objects[index] = node.Obj
+				orders[index] = node.ManualOrder
 			end
 		end
-		return state
+		return { Objects = objects, Orders = orders }
 	end
-	local function applyOrder(state)
-		local changed
-		for _, item in ipairs(state) do
-			local node = nodes[item.Obj]
+	local function applyOrder(state: SiblingOrder): ()
+		local changed = false
+		for i, object in state.Objects do
+			local node = nodes[object]
 			if node then
-				if node.ManualOrder ~= item.Order and node.Parent then
-					sortedSearchChildren[node.Parent] = nil
+				local order = state.Orders[i]
+				if node.ManualOrder ~= order then
+					changed = true
+					if node.Parent then
+						sortedSearchChildren[node.Parent] = nil
+					end
+					node.ManualOrder = order
 				end
-				changed = changed or node.ManualOrder ~= item.Order
-				node.ManualOrder = item.Order
 				if node.Parent then
 					node.Parent.Sorted = false
 				end
@@ -1388,50 +1401,49 @@ local function CreateModule()
 				end
 			end
 			local beforeOrder = readOrder(parents)
-			local moved = {}
-			for _, node in ipairs(roots) do
-				local ok = pcall(function()
-					Apps.History.Set(node.Obj, "Parent", parent.Obj)
-				end)
-				if ok then
+			local moved, moving = table.create(#roots), {}
+			for _, node in roots do
+				if pcall(Apps.History.Set, node.Obj, "Parent", parent.Obj) then
 					moveObject(node.Obj)
 					moved[#moved + 1] = node
+					moving[node] = true
 				end
 			end
+			if #moved == 0 then
+				return false
+			end
 			if mode ~= "Inside" then
-				for _, node in ipairs(moved) do
-					local i = table.find(parent, node)
-					if i then
-						table.remove(parent, i)
-					end
-				end
 				local anchor = target
 				while anchor ~= parent and anchor.Parent and anchor.Parent ~= parent do
 					anchor = anchor.Parent
 				end
-				local index = anchor == parent and 1 or (table.find(parent, anchor) or #parent)
-				if anchor ~= parent and mode == "After" then
-					index += 1
+				local kept, index = 0, if anchor == parent then 1 else nil
+				for i = 1, #parent do
+					local node = parent[i]
+					if moving[node] then continue end
+					kept += 1
+					parent[kept] = node
+					if node == anchor then
+						index = if mode == "After" then kept + 1 else kept
+					end
 				end
-				for i, node in ipairs(moved) do
-					table.insert(parent, math.min(index + i - 1, #parent + 1), node)
-				end
+				local at = index or kept + 1
+				table.move(parent, at, kept, at + #moved)
+				table.move(moved, 1, #moved, at, parent)
 				sortedSearchChildren[parent] = nil
-				for i, node in ipairs(parent) do
-					node.ManualOrder = i
+				for i = 1, #parent do
+					parent[i].ManualOrder = i
 				end
 				parent.Sorted = true
 				changeSearchTree()
 			else
 				expanded[parent] = true
 			end
-			if #moved > 0 then
-				Apps.History.Record(function()
-					return readOrder(parents)
-				end, applyOrder, beforeOrder, readOrder(parents), true)
-			end
+			Apps.History.Record(function()
+				return readOrder(parents)
+			end, applyOrder, beforeOrder, readOrder(parents), true)
 			Explorer.ForceUpdate()
-			return #moved > 0
+			return true
 		end)
 	end
 

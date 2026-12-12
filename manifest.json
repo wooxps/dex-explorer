@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "058c3b228584ce7353cc",
+  "release": "7a5a419da8c11bfb0319",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -459,14 +459,14 @@
       "sha256": "838114f359c27c92df31c614990c5c02f35fc06ebabe9488e4aa6a7143282bb0"
     },
     "src/Apps/Explorer/Explorer.lua": {
-      "bytes": 201088,
-      "checksum": 4104213375,
-      "sha256": "c09489acd3fea0682b256dd0d77a8bb6904c2ddd1ae7ac9cefc35055e9cda2da"
+      "bytes": 201545,
+      "checksum": 802220220,
+      "sha256": "f7cb6adf6031c43ce243f52d7901294d87e28c705ff5a69ea884d2c46cef0688"
     },
     "src/Apps/Explorer/ExplorerPolicy.lua": {
-      "bytes": 7114,
-      "checksum": 3440750425,
-      "sha256": "79b48e5744227ebfbdc28ed43bcc45b22f1bb441c054ebbd70a7cccb4f8b941e"
+      "bytes": 7201,
+      "checksum": 4075341829,
+      "sha256": "cf72838b0f20c25f2dd298926279477c5a8ca063ed16bf48442647f8a7a5ac29"
     },
     "src/Apps/Explorer/ExplorerQuickActions.lua": {
       "bytes": 21393,
@@ -694,9 +694,9 @@
       "sha256": "9678d714c998ed58e45a0935cef8aaf7cc68c5434f9319361426940fa0ebcb4e"
     },
     "src/Apps/Properties/Properties.lua": {
-      "bytes": 87112,
-      "checksum": 219475733,
-      "sha256": "7fd9c93ea46a970dccd5bf4c795533585fe71d6917c2645da31da98e26781c86"
+      "bytes": 87174,
+      "checksum": 1055458072,
+      "sha256": "fa83041f74700b869633aa2dea00ac7c1136a7d501748cf8bbcaf19ebb81a6a8"
     },
     "src/Apps/Properties/Util/PropertySchema.lua": {
       "bytes": 1084,
@@ -1014,9 +1014,9 @@
       "sha256": "6b7274bfc2d46f4e52463c1e06fac6be4866b691a8346923a3c75d676a491a8a"
     },
     "src/Shared/History.lua": {
-      "bytes": 9067,
-      "checksum": 3076513914,
-      "sha256": "5a30e4e2589465cdd57c0aa58562ff3f57dc3ca0d41bbe379a8ca814c1e7aac0"
+      "bytes": 9071,
+      "checksum": 3395281223,
+      "sha256": "186a25aea100dd7148e1eee7fa9afec34422d7ad286f2d342d647ca3e6ea7441"
     },
     "src/Shared/Lib.lua": {
       "bytes": 348239,

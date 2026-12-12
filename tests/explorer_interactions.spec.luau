@@ -122,6 +122,20 @@ do
 	)
 	assert(Apps.History.Undo() and moving.Parent == fixture, "outdent order and parenting undo together")
 
+	do
+		local siblings = nodes[fixture]
+		local previous = table.clone(siblings)
+		local batch = { nodes[moving], nodes[last] }
+		assert(Explorer.DropNodes(batch, nodes[first], "Before"))
+		assert(siblings[1] == batch[1] and siblings[2] == batch[2] and siblings[3] == nodes[first])
+		assert(Apps.History.Undo())
+		for i = 1, #previous do
+			assert(siblings[i] == previous[i], "bulk reorder undo restores original sibling order")
+		end
+		assert(Apps.History.Redo() and siblings[1] == batch[1] and siblings[2] == batch[2])
+		assert(Apps.History.Undo())
+	end
+
 	local search = Explorer.GuiElems.SearchBar
 	service.UserInputService.Focus = nil
 	service.UserInputService.InputBegan:Fire(
@@ -252,6 +266,24 @@ do
 	Explorer.CancelRename()
 	Explorer.Index = renameIndex
 	Explorer.Refresh()
+
+	do
+		local original = lastChild.Name
+		local long = string.rep("a", 99) .. utf8.char(0x1F680) .. "abc"
+		lastChild.Name = long
+		Explorer.SetRenamingNode(nodes[lastChild])
+		rename.FocusLost:Fire(true, { KeyCode = Enum.KeyCode.Return })
+		assert(lastChild.Name == long, "accepting an unchanged rename must preserve the full name")
+		assert(policy.FormatName(long) == string.rep("a", 99), "Explorer must never split a UTF-8 character")
+		local exact = string.rep("a", 96) .. utf8.char(0x1F680)
+		assert(policy.FormatName(exact .. "b") == exact)
+		Explorer.SetRenamingNode(nodes[lastChild])
+		rename.Text = "Edited"
+		rename.FocusLost:Fire(true, { KeyCode = Enum.KeyCode.Return })
+		assert(lastChild.Name == "Edited" and Apps.History.Undo() and lastChild.Name == long)
+		rename:ReleaseFocus()
+		lastChild.Name = original
+	end
 
 	local pasteTarget = Instance.new("Folder", fixture)
 	pasteTarget.Name = "PasteTarget"

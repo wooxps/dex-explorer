@@ -11,6 +11,7 @@ parser.add_argument('--luau', default='luau')
 parser.add_argument('--compiler', default='luau-compile')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
+subprocess.run([sys.executable,str(root/'tests/deferred_modules_checks.py')],check=True)
 subprocess.run([sys.executable,str(root/'tests/panel_chrome_checks.py')],check=True)
 subprocess.run([sys.executable,str(root/'tests/properties_view_checks.py')],check=True)
 subprocess.run([sys.executable,str(root/'tests/ui_hit_checks.py')],check=True)

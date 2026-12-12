@@ -218,6 +218,22 @@ for _, prop in props do
  if prop.TagName then seen[prop.TagName]=true end
 end
 assert(seen.Odd and seen.Even and not Properties.ClassLists.Missing)
+do
+ local saved=Settings.Properties.MaxAttributes
+ Settings.Properties.MaxAttributes=1
+ list[2].Obj.Attributes.Extra=true
+ Properties.ShowExplorerProps()
+ local count=0
+ for _,prop in props do
+  if prop.IsAttribute then
+   count+=1
+   assert(prop.AttributeName=="Level" and prop.MultiType and prop.Tags.ReadOnly,"the row cap must not hide a later type conflict")
+  end
+ end
+ assert(count==1 and not autoUpdateObjs["Instance.ATTR_Level"])
+ list[2].Obj.Attributes.Extra=nil
+ Settings.Properties.MaxAttributes=saved
+end
 local remove = Properties.RegisterPluginRow("a", "count", "Count", function(selection)
  assert(table.isfrozen(selection) and selection[1]==list[1].Obj)
  return tostring(#selection)

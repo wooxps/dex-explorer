@@ -571,7 +571,7 @@ local function CreateModule()
 			indexedTags = nil
 		end
 		local lastParent, parentInGame
-		local attrCount = 0
+		local attrCount, mixedCount = 0, 0
 		local typeof = typeof
 		local typeNameConvert = Properties.TypeNameConvert
 
@@ -643,12 +643,14 @@ local function CreateModule()
 			end
 
 			local empty = noAttributes and noAttributes[node]
-			if showingAttrs and attrCount < maxAttrs and not (empty and (parentInGame or empty.Connected)) then
+			if showingAttrs and mixedCount < maxAttrs and not (empty and (parentInGame or empty.Connected)) then
 				local attrs = getAttributes(obj)
 				if warming and not next(attrs) then warming[#warming + 1] = node end
-				for name, val in pairs(attrs) do
-					local typ = typeof(val)
-					if not foundAttrs[name] then
+				for name, val in attrs do
+					local found = foundAttrs[name]
+					if not found then
+						if attrCount >= maxAttrs then continue end
+						local typ = typeof(val)
 						local category = (typ == "Instance" and "Class") or (typ == "EnumItem" and "Enum") or "Other"
 						local valType = { Name = typeNameConvert[typ] or typ, Category = category }
 						local attrProp = {
@@ -664,14 +666,12 @@ local function CreateModule()
 						props[propCount] = attrProp
 						propCount = propCount + 1
 						attrCount = attrCount + 1
-						foundAttrs[name] = { typ, attrProp }
-						if attrCount == maxAttrs then
-							break
-						end
-					elseif foundAttrs[name][1] ~= typ then
-						foundAttrs[name][2].MultiType = true
-						foundAttrs[name][2].Tags.ReadOnly = true
-						foundAttrs[name][2].ValueType = { Name = "string" }
+						foundAttrs[name] = { Type = typ, Prop = attrProp }
+					elseif not found.Prop.MultiType and found.Type ~= typeof(val) then
+						mixedCount += 1
+						found.Prop.MultiType = true
+						found.Prop.Tags.ReadOnly = true
+						found.Prop.ValueType = { Name = "string" }
 					end
 				end
 			end

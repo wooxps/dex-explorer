@@ -271,8 +271,8 @@ local function CreateModule()
 				or kind == Enum.UserInputType.Touch
 			then
 				local owner, order = nil, -math.huge
-				for name, app in pairs(Apps) do
-					local win = type(app) == "table" and app.Window
+				for name, app in Apps do
+					local win = type(app) == "table" and rawget(app, "Window")
 					if
 						type(win) == "table"
 						and type(win.IsVisible) == "function"

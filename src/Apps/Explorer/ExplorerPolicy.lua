@@ -24,8 +24,11 @@ local function Main()
 		DragThreshold = 7,
 	})
 
-	function Policy.FormatName(name)
-		return name:sub(1, 100):gsub("\n", " "):gsub("\r", "")
+	function Policy.FormatName(name: string): string
+		if #name > 100 then
+			name = name:sub(1, utf8.offset(name, 0, 101) - 1)
+		end
+		return (name:gsub("\n", " "):gsub("\r", ""))
 	end
 
 	function Policy.Navigate(tree, current, direction, matches)

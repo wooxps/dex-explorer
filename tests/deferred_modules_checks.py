@@ -25,6 +25,31 @@ assert(Apps.EditorDocument.Run()=="EditorDocument" and Main.AppControls.EditorDo
 assert(not Main.AppControls.PreviewCamera and not Main.AppControls.ReferenceScan and not Main.AppControls.ActivitySession,"unused tool services remain deferred")
 print("PASS: production module policy defers editor, preview and optional analysis services")
 '''
+history=(root/'src/Shared/History.lua').read_text(encoding='utf-8')
+code+='\nlocal history=(function()\n'+history+'\nend)()\n'+r"""
+local input
+Enum={UserInputType={MouseButton1=1,MouseButton2=2,Touch=3}}
+history.InitDeps({Apps=Apps,Main={TrackSignal=function(_,callback) input=callback end},service={UserInputService={}}})
+local undo=history.Main()
+undo.Bind()
+local function window(order)
+ return {Gui={DisplayOrder=order},GuiElems={Main={AbsolutePosition={X=0,Y=0},AbsoluteSize={X=100,Y=100}}},IsVisible=function()return true end}
+end
+Apps.Explorer.Window=window(1)
+for kind=1,3 do
+ input({UserInputType=kind,Position={X=10,Y=10}})
+ assert(undo.Focused,"Explorer receives focus")
+end
+local loaded=0
+for _,name in {"EditorBuffer","CodeViewport","PreviewCamera","ReferenceScan","ActivitySession"} do
+ if Main.AppControls[name] then loaded+=1 end
+end
+assert(loaded==0,"pointer input loaded "..loaded.." unopened modules")
+Apps.ActivitySession.Window=window(2)
+input({UserInputType=3,Position={X=10,Y=10}})
+assert(not undo.Focused,"newly opened windows take focus over Explorer")
+print("PASS: pointer focus skips dormant tools and respects open windows")
+"""
 load_module=s[s.index('\tMain.LoadModule = function('):s.index('\n\tlocal moduleAppTable')]
 refresh=s[s.index('Main.AppControls.Lib.InitDeps(Main.GetInitDeps())'):].splitlines()[0]
 code+='\ndo local Main={AppControls={}} local Apps={} local EmbeddedModules local metadata local require=function(control) return control end\n'
