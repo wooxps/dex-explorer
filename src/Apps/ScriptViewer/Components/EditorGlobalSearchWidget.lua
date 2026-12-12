@@ -445,12 +445,17 @@ local function CreateModule()
 		local function escape(s)
 			return tostring(s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;")
 		end
-		paint = function()
+		local mountedFirst, mountedCount, mountedSelection
+		paint = function(): ()
 			if closed or not view.Visible then
 				return
 			end
-			local first = math.floor(list.CanvasPosition.Y / 24) + 1
+			local first = math.max(1, math.floor(list.CanvasPosition.Y / 24) + 1)
 			local count = math.ceil(list.AbsoluteSize.Y / 24) + 2
+			if first == mountedFirst and count == mountedCount and selected == mountedSelection then
+				return
+			end
+			mountedFirst, mountedCount, mountedSelection = first, count, selected
 			for slot = 1, count do
 				local row = rowAt(first + slot - 1)
 				local entry = pool[slot]
@@ -719,6 +724,7 @@ local function CreateModule()
 				.. ":"
 				.. tostring(value.ResultRevision or 0)
 			if flatSignature ~= signature then
+				mountedFirst = nil
 				flatSignature = signature
 				table.clear(groupStarts)
 				rowCount = 0

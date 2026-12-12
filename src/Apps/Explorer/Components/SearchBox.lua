@@ -436,7 +436,7 @@ local function CreateModule()
 		local updateSuggestions
 		local completing = false
 		local completedQuery
-		local function renderSuggestions()
+		local function renderSuggestions(scrolling: boolean?): ()
 			if openKind ~= "Autocomplete" or not suggestion then
 				return
 			end
@@ -446,7 +446,10 @@ local function CreateModule()
 					1,
 					math.max(1, #suggestion.Choices - #suggestionRows + 1)
 				)
-			for slot, row in ipairs(suggestionRows) do
+			if scrolling and suggestionIndices[1] == first then
+				return
+			end
+			for slot, row in suggestionRows do
 				local index = first + slot - 1
 				suggestionIndices[slot] = index
 				row.Position = UDim2.fromOffset(8, (index - 1) * 27 + 4 + (suggestionFilters and 28 or 0))
@@ -454,7 +457,9 @@ local function CreateModule()
 				row.BackgroundTransparency = index == selected and 0.92 or 1
 			end
 		end
-		list:GetPropertyChangedSignal("CanvasPosition"):Connect(renderSuggestions)
+		list:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			renderSuggestions(true)
+		end)
 		local function selectSuggestion(index)
 			if not suggestion or #suggestion.Choices == 0 then
 				return

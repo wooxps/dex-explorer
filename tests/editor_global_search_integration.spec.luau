@@ -154,13 +154,21 @@ do
 	}
 	widget:Update(progress)
 	local rebuilds = widget.RenderStats.FlatRebuilds
+	local firstRow = widget.List:GetChildren()[1]
+	local position = firstRow.Position
 	for i = 1, 200 do
 		progress.Scanned = i
 		widget:Update(progress)
 	end
 	assert(widget.RenderStats.FlatRebuilds == rebuilds, "progress notifications do not rebuild 20,000 result records")
 	assert(widget.RenderStats.RowWidgets < 30, "result tree retains only viewport-sized widget pool")
+	assert(rawequal(position, firstRow.Position), "progress updates leave unchanged results in place")
+	widget.List.CanvasPosition = Vector2.new(0, 23)
+	widget.List:GetPropertyChangedSignal("CanvasPosition"):Fire()
+	assert(rawequal(position, firstRow.Position), "sub-row scrolling skips unchanged result markup")
 	widget.List.CanvasPosition = Vector2.new(0, 19990 * 24)
+	widget.List:GetPropertyChangedSignal("CanvasPosition"):Fire()
+	assert(firstRow.Position.Y.Offset == 19990 * 24 and firstRow.Visible, "jumping to the last page repaints its results")
 	assert(widget.RenderStats.RowWidgets < 30, "scrolling to the end reuses the same bounded row pool")
 	widget:Update(session.State)
 	widget.Find.Text = "missingGlobalNeedle"

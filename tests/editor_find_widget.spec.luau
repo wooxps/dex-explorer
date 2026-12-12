@@ -248,6 +248,28 @@ do
 	view.Find.FocusLost:Fire(true)
 	flushTasks()
 	assert(cf.SearchActiveIndex == 3, "Enter keeps the match selected after pending callbacks")
+	local refresh = cf.Refresh
+	local painted = 0
+	cf.Refresh = function(self: any): ()
+		painted = if self.SearchVisible then #self.SearchMatches else 0
+		refresh(self)
+	end
+	editor.RefreshFind(false)
+	assert(painted == 4)
+	view.Find.Text = "missing"
+	view.Find:GetPropertyChangedSignal("Text"):Fire()
+	view.Find.FocusLost:Fire(true)
+	flushTasks()
+	assert(#cf.SearchMatches == 0 and painted == 0, "Enter before debounce clears stale highlights")
+	view.Find.Text = "one"
+	editor.RefreshFind(false)
+	assert(painted == 4)
+	view.Find.Text = "missing"
+	view.Find:GetPropertyChangedSignal("Text"):Fire()
+	assert(not editor.Replace(true))
+	flushTasks()
+	cf.Refresh = refresh
+	assert(painted == 0 and cf:GetText() == "one one one one", "empty Replace clears highlights without editing")
 	editor.CloseFind()
 	print(
 		"PASS: native find widget geometry/icons, live toggles, result feedback, regex replacements, undo and read-only state"

@@ -162,6 +162,11 @@ do
 	panel.Filter.Text = "sample"
 	panel.Filter:GetPropertyChangedSignal("Text"):Fire()
 	local row = panel.Functions:GetChildren()[1]
+	local functionPosition = row.Position
+	panel.Functions.CanvasPosition = Vector2.new(0, 1)
+	panel.Functions:GetPropertyChangedSignal("CanvasPosition"):Fire()
+	assert(rawequal(row.Position, functionPosition), "the function filter keeps its rendered page within a row")
+	panel.Functions.CanvasPosition = Vector2.new(0, 0)
 	assert(
 		row
 			and row.Visible
@@ -445,6 +450,18 @@ do
 			view.Rows[2].Kind.Image == "mockasset://native/editor/completion/keyword",
 			"keywords use the native dedicated completion glyph"
 		)
+		local items = {}
+		for index = 1, 20 do
+			items[index] = { Name = "entry" .. index, Kind = "Identifier", Detail = "Identifier" }
+		end
+		view:Render({ First = 1, Items = items }, 1)
+		local position = firstRow.Position
+		view.List.CanvasPosition = Vector2.new(0, 5)
+		view.List:GetPropertyChangedSignal("CanvasPosition"):Fire()
+		assert(rawequal(firstRow.Position, position), "scrolling within the mounted completion rows skips repaint")
+		view.List.CanvasPosition = Vector2.new(0, cf.FontSize + 5)
+		view.List:GetPropertyChangedSignal("CanvasPosition"):Fire()
+		assert(firstRow.Label.Text == "entry2" and firstRow:GetAttribute("CompletionIndex") == 2)
 		local x = view.Gui.Position.X.Offset
 		cf:SetText("lev")
 		cf:MoveCursor(3, 0)

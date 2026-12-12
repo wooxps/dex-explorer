@@ -305,6 +305,7 @@ parts += ['local function makeActualEditorInput(frame)\n',
 parts += [(root / 'tests/editor_mock.luau').read_text(),
           lib[lib.index('\t\tfuncs.ResetSelection ='):lib.index('\t\tfuncs.ScrollDelta =')],
           lib[lib.index('\t\tfuncs.ProcessTextChange ='):lib.index('\t\tfuncs.MakeRichTemplates =')],
+          lib[lib.index('\t\tfuncs.MoveCursor ='):lib.index('\t\tfuncs.JumpToCursor =')],
           lib[lib.index('\t\tfuncs.GetColumnPixelX ='):lib.index('\t\tfuncs.DisplayToSource =')], """
 function funcs:ResetFolds() end
 function funcs:RevealSourceLine() end
@@ -316,7 +317,6 @@ function funcs:PreHighlight() self.HighlightCount=(self.HighlightCount or 0)+1 e
 function funcs:Refresh() end
 function funcs:JumpToCursor() self:Refresh() end
 function funcs:UpdateCursor() self.CursorY=math.clamp(self.CursorY,0,#self.Lines-1) self.CursorX=math.clamp(self.CursorX,0,#self.Lines[self.CursorY+1]) end
-function funcs:MoveCursor(x,y) self.CursorX=x self.CursorY=y self:UpdateCursor() end
 function funcs:SetCopyableSelection() end
 function funcs:GetSelectionText() return "" end
 Lib.CodeFrame={new=function()

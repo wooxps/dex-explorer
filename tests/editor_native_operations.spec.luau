@@ -88,7 +88,15 @@ do
 			cf:GetText() == "!foo\n!bar" and cf.AdditionalSelections[1][1][1] == 1,
 			"one redo restores complete multicursor transaction"
 		)
+		local refresh = cf.Refresh
+		local paints = 0
+		cf.Refresh = function(self: any): ()
+			paints += 1
+			refresh(self)
+		end
 		editor.HandleEditorInput({ KeyCode = Enum.KeyCode.Right })
+		cf.Refresh = refresh
+		assert(paints == 1, "moving all carets renders the viewport once")
 		assert(cf.CursorX == 2 and cf.AdditionalSelections[1][2][1] == 2, "navigation moves every caret")
 		editor.HandleEditorInput({ KeyCode = Enum.KeyCode.Insert })
 		assert(cf.OverwriteMode, "Insert enables overwrite")

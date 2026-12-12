@@ -494,6 +494,70 @@ local function CreateModule()
 		self.SearchMarkerModel = model
 		self.SearchMarkerHeight = height
 	end
+	local function VisibleSelections(self: any, model: any, top: number, count: number): { [number]: { any } }?
+		local extra = self.AdditionalSelections
+		if not extra or #extra == 0 or count == 0 then
+			return nil
+		end
+		local display = model.display
+		local first = display[top + 1]
+		if not first then
+			return nil
+		end
+		local last = display[math.min(#display, top + count)]
+		local rows = {}
+		for _, range in extra do
+			local start, finish = range[1][2] + 1, range[2][2] + 1
+			if finish < first or start > last then
+				continue
+			end
+			start = math.max(first, start)
+			finish = math.min(last, finish)
+			local index = model.reverse[start]
+			if not index then
+				if start == finish then
+					continue
+				end
+				index = FloorIndex(display, start) + 1
+			end
+			while display[index] and display[index] <= finish do
+				local row = display[index] - 1
+				local ranges = rows[row]
+				if not ranges then
+					ranges = { self.SelectionRange }
+					rows[row] = ranges
+				end
+				ranges[#ranges + 1] = range
+				index += 1
+			end
+		end
+		return rows
+	end
+
+	local function ClipSelections(
+		ranges: { any },
+		row: number,
+		geometry: LineGeometry,
+		first: number,
+		origin: number,
+		width: number
+	): ()
+		local left = geometry.Bytes[first]
+		local right = geometry.Bytes[FloorIndex(geometry.Pixels, origin + width)]
+		local used = 1
+		for index = 2, #ranges do
+			local range = ranges[index]
+			local a, b = range[1], range[2]
+			if (a[2] ~= row or a[1] <= right) and (b[2] ~= row or b[1] >= left) then
+				used += 1
+				ranges[used] = range
+			end
+		end
+		for index = used + 1, #ranges do
+			ranges[index] = nil
+		end
+	end
+
 	local function DrawLineText(
 		self: any,
 		frame: any,
@@ -628,17 +692,19 @@ local function CreateModule()
 		end
 		local scroll = View.ScrollPixelX(self)
 		local width = self.Frame.Lines.AbsoluteSize.X
-		local ranges = { self.SelectionRange }
-		for _, range in ipairs(self.AdditionalSelections or {}) do
-			ranges[#ranges + 1] = range
-		end
+		local primary = { self.SelectionRange }
+		local selections = VisibleSelections(self, View.Model(self), self.ViewY, #self.LineFrames)
 		local function redraw(row)
 			local display = View.SourceToDisplay(self, row)
 			local frame = display and self.LineFrames[display - self.ViewY + 1]
 			if frame and self.RowLines[frame] == row + 1 then
 				local geometry = View.LineGeometry(self, row)
 				local first, origin = LineViewport(geometry, scroll)
-				DrawLineText(self, frame, row, geometry, ranges, first, origin, width, self.LineSyntax)
+				local ranges = selections and selections[row]
+				if ranges then
+					ClipSelections(ranges, row, geometry, first, origin, width)
+				end
+				DrawLineText(self, frame, row, geometry, ranges or primary, first, origin, width, self.LineSyntax)
 			end
 		end
 		if previous and (not link or previous.Row ~= link.Row) then
@@ -649,18 +715,47 @@ local function CreateModule()
 		end
 	end
 
-	local function wordAtCaret(self)
+	@native
+	local function WordStart(line: string, column: number): number
+		while column > 0 do
+			local byte = string.byte(line, column)
+			if not (
+				byte == 95
+				or byte >= 48 and byte <= 57
+				or byte >= 65 and byte <= 90
+				or byte >= 97 and byte <= 122
+			) then
+				break
+			end
+			column -= 1
+		end
+		return column
+	end
+
+	local function WordAtCaret(self: any): (string?, number?)
 		if not self.HighlightOccurrences or self.ReadOnlySnippet or self.SearchVisible then
-			return nil
+			self.CaretWord = nil
+			return nil, nil
 		end
 		local line = self.Lines[self.CursorY + 1] or ""
-		local first = self.CursorX + 1
-		while first > 1 and line:sub(first - 1, first - 1):match("[%w_]") do
-			first -= 1
+		local column = self.CursorX
+		if column < 0 or column > #line then
+			return nil, nil
 		end
-		local last = line:match("^[%a_][%w_]*()", first)
-		if not last then
-			return nil
+		local word = self.CaretWord
+		if not word or word.Line ~= line or column < word.First or column > word.Last then
+			local first = WordStart(line, column)
+			local last = (line:find("[^%w_]", column + 1) or #line + 1) - 1
+			if first == last then
+				self.CaretWord = nil
+				return nil, nil
+			end
+			word = word or {}
+			word.Line, word.First, word.Last = line, first, last
+			word.Pattern = if line:match("^[%a_]", first + 1)
+				then "%f[%w_]" .. line:sub(first + 1, last) .. "%f[^%w_]"
+				else nil
+			self.CaretWord = word
 		end
 		local range = self.SelectionRange
 		local anchor, caret = range and range[1], range and range[2]
@@ -668,14 +763,13 @@ local function CreateModule()
 			if
 				anchor[2] ~= self.CursorY
 				or caret[2] ~= self.CursorY
-				or math.min(anchor[1], caret[1]) ~= first - 1
-				or math.max(anchor[1], caret[1]) ~= last - 1
+				or math.min(anchor[1], caret[1]) ~= word.First
+				or math.max(anchor[1], caret[1]) ~= word.Last
 			then
-				return nil
+				return nil, nil
 			end
 		end
-		local word = line:sub(first, last - 1)
-		return "%f[%w_]" .. word .. "%f[^%w_]", #word
+		return word.Pattern, word.Last - word.First
 	end
 
 	local function PaintWordMatches(
@@ -687,26 +781,48 @@ local function CreateModule()
 		origin: number,
 		width: number
 	): ()
-		local host = frame:FindFirstChild("WordMatches")
+		local cache = self.WordPaintByFrame
+		local paint = cache and cache[frame]
+		if not pattern and not paint then
+			return
+		end
 		if
-			host
-			and host:GetAttribute("WordPattern") == pattern
-			and host:GetAttribute("WordScroll") == origin
-			and host:GetAttribute("WordWidth") == width
-			and self.WordMatchGeometry
-			and self.WordMatchGeometry[frame] == geometry
+			paint
+			and paint.Geometry == geometry
+			and paint.Pattern == pattern
+			and paint.Origin == origin
+			and paint.Width == width
+			and paint.Color == self.Colors.MatchingWord
 		then
 			return
 		end
+		if pattern then
+			if not cache then
+				cache = {}
+				self.WordPaintByFrame = cache
+			end
+			paint = paint or {}
+			paint.Geometry = geometry
+			paint.Pattern = pattern
+			paint.Origin = origin
+			paint.Width = width
+			paint.Color = self.Colors.MatchingWord
+			cache[frame] = paint
+		else
+			cache[frame] = nil
+		end
+		local host = frame:FindFirstChild("WordMatches")
 		local used = 0
-		if pattern and wordLength and width > 0 then
+		if pattern and wordLength and width > 0 and wordLength <= #geometry.Text then
 			local bytes, pixels = geometry.Bytes, geometry.Pixels
 			local first = math.max(1, bytes[FloorIndex(pixels, origin)] - wordLength + 2)
 			local last = bytes[FloorIndex(pixels, origin + width)] + 1
-			local from, to = geometry.Text:find(pattern, first)
-			while from and to and from <= last do
-				local x0 = math.max(0, math.round(ColumnPixel(geometry, from - 1) - origin))
-				local x1 = math.min(width, math.round(ColumnPixel(geometry, to) - origin))
+			local offset = math.max(0, first - 2)
+			local window = geometry.Text:sub(offset + 1, last + wordLength)
+			local from, to = window:find(pattern, first - offset)
+			while from and to and from + offset <= last do
+				local x0 = math.max(0, math.round(ColumnPixel(geometry, from + offset - 1) - origin))
+				local x1 = math.min(width, math.round(ColumnPixel(geometry, to + offset) - origin))
 				if x1 > x0 then
 					if not host then
 						host = Instance.new("Frame")
@@ -730,15 +846,10 @@ local function CreateModule()
 					match.Size = UDim2.new(0, x1 - x0, 1, 0)
 					match.Visible = true
 				end
-				from, to = geometry.Text:find(pattern, to + 1)
+				from, to = window:find(pattern, to + 1)
 			end
 		end
 		if host then
-			self.WordMatchGeometry = self.WordMatchGeometry or setmetatable({}, { __mode = "k" })
-			self.WordMatchGeometry[frame] = geometry
-			host:SetAttribute("WordPattern", pattern)
-			host:SetAttribute("WordScroll", origin)
-			host:SetAttribute("WordWidth", width)
 			for _, match in host:GetChildren() do
 				match.Visible = tonumber(match.Name) <= used
 			end
@@ -783,11 +894,9 @@ local function CreateModule()
 			end
 		end
 		searchMarkers(self, searchMatches, searchStarts, model)
-		local wordPattern, wordLength = wordAtCaret(self)
-		local ranges = { self.SelectionRange }
-		for _, range in ipairs(self.AdditionalSelections or {}) do
-			ranges[#ranges + 1] = range
-		end
+		local wordPattern, wordLength = WordAtCaret(self)
+		local primaryRanges = { primary }
+		local selections = VisibleSelections(self, model, viewY, maxLines)
 		local blankEnd, blankIndent = 0, 0
 
 		self.RowLines = self.RowLines or {}
@@ -1101,10 +1210,15 @@ local function CreateModule()
 					end
 				end
 			end
+			local ranges = selections and selections[rowIndex] or primaryRanges
+			if #ranges > 1 then
+				ClipSelections(ranges, rowIndex, geometry, firstGlyph, origin, hSize)
+			end
 			local rectangles = lineFrame:FindFirstChild("ExtraSelections")
-			for index, range in ipairs(ranges) do
+			for index, range in ranges do
 				local a, b = range[1], range[2]
 				local visible = a and b and rowIndex >= a[2] and rowIndex <= b[2]
+					and (a[2] ~= b[2] or a[1] ~= b[1])
 				if index > 1 and visible and not rectangles then
 					rectangles = Instance.new("Frame")
 					rectangles.Name = "ExtraSelections"
@@ -1142,7 +1256,8 @@ local function CreateModule()
 			end
 			local caretHost = lineFrame:FindFirstChild("ExtraCarets")
 			local caretCount = 0
-			for _, range in ipairs(self.AdditionalSelections or {}) do
+			for index = 2, #ranges do
+				local range = ranges[index]
 				local point = range.Caret or range[2]
 				if point and point[2] == rowIndex then
 					local x = math.round(ColumnPixel(geometry, point[1]) - origin)
@@ -1196,6 +1311,9 @@ local function CreateModule()
 				self.RowLines[frame] = nil
 				if self.PaintByFrame then
 					self.PaintByFrame[frame] = nil
+				end
+				if self.WordPaintByFrame then
+					self.WordPaintByFrame[frame] = nil
 				end
 				frame:Destroy()
 			end

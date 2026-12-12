@@ -439,14 +439,19 @@ local function CreateModule()
 				self:Render({ Items = self.Items }, index)
 			end
 		end
-		local function paint()
+		local mountedLast
+		local function paint(scrolling: boolean?): ()
 			if not self.Items then
 				return
 			end
 			local scrollY = list.CanvasPosition.Y
-			self.First = math.clamp(math.floor(math.max(0, scrollY - 1) / rowHeight) + 1, 1, #self.Items)
+			local first = math.clamp(math.floor(math.max(0, scrollY - 1) / rowHeight) + 1, 1, #self.Items)
 			local last = math.min(#self.Items, math.ceil((scrollY + list.Size.Y.Offset - 1) / rowHeight))
-			local count = math.max(0, last - self.First + 1)
+			if scrolling and first == self.First and last == mountedLast then
+				return
+			end
+			self.First, mountedLast = first, last
+			local count = math.max(0, last - first + 1)
 			for row = 1, count do
 				local button = self.Rows[row]
 				if not button then
@@ -536,7 +541,7 @@ local function CreateModule()
 		end
 		list:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 			if not self.Busy then
-				paint()
+				paint(true)
 			end
 		end)
 		function self:Render(result, index)

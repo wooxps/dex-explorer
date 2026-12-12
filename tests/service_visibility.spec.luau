@@ -92,6 +92,13 @@ do
 	local list = panel.Services
 	assert(dialog.MountedRows < 30, "service chooser mounts only viewport rows")
 	local commits = dialog.Commits
+	for y = 1, 24 do
+		list.CanvasPosition = Vector2.new(0, y)
+		list:GetPropertyChangedSignal("CanvasPosition"):Fire()
+	end
+	assert(dialog.Commits == commits + 1, "scrolling one service row only commits once")
+	assert(not list:FindFirstChild("Service_Service0001") and list:FindFirstChild("Service_Service0002"))
+	commits = dialog.Commits
 	field.Text = "Service1199"
 	field:GetPropertyChangedSignal("Text"):Fire()
 	assert(dialog.Entries[1] == "Service1199" and #dialog.Entries == 1, "service search filters catalog")

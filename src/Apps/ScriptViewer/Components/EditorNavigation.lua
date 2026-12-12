@@ -435,9 +435,14 @@ local function CreateModule()
 			return item.Name .. "(" .. table.concat(named, ", ") .. ")",
 				"(" .. table.concat(types, ", ") .. ") -> " .. (returnType or "any")
 		end
+		local mountedFirst, mountedHeight
 		local paint
-		paint = function()
+		paint = function(scrolling: boolean?): ()
 			local first = math.max(1, math.floor(list.CanvasPosition.Y / rowHeight) + 1)
+			if scrolling and first == mountedFirst and mountedHeight == list.AbsoluteSize.Y then
+				return
+			end
+			mountedFirst, mountedHeight = first, list.AbsoluteSize.Y
 			local visibleRows = math.max(1, math.ceil(list.AbsoluteSize.Y / rowHeight) + 1)
 			local scrollbar = #filtered * rowHeight > list.AbsoluteSize.Y and 8 or 0
 			list.ScrollBarThickness = scrollbar
@@ -515,7 +520,9 @@ local function CreateModule()
 			paint()
 		end
 		query:GetPropertyChangedSignal("Text"):Connect(filter)
-		list:GetPropertyChangedSignal("CanvasPosition"):Connect(paint)
+		list:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			paint(true)
+		end)
 		function viewer.OpenFunctionFilter()
 			viewer.DismissCompletion()
 			mode = "Functions"

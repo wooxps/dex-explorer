@@ -312,7 +312,6 @@ local function CreateModule()
 			cf.SelectionRange = { { 0, 0 }, { column, last } }
 			cf:MoveCursor(column, last)
 			cf:SetCopyableSelection()
-			cf:Refresh()
 			cf.GuiElems.EditBox:CaptureFocus()
 		end
 		local function consumeNative(key)
@@ -358,7 +357,6 @@ local function CreateModule()
 			end
 			cf:MoveCursor(caret[1], caret[2], result.Changed or _reveal)
 			cf:SetCopyableSelection()
-			cf:Refresh()
 			if options.AfterCommand then
 				options.AfterCommand()
 			end
@@ -984,7 +982,6 @@ local function CreateModule()
 			cf.SelectionRange = { { column, row }, { column, row } }
 			cf:MoveCursor(column, row)
 			cf:SetCopyableSelection()
-			cf:Refresh()
 			cf.GuiElems.EditBox:CaptureFocus()
 			return true
 		end

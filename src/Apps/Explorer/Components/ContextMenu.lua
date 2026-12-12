@@ -190,8 +190,8 @@ local function CreateModule()
 				end
 			end
 		end
-		render = function()
-			local children = {}
+		local mountedFirst, mountedLast
+		render = function(scrolling: boolean?): ()
 			local offset = self.GuiElems.List
 					and self.GuiElems.List.CanvasPosition
 					and self.GuiElems.List.CanvasPosition.Y
@@ -209,6 +209,15 @@ local function CreateModule()
 				+ height
 				- (self.SearchEnabled and 39 or (self.Theme.Compact and 2 or 6))
 				+ (self.Theme.RowHeight or 28)
+			last = first - 1
+			while offsets[last + 1] and offsets[last + 1] < bottom do
+				last += 1
+			end
+			if scrolling and first == mountedFirst and last == mountedLast then
+				return
+			end
+			mountedFirst, mountedLast = first, last
+			local children = {}
 			self.MountedRows = 0
 			if #filtered == 0 then
 				children.Empty = e("TextLabel", {
@@ -220,10 +229,7 @@ local function CreateModule()
 					Size = UDim2.new(1, 0, 0, 28),
 				})
 			end
-			for index = first, #filtered do
-				if offsets[index] >= bottom then
-					break
-				end
+			for index = first, last do
 				local slot = index - first + 1
 				local item = filtered[index]
 				if item then
@@ -771,7 +777,9 @@ local function CreateModule()
 			self.GuiElems.List.CanvasPosition = Vector2.new(0, 0)
 			render()
 		end)
-		self.GuiElems.List:GetPropertyChangedSignal("CanvasPosition"):Connect(render)
+		self.GuiElems.List:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			render(true)
+		end)
 		Main.AddCleanup(function()
 			self:Hide()
 		end)

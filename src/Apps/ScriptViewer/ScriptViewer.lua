@@ -809,7 +809,7 @@ local function CreateModule()
 			findTicket += 1
 			scan()
 			if #matches == 0 then
-				publishSearch()
+				showMatch()
 				message(searchError or "No matches", searchError ~= nil)
 				return false
 			end
@@ -844,6 +844,7 @@ local function CreateModule()
 			findTicket += 1
 			scan()
 			if searchError or #matches == 0 then
+				showMatch()
 				message(searchError or "No matches", searchError ~= nil)
 				return false
 			end

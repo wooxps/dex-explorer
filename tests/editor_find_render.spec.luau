@@ -208,3 +208,98 @@ do
 	service.TextService.GetTextSize = originalMeasure
 end
 print("PASS: fractional font advances align caret, occurrence highlights and Find with the rendered text while scrolling")
+
+do
+	cf.GeometryFontSize = nil
+	cf.HighlightOccurrences = false
+	cf.SearchVisible = false
+	cf.ViewX, cf.ViewY = 0, 0
+	cf.CursorX, cf.CursorY = 1, 0
+	cf.SelectionRange = { { 0, 0 }, { 1, 0 } }
+	cf.Lines = table.create(2000, string.rep("alpha ", 60))
+	cf.Text = table.concat(cf.Lines, "\n")
+	cf.MaxTextCols = #cf.Lines[1]
+	frame.Size = UDim2.fromOffset(360, 98)
+	cf.FoldModel = Apps.EditorFolding.Build(cf.Lines, { [2] = 1990 }, { [2] = true })
+	cf.FoldLines, cf.FoldLineCount = cf.Lines, #cf.Lines
+	cf:UpdateView()
+	cf.AdditionalSelections = {
+		{ { 0, 80 }, { 5, 80 } },
+		{ { 1, 100 }, { 4, 1990 }, Caret = { 1, 100 } },
+		{ { 6, 1990 }, { 11, 1990 }, Caret = { 6, 1990 } },
+		{ { 18, 1990 }, { 18, 1990 } },
+	}
+	for column = 72, 350, 6 do
+		table.insert(cf.AdditionalSelections, { { column, 1990 }, { column + 5, 1990 } })
+	end
+	funcs.Refresh(cf, syntax)
+	local row = cf.LineFrames[3]
+	local rectangles, carets = row.ExtraSelections, row.ExtraCarets
+	assert(#rectangles:GetChildren() == 2 and #carets:GetChildren() == 2, "hidden and offscreen selections allocate no widgets")
+	assert(rectangles["2"].Position.X.Offset == 0 and rectangles["2"].Size.X.Offset == cf:GetColumnPixelX(4, 1990))
+	assert(carets["1"].Position.X.Offset == cf:GetColumnPixelX(6, 1990), "reverse caret survives folded rows")
+	assert(carets["2"].Position.X.Offset == cf:GetColumnPixelX(18, 1990), "empty selection still paints its caret")
+	funcs.SetDefinitionLink(cf, { Row = 1990, First = 6, Last = 11 })
+	assert(row.Label.Text:find("<u>" .. cf.RichTemplates.Selection .. "alpha</font></u>", 1, true))
+	funcs.SetDefinitionLink(cf, nil)
+	assert(not row.Label.Text:find("<u>", 1, true) and row.Label.Text:find(cf.RichTemplates.Selection .. "alpha", 1, true))
+	cf.ViewX = 74
+	funcs.Refresh(cf, syntax)
+	assert(rectangles["2"].Position.X.Offset == 0 and rectangles["2"].Size.X.Offset == cf:GetColumnPixelX(3, 1990))
+	assert(carets["1"].Position.X.Offset == cf:GetColumnPixelX(3, 1990), "partially visible range retains the right endpoint")
+	cf.ViewY = 3
+	funcs.Refresh(cf, syntax)
+	assert(not rectangles["2"].Visible and not carets["1"].Visible, "scrolling away clears recycled selections")
+
+	cf.ViewX, cf.ViewY = 20, 0
+	cf.HighlightOccurrences = true
+	cf.SelectionRange = { { 2, 0 }, { 2, 0 } }
+	cf.AdditionalSelections = {}
+	cf.CursorX = 2
+	local columns = math.floor(cf.Frame.Lines.AbsoluteSize.X / cf:ColumnWidth())
+	local prefix = string.rep(" ", 16)
+	local suffix = string.rep(" ", columns - 3)
+	local long = prefix .. "alpha" .. suffix .. "alpha" .. string.rep(" ", 1000)
+	cf.Lines = { "alpha", long, "x" .. long:sub(2, 15) .. "_alpha" .. suffix .. "alpha_" }
+	for i = 4, 12 do
+		cf.Lines[i] = "other"
+	end
+	cf.MaxTextCols = #long
+	cf.Text = table.concat(cf.Lines, "\n")
+	cf:ResetFolds()
+	cf:UpdateView()
+	funcs.Refresh(cf, syntax)
+	local function VisibleMatches(line: number): number
+		local host = cf.LineFrames[line]:FindFirstChild("WordMatches")
+		local count = 0
+		if host then
+			for _, match in host:GetChildren() do
+				if match.Visible then count += 1 end
+			end
+		end
+		return count
+	end
+	assert(VisibleMatches(2) == 2 and VisibleMatches(3) == 0, "cropped words honor boundaries outside both viewport edges")
+	cf.Colors.MatchingWord = Color3.fromRGB(65, 55, 45)
+	funcs.Refresh(cf, syntax)
+	assert(cf.LineFrames[2].WordMatches["1"].BackgroundColor3 == cf.Colors.MatchingWord, "theme changes invalidate cached occurrences")
+	cf.ViewX = 120
+	funcs.Refresh(cf, syntax)
+	assert(VisibleMatches(2) == 0, "moving beyond a match clears occurrence widgets")
+	cf.ViewX = 20
+	funcs.Refresh(cf, syntax)
+	assert(VisibleMatches(2) == 2, "scrolling back restores highlights after a miss")
+	cf.SelectionRange = { { 0, 0 }, { 2, 0 } }
+	funcs.Refresh(cf, syntax)
+	assert(VisibleMatches(2) == 0, "partial selection suppresses cached word matches")
+	cf.SelectionRange = { { 2, 0 }, { 2, 0 } }
+	cf.Lines[1] = "1alpha"
+	cf.Text = table.concat(cf.Lines, "\n")
+	funcs.Refresh(cf, syntax)
+	assert(VisibleMatches(2) == 0, "names starting with a digit are not identifiers")
+	cf.Lines[1] = "alpha"
+	cf.Text = table.concat(cf.Lines, "\n")
+	funcs.Refresh(cf, syntax)
+	assert(VisibleMatches(2) == 2, "source edits invalidate cached word boundaries")
+end
+print("PASS: folded and clipped multi-caret ranges, definition links, word boundaries, recoloring and widget reuse")

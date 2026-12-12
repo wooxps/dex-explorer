@@ -120,6 +120,12 @@ do
 	local firstRow = popup.Items:GetChildren()[1]
 	box:GetPropertyChangedSignal("CursorPosition"):Fire()
 	assert(popup.Items:GetChildren()[1] == firstRow, "duplicate caret event reuses rows")
+	local firstPosition = firstRow.Position
+	for y = 1, 26 do
+		popup.Items.CanvasPosition = Vector2.new(0, y)
+		popup.Items:GetPropertyChangedSignal("CanvasPosition"):Fire()
+	end
+	assert(rawequal(firstRow.Position, firstPosition), "pixel scrolling leaves mounted suggestions untouched")
 	popup.Items.CanvasPosition = Vector2.new(0, 3995 * 27)
 	popup.Items:GetPropertyChangedSignal("CanvasPosition"):Fire()
 	local lastRow = popup.Items:GetChildren()[7]

@@ -53,11 +53,11 @@ local function CreateModule()
 		searchRef.current:ReleaseFocus()
 		window:Close()
 	end
-	render = function()
+	local mountedFirst, mountedLast
+	render = function(scrolling: boolean?): ()
 		if rendering then
 			return
 		end
-		rendering = true
 		local React = Apps.React.React
 		local e = React.createElement
 		local theme = Settings.Theme
@@ -66,6 +66,11 @@ local function CreateModule()
 		local visible = list and list.AbsoluteSize.Y or 300
 		local first = math.min(math.max(1, #filtered), math.max(1, math.floor(offset / 24) + 1))
 		local last = math.min(#filtered, first + math.ceil(visible / 24) + 1)
+		if scrolling and mountedFirst == first and mountedLast == last then
+			return
+		end
+		rendering = true
+		mountedFirst, mountedLast = first, last
 		local children = {}
 		Dialog.MountedRows = 0
 		for index = first, last do
@@ -195,7 +200,9 @@ local function CreateModule()
 				listRef.current.CanvasPosition = Vector2.new(0, 0)
 				render()
 			end)
-			listRef.current:GetPropertyChangedSignal("CanvasPosition"):Connect(render)
+			listRef.current:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+				render(true)
+			end)
 			Main.TrackSignal(service.UserInputService.InputBegan, function(input)
 				if
 					window.Closed

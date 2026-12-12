@@ -52,6 +52,18 @@ do
 	end
 	menu:Show(10, 10)
 	assert(menu.MountedRows <= 10, "large insertion catalogs mount a bounded page")
+	local list = menu.GuiElems.List
+	local renderer = Apps.Explorer.TreeRenderer
+	local commits = renderer.Commits
+	for y = 1, 22 do
+		list.CanvasPosition = Vector2.new(0, y)
+		list:GetPropertyChangedSignal("CanvasPosition"):Fire()
+		if y == 5 then
+			assert(list.Item11.EntryName.Text == "Item0011", "scrolling reveals the partially visible bottom row")
+		end
+	end
+	assert(renderer.Commits == commits + 2, "menu only renders when the first or last mounted row changes")
+	assert(list.Item1.EntryName.Text == "Item0002", "scrolling past a full row rebinds the first button")
 	menu.GuiElems.SearchBar.Text = "Item0999"
 	menu.GuiElems.SearchBar:GetPropertyChangedSignal("Text"):Fire()
 	assert(menu.MountedRows == 1, "menu filtering preserves the whole logical catalog")
