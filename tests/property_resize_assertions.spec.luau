@@ -41,6 +41,18 @@ assert(
 	"resizing retains the active property editor and focus"
 )
 inputBox:ReleaseFocus()
+inputProp = nil
+visible = false
+local priorReads, priorConnects = reads, connects
+Properties.Refresh()
+for i = 1, 1000 do
+	object.Name = "Hidden" .. i
+	object:GetPropertyChangedSignal("Name"):Fire()
+end
+assert(reads == priorReads and connects == priorConnects and disconnects == connects, "hidden Properties releases row listeners")
+visible = true
+Properties.Refresh(true)
+assert(propEntries[1].GuiElems.ValueBox.Text == "Hidden1000" and connects - disconnects == 2, "restoring shows current values and rebinds once")
 Settings.Properties.ScaleType = oldScale
 Settings.Properties = oldPropertySettings
 for _, entry in ipairs(propEntries) do

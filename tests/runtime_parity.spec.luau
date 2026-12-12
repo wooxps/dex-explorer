@@ -183,15 +183,22 @@ do
 	frame.CanvasSize = UDim2.fromOffset(400, 500)
 	frame.ScrollBarThickness = 6
 	local active, blocked = true, false
+	local blockerChecks = 0
 	local borders = Apps.ScrollingView.AttachHoverBorders(frame, {
 		IsActive = function()
 			return active
 		end,
 		IsBlocked = function()
+			blockerChecks += 1
 			return blocked
 		end,
 	})
 	local p = frame.AbsolutePosition
+	for i = 1, 500 do
+		borders.Update(p.X - i, p.Y)
+		borders.Update(p.X + i % 180, p.Y + 50)
+	end
+	assert(blockerChecks == 0, "pointer movement away from scrollbars skips blocker checks")
 	borders.Update(p.X + 198, p.Y + 50)
 	assert(
 		borders.Vertical.Visible and not borders.Horizontal.Visible,

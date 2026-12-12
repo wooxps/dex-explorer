@@ -34,6 +34,7 @@ local function CreateModule()
 		end
 		local dirty = false
 		local function sameState(a, b)
+			if a == b then return true end
 			for key, value in pairs(a) do
 				if b[key] ~= value then
 					return false
@@ -54,8 +55,11 @@ local function CreateModule()
 				return
 			end
 			local children = {}
-			for index, slot in pairs(slots) do
-				children["Row" .. slot.id] = React.createElement(Row, { state = slot.state, rowRef = slot.ref })
+			for _, slot in slots do
+				if not slot.element then
+					slot.element = React.createElement(Row, { state = slot.state, rowRef = slot.ref })
+				end
+				children[slot.key] = slot.element
 			end
 			for key, portal in pairs(portals) do
 				children[key] = ReactRoblox.createPortal(portal.element, portal.parent)
@@ -79,7 +83,7 @@ local function CreateModule()
 				if not slots[index] then
 					nextSlotId += 1
 					slots[index] = {
-						id = nextSlotId,
+						key = "Row" .. nextSlotId,
 						ref = React.createRef(),
 						state = {
 							position = UDim2.fromOffset(0, (index - 1) * 20),
@@ -159,6 +163,7 @@ local function CreateModule()
 				return
 			end
 			slot.state = table.clone(state)
+			slot.element = nil
 			dirty = true
 		end
 		function renderer:EndFrame()
@@ -214,6 +219,7 @@ local function CreateModule()
 					gui.Insert.Position = UDim2.fromOffset(s.insertX, math.floor((s.height - 20) / 2))
 				end
 				slot.state = s
+				slot.element = nil
 			end
 			return true
 		end

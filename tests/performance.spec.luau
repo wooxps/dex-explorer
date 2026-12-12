@@ -185,6 +185,13 @@ do
 	end
 	flushTasks()
 	assert(refreshes == 4, "hover-independent refresh bursts coalesce")
+	Explorer.Window.Minimized = true
+	Explorer.PerformUpdate()
+	flushTasks()
+	Explorer.PerformRefresh()
+	flushTasks()
+	Explorer.Window.Minimized = false
+	assert(updates == 3 and refreshes == 4, "minimized Explorer keeps its index current without drawing")
 	Explorer.PerformUpdate()
 	Explorer.PerformUpdate(true)
 	flushTasks()

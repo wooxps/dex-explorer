@@ -254,7 +254,7 @@ local function CreateModule()
 		return object.Parent
 	end
 	local getTextSize = service.TextService.GetTextSize
-	local updateDebounce, refreshDebounce = false, false
+	local updateDebounce, refreshDebounce, hoverOnlyPending = false, false, false
 	local updateTicket, refreshTicket = 0, 0
 	local dirtyParents = {}
 	local cleanupScheduled = false
@@ -265,7 +265,7 @@ local function CreateModule()
 		cleanupScheduled = true
 		task.delay(0.5, function()
 			cleanupScheduled = false
-			if Main.Alive ~= false and Explorer.CleanDeletedChildren() and not refreshDebounce then
+			if Main.Alive ~= false and Explorer.CleanDeletedChildren() then
 				Explorer.PerformRefresh()
 			end
 		end)
@@ -494,7 +494,7 @@ local function CreateModule()
 		if not updateDebounce and Explorer.IsNodeVisible(par) then
 			if expanded[par] then
 				Explorer.PerformUpdate(false, true)
-			elseif not refreshDebounce then
+			else
 				Explorer.PerformRefresh()
 			end
 		end
@@ -550,7 +550,7 @@ local function CreateModule()
 		if par and not updateDebounce and Explorer.IsNodeVisible(par) then
 			if expanded[par] then
 				Explorer.PerformUpdate(false, true)
-			elseif not refreshDebounce then
+			else
 				Explorer.PerformRefresh()
 			end
 		end
@@ -639,7 +639,7 @@ local function CreateModule()
 		if not updateDebounce and (Explorer.IsNodeVisible(newPar) or Explorer.IsNodeVisible(oldPar)) then
 			if expanded[newPar] or expanded[oldPar] then
 				Explorer.PerformUpdate(false, true)
-			elseif not refreshDebounce then
+			else
 				Explorer.PerformRefresh()
 			end
 		end
@@ -1938,19 +1938,32 @@ local function CreateModule()
 		return true
 	end
 
-	Explorer.ResolveHoveredNode = function(object)
-		local node = object and nodes[object]
-		local original = node
-		if Explorer.Query and Explorer.Query ~= "" then
+	local function VisibleAncestor(node: any, useIndices: boolean): any
+		if useIndices then
 			while node and not visibleIndices[node] do
 				node = node.Parent
 			end
 		else
-			while node and not Explorer.IsNodeVisible(node) do
-				node = node.Parent
+			local current = node
+			while current and current.Parent do
+				local parent = current.Parent
+				if not expanded[parent] or (parent.Obj == game and not Apps.ServiceVisibility.IsVisible(current.Obj)) then
+					node = parent
+				end
+				current = parent
 			end
 		end
+		return node
+	end
+	Explorer.ResolveHoveredNode = function(object)
+		local original = object and nodes[object]
+		local node = VisibleAncestor(original, searchView ~= nil or (Explorer.Query or "") ~= "")
 		return node, node ~= nil and node ~= original
+	end
+	local function IsPaintedNode(node: any): boolean
+		if not node then return false end
+		local index = visibleIndices[node]
+		return index ~= nil and index > Explorer.Index and index <= Explorer.Index + #listEntries
 	end
 	Explorer.SetHoveredObject = function(object)
 		if Explorer.HoveredObject == object then
@@ -1962,11 +1975,14 @@ local function CreateModule()
 		if previous == nextNode and previousWithin == nextWithin then
 			return
 		end
-		Explorer.PerformRefresh()
+		if IsPaintedNode(previous) or IsPaintedNode(nextNode) then
+			Explorer.PerformRefresh(true)
+		end
 	end
 
 	local boundRows = setmetatable({}, { __mode = "k" })
-	Explorer.Refresh = function(rowIndex)
+	local worldHoverRows = setmetatable({}, { __mode = "k" })
+	Explorer.Refresh = function(rowIndex, hoverOnly)
 		if Explorer.ScrollBarBorders then
 			Explorer.ScrollBarBorders.Update()
 		end
@@ -2027,11 +2043,7 @@ local function CreateModule()
 				local shared = not searchView and parent and parent.Obj ~= game
 				local ancestor = if shared then siblingVisibility[parent] else nil
 				if ancestor == nil then
-					ancestor = selectedNode
-					while ancestor and not Explorer.IsNodeVisible(ancestor) do
-						ancestor = ancestor.Parent
-					end
-					ancestor = if ancestor ~= selectedNode then ancestor else false
+					ancestor = if Explorer.IsNodeVisible(selectedNode) then false else VisibleAncestor(parent, searchView ~= nil)
 					if shared then siblingVisibility[parent] = ancestor or false end
 				end
 				if ancestor then hiddenSelectionParents[ancestor] = true end
@@ -2040,6 +2052,9 @@ local function CreateModule()
 		local treeSize = treeFrame.AbsoluteSize
 		local scrollIndex, rowHeight = Explorer.Index, Explorer.RowHeight
 		local maxNodes = math.min(math.max(math.ceil(treeSize.Y / rowHeight) + 1, 0), math.max(0, #tree - scrollIndex))
+		if #listEntries ~= maxNodes then
+			hoverOnly = false
+		end
 		if
 			rowIndex
 			and (#listEntries ~= maxNodes or displayedNodes[listEntries[rowIndex]] ~= tree[rowIndex + scrollIndex])
@@ -2055,6 +2070,9 @@ local function CreateModule()
 				visibleNodes = table.create(maxNodes)
 				for i = 1, maxNodes do
 					visibleNodes[i] = tree[i + scrollIndex]
+					if hoverOnly and displayedNodes[listEntries[i]] ~= visibleNodes[i] then
+						hoverOnly = false
+					end
 				end
 				Explorer.TreeRenderer:BindNodes(visibleNodes)
 				for i = 1, maxNodes do
@@ -2083,6 +2101,13 @@ local function CreateModule()
 			if searchView and node and (node.Del or node ~= nilNode and nodes[node.Obj] ~= node) then
 				node = nil
 			end
+			if
+				hoverOnly and node and displayedNodes[entry] == node
+				and node ~= hoverNode and node ~= renamingNode and not worldHoverRows[entry]
+			then
+				continue
+			end
+			worldHoverRows[entry] = if node and node == hoverNode then true else nil
 			displayedNodes[entry] = node
 			if node then
 				local obj = node.Obj
@@ -2204,7 +2229,7 @@ local function CreateModule()
 			updateDebounce = false
 			refreshDebounce = false
 			refreshTicket += 1
-			if not Explorer.Window:IsVisible() then
+			if Explorer.Window.Minimized or not Explorer.Window:IsVisible() then
 				return
 			end
 			if not (searchRefreshQueued and searchView and #searchView.MatchList > 8192) then
@@ -2229,10 +2254,12 @@ local function CreateModule()
 		end
 	end
 
-	Explorer.PerformRefresh = function()
+	Explorer.PerformRefresh = function(_hoverOnly: boolean?): ()
 		if refreshDebounce or updateDebounce then
+			if not _hoverOnly then hoverOnlyPending = false end
 			return
 		end
+		hoverOnlyPending = _hoverOnly == true
 		refreshDebounce = true
 		refreshTicket += 1
 		local ticket = refreshTicket
@@ -2241,10 +2268,10 @@ local function CreateModule()
 				return
 			end
 			refreshDebounce = false
-			if updateDebounce or not Explorer.Window:IsVisible() then
+			if updateDebounce or Explorer.Window.Minimized or not Explorer.Window:IsVisible() then
 				return
 			end
-			Explorer.Refresh()
+			Explorer.Refresh(nil, hoverOnlyPending)
 		end)
 	end
 
@@ -2255,22 +2282,7 @@ local function CreateModule()
 		if searchView then
 			return visibleIndices[node] ~= nil
 		end
-		local root = node
-		while root.Parent and root.Parent.Obj ~= game do
-			root = root.Parent
-		end
-		if root.Parent and root.Parent.Obj == game and not Apps.ServiceVisibility.IsVisible(root.Obj) then
-			return false
-		end
-
-		local curNode = node.Parent
-		while curNode do
-			if not expanded[curNode] then
-				return false
-			end
-			curNode = curNode.Parent
-		end
-		return true
+		return VisibleAncestor(node, false) == node
 	end
 
 	Explorer.NodeDepth = function(node)
@@ -2341,7 +2353,7 @@ local function CreateModule()
 				if removedSelection then
 					PruneRemovedSelection()
 				end
-				if Explorer.Window:IsVisible() then
+				if not Explorer.Window.Minimized and Explorer.Window:IsVisible() then
 					if renamedVisible and not (searchRefreshQueued and searchView) then
 						Explorer.Update(true)
 						Explorer.Refresh()
@@ -4648,7 +4660,7 @@ return search]==]
 				end
 				if os.clock() >= deadline then
 					task.wait()
-					while current() and not Explorer.Window:IsVisible() do
+					while current() and (Explorer.Window.Minimized or not Explorer.Window:IsVisible()) do
 						task.wait(0.1)
 					end
 					if not current() then
@@ -6248,6 +6260,7 @@ return search]==]
 						local index = rowIndex(node)
 						if
 							revision == clickRevision
+							and not Explorer.Window.Minimized
 							and Explorer.Window:IsVisible()
 							and not node.Del
 							and displayedNodes[item] == node
@@ -6769,6 +6782,7 @@ return search]==]
 			end
 		end)
 		local function resumeTree()
+			if window.Minimized or not window:IsVisible() then return end
 			Explorer.Active = true
 			Explorer.UpdateSearchSpinner()
 			characterSearch.Schedule()

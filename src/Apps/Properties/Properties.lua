@@ -1378,7 +1378,18 @@ local function CreateModule()
 			entry.ValueUpdate = nil
 		end
 	end
+	local function SuspendPropertyRows(): ()
+		for _, entry in propEntries do
+			disconnectPropertyRow(entry)
+			entry.BoundObject = nil
+			entry.BoundProperty = nil
+		end
+	end
 	Properties.Refresh = function(layoutOnly)
+		if window and window.IsContentVisible and not window:IsContentVisible() then
+			SuspendPropertyRows()
+			return
+		end
 		local first, last, offset =
 			Properties.ViewLayout:Visible(Properties.ScrollOffset, viewportHeight or math.max(0, propsFrame.AbsoluteSize.Y))
 		Properties.Index = first - 1
@@ -2803,25 +2814,22 @@ local function CreateModule()
 		Main.AddCleanup(function()
 			resizeView:Cancel()
 			window.OnResizeApplied = nil
-			for _, entry in ipairs(propEntries) do
-				disconnectPropertyRow(entry)
-			end
+			SuspendPropertyRows()
 		end)
+		window.OnDeactivate:Connect(SuspendPropertyRows)
+		window.OnMinimize:Connect(SuspendPropertyRows)
 		window.GuiElems.Main:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 			if Properties.Window:IsContentVisible() then
 				resizeView:Push(true)
 			end
 		end)
-		window.OnActivate:Connect(function()
-			Properties.UpdateView()
+		local function resumeProperties(): ()
+			if not window:IsContentVisible() then return end
 			Properties.Update()
 			Properties.Refresh()
-		end)
-		window.OnRestore:Connect(function()
-			Properties.UpdateView()
-			Properties.Update()
-			Properties.Refresh()
-		end)
+		end
+		window.OnActivate:Connect(resumeProperties)
+		window.OnRestore:Connect(resumeProperties)
 
 		scrollV = Lib.ScrollBar.new()
 		scrollV:UseLegacyStudioStyle()

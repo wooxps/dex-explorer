@@ -3319,14 +3319,18 @@ local function CreateModule()
 			return control
 		end
 
-		local function pointInResizeTarget(resizer, pos)
-			local ok, result = pcall(function()
-				if not resizer.Parent or not resizer.Visible then
-					return false
-				end
-				local p, size = resizer.AbsolutePosition, resizer.AbsoluteSize
-				return pos.X >= p.X and pos.X < p.X + size.X and pos.Y >= p.Y and pos.Y < p.Y + size.Y
-			end)
+		local function ContainsResizePoint(resizer: GuiObject, pos: Vector2, corner: GuiObject?): boolean
+			if not resizer.Parent or not resizer.Visible then return false end
+			local p, size = resizer.AbsolutePosition, resizer.AbsoluteSize
+			local x, y = pos.X - p.X, pos.Y - p.Y
+			if x < 0 or x >= size.X or y < 0 or y >= size.Y then return false end
+			if not corner then return true end
+			local inset = corner.AbsoluteSize
+			return x <= inset.X or y <= inset.Y or x >= size.X - inset.X - 1 or y >= size.Y - inset.Y - 1
+		end
+
+		local function pointInResizeTarget(resizer, pos, corner)
+			local ok, result = pcall(ContainsResizePoint, resizer, pos, corner)
 			return ok and result or false
 		end
 
@@ -3338,7 +3342,18 @@ local function CreateModule()
 			if not pos then
 				return
 			end
-			for resizer, data in pairs(resizeTargets) do
+			for _, window in visibleWindows do
+				if not window.Resizable or not window.ResizableInternal or window.Closed then continue end
+				local controls = window.GuiElems.ResizeControls
+				if not pointInResizeTarget(controls, pos, window.ResizeCorner) then continue end
+				for handle, direction in window.ResizeDirections do
+					if pointInResizeTarget(handle, pos) then
+						showResizeCursor(handle, direction, pos)
+						return
+					end
+				end
+			end
+			for resizer, data in resizeTargets do
 				local enabled = true
 				if data.Enabled then
 					local ok, result = pcall(data.Enabled)
@@ -3409,9 +3424,9 @@ local function CreateModule()
 			end
 		end
 		local function resizeHook(self, resizer, dir)
-			registerResizeTarget(resizer, dir, function()
-				return self.Resizable and self.ResizableInternal and not self.Closed
-			end)
+			self.ResizeDirections = self.ResizeDirections or {}
+			self.ResizeDirections[resizer] = dir
+			if dir == "NW" then self.ResizeCorner = resizer end
 
 			local guiMain = self.GuiElems.Main
 
@@ -4277,7 +4292,7 @@ local function CreateModule()
 
 		local function sideResizerHook(resizer, dir, side, pos)
 			registerResizeTarget(resizer, dir, function()
-				return resizer.Parent ~= nil
+				return not side.Hidden and #side.Windows > 0
 			end)
 
 			local windows = side.Windows
@@ -4508,6 +4523,8 @@ local function CreateModule()
 			end
 			for i, v in pairs(side.Frame:GetChildren()) do
 				if v.Name == "WindowResizer" then
+					resizeTargets[v] = nil
+					clearResizeCursor(v)
 					v:Destroy()
 				end
 			end

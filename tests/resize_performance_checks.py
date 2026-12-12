@@ -179,6 +179,55 @@ sideResized(side)
 assert(applied==1,"unchanged side geometry does not repeat panel resize callbacks")
 end
 '''
+targets=lib[lib.index('\t\tlocal function registerResizeTarget('):lib.index('\n\t\tMain.TrackSignal(inputService.InputChanged,',lib.index('\t\tlocal function registerResizeTarget('))]
+program+=r"""
+do
+local resizeTargets, visibleWindows, static = {}, {}, {}
+local resizeCursorOwner, resizeDragOwner, resizeDragDirection
+local direction, checks = nil, 0
+local function showResizeCursor(owner,dir) resizeCursorOwner, direction = owner,dir end
+local function clearResizeCursor() resizeCursorOwner,direction=nil,nil end
+local function setResizeHover() end
+"""+targets+floating+r"""
+local function createWindow(index)
+ local controls=Instance.new("Frame",game)
+ controls.Size=UDim2.fromOffset(200,200)
+ controls.Position=UDim2.fromOffset(200,100)
+ local window={GuiElems={ResizeControls=controls,Main=controls},Closed=index>2,Resizable=true,ResizableInternal=true}
+ for i,dir in {"N","NE","E","SE","S","SW","W","NW"} do
+  local handle=Instance.new("Frame",controls)
+  handle.Position=UDim2.fromOffset((i-1)*10,0)
+  handle.Size=UDim2.fromOffset(10,10)
+  resizeHook(window,handle,dir)
+ end
+ return window
+end
+local windows={}
+for i=1,20 do windows[i]=createWindow(i) end
+visibleWindows[1],visibleWindows[2]=windows[1],windows[2]
+local original=pointInResizeTarget
+pointInResizeTarget=function(...) checks+=1 return original(...) end
+local far=Vector2.new(50,50)
+for i=1,1000 do refreshResizeCursor(far) end
+print("Resize rectangle checks outside the windows:",checks)
+assert(checks<=2000,"check the bounds of open windows before inspecting their handles")
+checks=0
+for i=1,1000 do refreshResizeCursor(Vector2.new(300,200)) end
+assert(checks<=2000 and direction==nil,"window interiors skip handle checks")
+refreshResizeCursor(Vector2.new(225,105))
+assert(direction=="E" and resizeCursorOwner.Parent==windows[1].GuiElems.ResizeControls,"front window owns an overlapping edge")
+windows[1].ResizableInternal=false
+refreshResizeCursor(Vector2.new(225,105))
+assert(direction=="E" and resizeCursorOwner.Parent==windows[2].GuiElems.ResizeControls)
+refreshResizeCursor(far)
+assert(direction==nil,"leaving the edge clears the cursor")
+local splitter=Instance.new("Frame",game)
+splitter.Size=UDim2.fromOffset(10,100)
+registerResizeTarget(splitter,"H",function() return true end)
+refreshResizeCursor(Vector2.new(5,30))
+assert(direction=="H","standalone splitters retain pointer tracking")
+end
+"""
 with tempfile.TemporaryDirectory(prefix='dex-resize-') as directory:
  path=Path(directory)/'resize.luau'
  path.write_text(program,encoding='utf-8')

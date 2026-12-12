@@ -75,19 +75,20 @@ local function CreateModule()
 					axis = "Vertical"
 				elseif ok and drag == Enum.DraggingScrollBar.Horizontal then
 					axis = "Horizontal"
-				elseif not options.IsBlocked or not options.IsBlocked() then
+				elseif lastX and lastY then
 					local p, s = frame.AbsolutePosition, frame.AbsoluteSize
-					local view = frame.AbsoluteWindowSize or s
-					local canvas = frame.AbsoluteCanvasSize
-					local cx = canvas and canvas.X or frame.CanvasSize.X.Offset
-					local cy = canvas and canvas.Y or frame.CanvasSize.Y.Offset
-					local width = frame.ScrollBarThickness
-					local px, py = lastX, lastY
-					if px and py and px >= p.X and py >= p.Y and px < p.X + s.X and py < p.Y + s.Y then
-						if cy > view.Y and px >= p.X + s.X - width then
-							axis = "Vertical"
-						elseif cx > view.X and py >= p.Y + s.Y - width then
-							axis = "Horizontal"
+					local right, bottom = p.X + s.X, p.Y + s.Y
+					if lastX >= p.X and lastY >= p.Y and lastX < right and lastY < bottom then
+						local width = frame.ScrollBarThickness
+						local nearV, nearH = lastX >= right - width, lastY >= bottom - width
+						if (nearV or nearH) and (not options.IsBlocked or not options.IsBlocked()) then
+							local view = frame.AbsoluteWindowSize or s
+							local canvas = frame.AbsoluteCanvasSize
+							if nearV and (canvas and canvas.Y or frame.CanvasSize.Y.Offset) > view.Y then
+								axis = "Vertical"
+							elseif nearH and (canvas and canvas.X or frame.CanvasSize.X.Offset) > view.X then
+								axis = "Horizontal"
+							end
 						end
 					end
 				end

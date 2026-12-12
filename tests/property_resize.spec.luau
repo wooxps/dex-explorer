@@ -1,6 +1,8 @@
 --!strict
 
 local connects, disconnects, reads = 0, 0, 0
+local visible = true
+local window = { IsContentVisible = function() return visible end }
 local oldPropertySettings = Settings.Properties
 Settings.Properties = Settings.Properties or {}
 local object = Instance.new("Part")

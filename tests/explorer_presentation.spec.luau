@@ -64,6 +64,42 @@ do
 	)
 	local mouseX, mouseY = Main.Mouse.X, Main.Mouse.Y
 	local oldHovered = Explorer.HoveredObject
+	do
+		Main.Mouse.X, Main.Mouse.Y = -50, -50
+		Explorer.HoveredObject = nil
+		Explorer.ForceUpdate()
+		local renderer = Explorer.TreeRenderer
+		local updateRow = renderer.UpdateRow
+		local painted = 0
+		renderer.UpdateRow = function(self: any, gui: any, state: any): ()
+			painted += 1
+			updateRow(self, gui, state)
+		end
+		Explorer.SetHoveredObject(fixture)
+		flushTasks()
+		assert(getRow().Background.BackgroundTransparency < 1, "world hover still paints the target")
+		assert(painted == 1, "world hover repainted " .. painted .. " rows instead of one")
+		painted = 0
+		Explorer.SetHoveredObject(hiddenChild)
+		flushTasks()
+		assert(painted == 1, "direct to collapsed-child hover repaints just that ancestor")
+		painted = 0
+		Explorer.SetHoveredObject(nil)
+		Explorer.PerformRefresh()
+		flushTasks()
+		assert(painted > 1, "a regular refresh overrides a pending hover-only paint")
+		painted = 0
+		local sibling = Instance.new("Part", fixture)
+		game.DescendantAdded:Fire(sibling)
+		Explorer.SetHoveredObject(fixture)
+		flushTasks()
+		assert(nodes[sibling] and painted > 1, "adding a child during hover preserves the tree refresh")
+		painted = 0
+		Explorer.SetHoveredObject(nil)
+		flushTasks()
+		assert(painted == 1 and getRow().Background.BackgroundTransparency == 1, "hover exit clears just the previous row")
+		renderer.UpdateRow = updateRow
+	end
 	Explorer.HoveredObject = fixture
 	Main.Mouse.X = row.AbsolutePosition.X + 100
 	Main.Mouse.Y = row.AbsolutePosition.Y + 10
