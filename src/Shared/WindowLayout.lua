@@ -271,6 +271,23 @@ local function CreateModule()
 			end
 		end
 
+		local function GetEdgeButton(side: any, slot: any): TextButton
+			local button = slot.Button
+			if button and button.Parent == layer then return button end
+			button = Instance.new("TextButton")
+			Lib.StudioText(button)
+			button.Name = "EdgeTab"
+			button.Rotation = if side == sides.left then -90 else 90
+			button.AnchorPoint = Vector2.new(0.5, 0.5)
+			button.BackgroundColor3 = Settings.Theme.Main1
+			button.BorderSizePixel = 0
+			button.TextTruncate = Enum.TextTruncate.AtEnd
+			button.Activated:Connect(function() dock:Peek(slot) end)
+			slot.Button = button
+			button.Parent = layer
+			return button
+		end
+
 		function dock:PositionEdges(): ()
 			if not layer then return end
 			for _, side in sides do
@@ -278,7 +295,7 @@ local function CreateModule()
 				local x = EdgeOffset(side)
 				local height = math.min(114, math.floor(screen.AbsoluteSize.Y / math.max(1, #side.Edges)))
 				for i, slot in side.Edges do
-					local button = slot.Button
+					local button = GetEdgeButton(side, slot)
 					button.Position = UDim2.new(if left then 0 else 1, if left then x + 12 else -x - 12, 0, (i - 0.5) * height)
 					button.Size = UDim2.fromOffset(math.max(1, height - 2), 24)
 					button.Text = slot.Active.PanelName
@@ -360,7 +377,8 @@ local function CreateModule()
 
 		local function RemoveEdge(slot: any): ()
 			local edges = slot.Active.Side.Edges
-			table.remove(edges, table.find(edges, slot))
+			local index = table.find(edges, slot)
+			if index then table.remove(edges, index) end
 			if slot.Button then
 				slot.Button:Destroy()
 				slot.Button = nil
@@ -392,32 +410,24 @@ local function CreateModule()
 		end
 
 		function dock:Park(window: any, silent: boolean?): ()
+			if screen and not layer then
+				layer = Instance.new("ScreenGui")
+				layer.DisplayOrder = Main.DisplayOrders.SideWindow + 1
+				Lib.ShowGui(layer)
+			end
 			local side = window.Side
+			if not side or window.Closed then return end
+			local slot = GetSlot(window)
+			if slot.Edge then return end
+			if screen then
+				GetEdgeButton(side, slot)
+				window.Gui.DisplayOrder = Main.DisplayOrders.SideWindow + 1
+			end
 			local index = table.find(side.Windows, window)
 			if index then table.remove(side.Windows, index) end
-			local slot = GetSlot(window)
 			slot.Edge = true
 			table.insert(side.Edges, slot)
 			SetPanelVisible(window, false)
-			if screen then
-				if not layer then
-					layer = Instance.new("ScreenGui")
-					layer.DisplayOrder = Main.DisplayOrders.SideWindow + 1
-					Lib.ShowGui(layer)
-				end
-				local button = Instance.new("TextButton")
-				Lib.StudioText(button)
-				button.Name = "EdgeTab"
-				button.Rotation = if side == sides.left then -90 else 90
-				button.AnchorPoint = Vector2.new(0.5, 0.5)
-				button.BackgroundColor3 = Settings.Theme.Main1
-				button.BorderSizePixel = 0
-				button.TextTruncate = Enum.TextTruncate.AtEnd
-				button.Activated:Connect(function() self:Peek(slot) end)
-				button.Parent = layer
-				slot.Button = button
-				window.Gui.DisplayOrder = Main.DisplayOrders.SideWindow + 1
-			end
 			if not silent then
 				update(true)
 				window.OnDeactivate:Fire()
