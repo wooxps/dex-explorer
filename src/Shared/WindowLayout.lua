@@ -5,7 +5,7 @@ local Main, Lib, service, env, Settings
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
-	Main, Lib, service, env = d.Main, d.Lib, d.service, d.env, d.Settings
+	Main, Lib, service, env, Settings = d.Main, d.Lib, d.service, d.env, d.Settings
 end
 ------------------------------ Module ------------------------------
 
