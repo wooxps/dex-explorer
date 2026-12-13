@@ -169,11 +169,11 @@ local function Create(properties: any, main: any, services: any): any
 					Invalidate()
 				end
 			end
-			local ok, signal = pcall(provider.GetAssetFetchStatusChangedSignal, provider, id)
-			if ok then
+			local ok, signal = pcall(function()
+				return provider:GetAssetFetchStatusChangedSignal(id)
+			end)
+			if ok and signal then
 				table.insert(sourceConnections, signal:Connect(CheckStatus))
-				local known, status = pcall(provider.GetAssetFetchStatus, provider, id)
-				if known then CheckStatus(status) end
 			end
 		end
 		return sound == player

@@ -273,8 +273,10 @@ do
  statuses:Fire(Enum.AssetFetchStatus.Failure)
  assert(loading.Destroyed and listeners==0 and button.Key=="Play","asset errors reset playback")
  status=Enum.AssetFetchStatus.TimedOut
- Properties.SetSoundPreview(other)
- assert(not Properties.PreviewSound and listeners==0 and button.Key=="Play","an existing load error cannot latch the pause icon")
+ Properties.GetSoundPreviewEntry().GuiElems.SoundPreview.ControlButton.Activated:Fire()
+ assert(Properties.PreviewSound and Properties.PreviewSound.Playing,"a cached timeout cannot prevent a fresh click from starting playback")
+ statuses:Fire(Enum.AssetFetchStatus.TimedOut)
+ assert(not Properties.PreviewSound and listeners==0 and button.Key=="Play","a new timeout resets the preview")
  status=Enum.AssetFetchStatus.Loading
  Properties.SetSoundPreview(other)
  local ready=Properties.PreviewSound
