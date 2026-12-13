@@ -4,6 +4,7 @@ ROOT=Path(__file__).resolve().parents[1]
 lib=(ROOT/'src/Shared/Lib.lua').read_text()
 props=(ROOT/'src/Apps/Properties/Properties.lua').read_text()
 view=(ROOT/'src/Apps/Properties/Components/StudioPropertiesView.lua').read_text()
+preview=(ROOT/'src/Apps/Properties/Components/PropertySoundPreview.lua').read_text()
 program=(ROOT/'tests/roblox_mock.luau').read_text()+lib[lib.index('\tLib.StudioFont ='):lib.index('\n\tlocal renderStepped')]+'\nlocal View=(function()\n'+view+'\nend)().Main()\n'+r'''
 local rows={}
 for i=1,10000 do rows[i]=i%11==1 and {CategoryName="Data"} or {Name="Value"..i,Class="Instance",Tags={},ValueType={Name=i%7==0 and "bool" or "string",Category="Other"}} end
@@ -27,7 +28,7 @@ local viewportWidth,viewportHeight,viewWindowWidth,viewWindowHeight
 local main=Instance.new("Frame")
 local content=Instance.new("Frame",main)
 local corner=Instance.new("Frame",content) corner.Name="ScrollCorner"
-local window={GuiElems={Main=main,Content=content}}
+local window={Gui=Instance.new('ScreenGui'),GuiElems={Main=main,Content=content}}
 local function rail()
  local bar={Index=100000, Gui=Instance.new("Frame",content)}
  function bar:Update() self.Index=math.min(self.Index,math.max(0,self.TotalSpace-self.VisibleSpace)) end
@@ -44,11 +45,12 @@ function Properties.DisplayProp() paints+=1 end
 function Properties.NewPropEntry(i)
  local gui=Instance.new("TextButton",propsFrame) local elems={}
  for _,name in ipairs({"NameFrame","PropName","ValueFrame","Expand","ValueBox","RightButton","EditAttributeButton","ToggleAttributes","RowButton","EmptyAttributes","TagRemove"}) do elems[name]=Instance.new("TextLabel",gui) end
- elems.SoundPreview={ControlButton={Icon={}}}
+ elems.SoundPreview={ControlButton={Icon={},Activated=signal()},InputBegan=signal(),
+  TimeLine={AbsolutePosition=Vector2.new(50,10),AbsoluteSize=Vector2.new(200,2)}}
  elems.SoundPreviewSlider=Instance.new("Frame",gui)
  return {Gui=gui,GuiElems=elems}
 end
-'''+props[props.index('\tlocal function getWindowSize()'):props.index('\n\tProperties.MakeSubProp = function')]+props[props.index('\tlocal previewEntry, previewConnection'):props.index('\n\tProperties.DisplayTagMenu =')]+props[props.index('\tlocal function disconnectPropertyRow('):props.index('\n\tProperties.SetProp = function')]+r'''
+'''+props[props.index('\tlocal function getWindowSize()'):props.index('\n\tProperties.MakeSubProp = function')]+'\nProperties.Window=window\nlocal Apps={PropertySoundPreview=(function()\n'+preview+'\nend)().Main()}\n'+props[props.index('\tlocal soundPreview = Apps.PropertySoundPreview'):props.index('\n\tProperties.IgnoreProps =')]+props[props.index('\tlocal function disconnectPropertyRow('):props.index('\n\tProperties.SetProp = function')]+r'''
 Properties.Refresh()
 assert(propEntries[1].Gui.Size.Y.Offset==26 and propEntries[2].Gui.Size.Y.Offset==21 and propEntries[3].Gui.Size.Y.Offset==24)
 assert(propEntries[2].Gui.Position.Y.Offset==26 and propEntries[3].Gui.Position.Y.Offset==47,"production renderer stacks different heights without gaps")
@@ -104,8 +106,12 @@ do
  Main.MiscIcons.DisplayByKey=function(_,icon,key) icon.Key=key end
  Instance.new=function(class,...)
   if class~="Sound" then return oldNew(class,...) end
-  local s={TimePosition=0,TimeLength=10,Playing=false,Resumed=signal(),Paused=signal(),Ended=signal(),Stopped=signal()}
+  local s=oldNew("Sound")
+  s.TimePosition,s.TimeLength,s.Playing,s.IsLoaded=0,10,false,true
+  s.Resumed,s.Paused,s.Ended,s.Stopped,s.Loaded=signal(),signal(),signal(),signal(),signal()
+  function s:Play() self.Playing=true self.TimePosition=0 end
   function s:Resume() self.Playing=true self.Resumed:Fire() end
+  function s:Stop() self.Playing=false self.TimePosition=0 self.Stopped:Fire() end
   function s:Pause() self.Playing=false self.Paused:Fire() end
   return s
  end
@@ -113,7 +119,14 @@ do
  Properties.SoundPreviewProp={Class="Sound",Name="Preview",ValueType={Name="SoundPlayer"},Tags={}}
  viewList[2]=Properties.SoundPreviewProp
  Properties.Refresh()
- local sound={SoundId="Sample",PlaybackSpeed=1,Volume=.5}
+ local sound=oldNew("Sound")
+ sound.SoundId,sound.PlaybackSpeed,sound.Volume="Sample",1,.5
+ sound.TimePosition,sound.Playing=3,false
+ local selectedSound=sound
+ function Properties.FindFirstObjWhichIsA(class)
+  assert(class=="Sound")
+  return selectedSound
+ end
  Properties.SetSoundPreview(sound)
  local playback=Properties.PreviewSound
  local preview=Properties.GetSoundPreviewEntry()
@@ -142,6 +155,136 @@ do
  playback.Playing=false
  playback.Ended:Fire()
  assert(listeners==0 and Properties.GetSoundPreviewEntry().GuiElems.SoundPreviewSlider.Position.X.Scale==0)
+ local controls=Properties.GetSoundPreviewEntry().GuiElems.SoundPreview
+ local toggle=controls.ControlButton.Activated
+ local icon=controls.ControlButton.Icon
+ local slider=Properties.GetSoundPreviewEntry().GuiElems.SoundPreviewSlider
+ local input=service.UserInputService
+ local mouse=Enum.UserInputType.MouseButton1
+ local touch=Enum.UserInputType.Touch
+ local function point(kind,x)
+  return {UserInputType=kind,Position=Vector2.new(x,10)}
+ end
+ assert(icon.Key=="Play" and playback.TimePosition==0)
+ toggle:Fire()
+ assert(icon.Key=="Pause" and playback.Playing and listeners==1)
+ playback.TimePosition=10
+ playback.Ended:Fire()
+ frames:Fire()
+ assert(icon.Key=="Play" and slider.Position.X.Scale==0 and playback.TimePosition==0 and listeners==0,
+  "Ended wins even when Playing is still true in the callback")
+ assert(not playback.Playing)
+ toggle:Fire()
+ playback.TimePosition=10
+ playback.IsLoaded=true
+ playback.Playing=false
+ frames:Fire()
+ assert(icon.Key=="Play" and playback.TimePosition==0 and listeners==0,"a missed finish event self-corrects on the next frame")
+ toggle:Fire()
+ playback.TimePosition=4
+ frames:Fire()
+ controls.InputBegan:Fire(point(mouse,41))
+ toggle:Fire()
+ assert(not playback.Playing and playback.TimePosition==4 and slider.Position.X.Scale==.4,
+  "pressing the play button does not seek to the start")
+ toggle:Fire()
+ assert(playback.Playing and playback.TimePosition==4)
+ controls.InputBegan:Fire(point(mouse,130))
+ assert(not playback.Playing and listeners==0 and icon.Key=="Pause")
+ input.InputChanged:Fire(point(Enum.UserInputType.MouseMovement,200))
+ assert(slider.Position.X.Scale==.75 and playback.TimePosition==4,"dragging previews a position without repeatedly seeking")
+ input.InputEnded:Fire(point(mouse,200))
+ assert(playback.Playing and playback.TimePosition==7.5 and listeners==1,"release commits once and resumes")
+ toggle:Fire()
+ local finger=point(touch,100)
+ controls.InputBegan:Fire(finger)
+ input.InputChanged:Fire(point(touch,207))
+ input.InputEnded:Fire(point(touch,100))
+ assert(slider.Position.X.Scale==.25 and playback.TimePosition==7.5,"a second touch cannot move or finish the first")
+ finger.Position=Vector2.new(175,10)
+ input.InputEnded:Fire(finger)
+ assert(not playback.Playing and playback.TimePosition==6.25 and icon.Key=="Play" and listeners==0)
+ toggle:Fire()
+ controls.InputBegan:Fire(point(mouse,70))
+ input.WindowFocusReleased:Fire()
+ input.InputChanged:Fire(point(Enum.UserInputType.MouseMovement,99))
+ assert(playback.Playing and playback.TimePosition==6.25 and slider.Position.X.Scale==.625,"focus loss cancels the seek")
+ controls.InputBegan:Fire(point(mouse,78))
+ input.InputChanged:Fire(point(Enum.UserInputType.MouseMovement,300))
+ input.InputEnded:Fire(point(mouse,300))
+ assert(not playback.Playing and icon.Key=="Play" and slider.Position.X.Scale==0,"reaching the end doesn't autoplay again")
+ playback.TimeLength=0
+ controls.InputBegan:Fire(point(mouse,150))
+ input.InputEnded:Fire(point(mouse,150))
+ assert(slider.Position.X.Scale==.5 and playback.TimePosition==0)
+ playback.TimeLength=12
+ playback.Loaded:Fire()
+ assert(playback.TimePosition==6 and not playback.Playing,"seeking before load is applied when the duration arrives")
+ toggle:Fire()
+ sound.Volume=.2
+ sound.PlaybackSpeed=1.5
+ sound:GetPropertyChangedSignal("Volume"):Fire()
+ sound:GetPropertyChangedSignal("PlaybackSpeed"):Fire()
+ assert(playback.Volume==.2 and playback.PlaybackSpeed==1.5)
+ assert(sound.TimePosition==3 and not sound.Playing,"preview actions leave the selected sound alone")
+ controls.InputBegan:Fire(point(mouse,90))
+ local other=oldNew("Sound")
+ other.SoundId,other.PlaybackSpeed,other.Volume="Sample",1,.6
+ selectedSound=other
+ soundPreview.Select(other)
+ input.InputEnded:Fire(point(mouse,90))
+ assert(playback.Destroyed and not Properties.PreviewSound and icon.Key=="Play" and listeners==0)
+ toggle:Fire()
+ local fresh=Properties.PreviewSound
+ playback.Ended:Fire()
+ assert(fresh~=playback and fresh.Playing and icon.Key=="Pause" and listeners==1,"stale events cannot stop a new preview")
+ other.SoundId="Changed"
+ other:GetPropertyChangedSignal("SoundId"):Fire()
+ assert(fresh.Destroyed and listeners==0 and slider.Position.X.Scale==0 and icon.Key=="Play")
+ toggle:Fire()
+ local hidden=Properties.PreviewSound
+ SuspendPropertyRows()
+ hidden.Ended:Fire()
+ Properties.Refresh()
+ assert(listeners==0 and Properties.GetSoundPreviewEntry().GuiElems.SoundPreview.ControlButton.Icon.Key=="Play",
+  "a preview ending offscreen doesn't restore a stale pause icon")
+ other.Destroying:Fire()
+ assert(hidden.Destroyed and not Properties.PreviewSound)
+ other.SoundId=""
+ Properties.SetSoundPreview(other)
+ assert(not Properties.PreviewSound and listeners==0,"empty IDs do not create players")
+ local oldProvider,createSound=service.ContentProvider,Instance.new
+ local statuses=signal()
+ local status=Enum.AssetFetchStatus.Loading
+ service.ContentProvider={
+  GetAssetFetchStatusChangedSignal=function() return statuses end,
+  GetAssetFetchStatus=function() return status end,
+ }
+ Instance.new=function(class,...)
+  local s=createSound(class,...)
+  if class=="Sound" then s.IsLoaded=false s.TimeLength=0 end
+  return s
+ end
+ other.SoundId="Loading"
+ Properties.SetSoundPreview(other)
+ local loading=Properties.PreviewSound
+ local button=Properties.GetSoundPreviewEntry().GuiElems.SoundPreview.ControlButton.Icon
+ assert(loading and button.Key=="Pause" and listeners==0,"a loading preview never polls each frame")
+ statuses:Fire(Enum.AssetFetchStatus.Failure)
+ assert(loading.Destroyed and listeners==0 and button.Key=="Play","asset errors reset playback")
+ status=Enum.AssetFetchStatus.TimedOut
+ Properties.SetSoundPreview(other)
+ assert(not Properties.PreviewSound and listeners==0 and button.Key=="Play","an existing load error cannot latch the pause icon")
+ status=Enum.AssetFetchStatus.Loading
+ Properties.SetSoundPreview(other)
+ local ready=Properties.PreviewSound
+ ready.IsLoaded=true ready.TimeLength=2 ready.Loaded:Fire()
+ assert(listeners==1 and ready.Playing and button.Key=="Pause","late loads start the slider listener")
+ ready.Ended:Fire()
+ assert(listeners==0 and button.Key=="Play")
+ soundPreview.Reset()
+ service.ContentProvider=oldProvider
+ print("PASS: sound preview early Ended, replay, mouse/touch scrubbing, late load, source changes and cleanup")
  viewList[2]=original
  main.Size=UDim2.fromOffset(340,toolbarHeight+Properties.ViewLayout.Total)
  Properties.UpdateView()
@@ -420,6 +563,11 @@ program += "\ndo\nlocal Properties = {}\nlocal Colors = {Grid=Color3.fromRGB(32,
 program += props[props.index('\t\tProperties.EntryTemplate = create({'):props.index('\t\tlocal add = Properties.EntryTemplate')]
 program += """
 local entry = Properties.EntryTemplate
+local controls = entry.ValueFrame.SoundPreview
+assert(controls.ControlButton.Size == UDim2.fromOffset(16,16))
+assert(controls.ControlButton.Icon.Position == UDim2.fromOffset(0,0))
+assert(controls.UISizeConstraint.MaxSize.X == 316 and controls.TimeLine.Position.X.Offset == 20)
+assert(controls.TimeLine.Size.X.Offset == -24 and controls.TimeLine.Slider.Size.X.Offset == 8)
 local rowLine, columnLine = entry.RowDivider, entry.ValueFrame.Line
 assert(rowLine.BackgroundColor3 == Colors.Grid and columnLine.BackgroundColor3 == Colors.Grid)
 assert(rowLine.Size.Y.Offset == 1 and rowLine.Position.Y.Scale == 1 and rowLine.Position.Y.Offset == -1)

@@ -129,6 +129,7 @@ local function CreateModule()
 				ConfigureCell(prop, entryIndex, guiElems, gName)
 			end
 			local typeName = prop.ValueType.Name
+			if typeName == "SoundPlayer" then return end
 			local propObj = autoUpdateObjs[gName]
 			local propVal = options.ReadValue(prop, propObj)
 			if typeName == "bool" or typeName == "PhysicalProperties" then
@@ -137,11 +138,6 @@ local function CreateModule()
 				else
 					checkboxes[entryIndex]:SetState(propVal)
 				end
-				return
-			end
-			if typeName == "SoundPlayer" then
-				local playing = options.IsSoundPlaying()
-				Main.MiscIcons:DisplayByKey(guiElems.SoundPreview.ControlButton.Icon, playing and "Pause" or "Play")
 				return
 			end
 			if typeName == "Color3" or typeName == "BrickColor" or typeName == "ColorSequence" then

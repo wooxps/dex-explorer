@@ -80,6 +80,10 @@ local function CreateModule()
 	Properties.SoundPreviewProp =
 		{ Category = "Data", ValueType = { Name = "SoundPlayer" }, Class = "Sound", Name = "Preview", Tags = {} }
 
+	local soundPreview = Apps.PropertySoundPreview.Create(Properties, Main, service)
+	Properties.GetSoundPreviewEntry = soundPreview.GetEntry
+	Properties.SetSoundPreview = soundPreview.Set
+
 	Properties.IgnoreProps = {
 		["DataModel"] = {
 			["PrivateServerId"] = true,
@@ -492,7 +496,11 @@ local function CreateModule()
 			end
 		end
 		local hidden = window and not window:IsContentVisible()
-		if not hidden and Explorer.HasInferredSelection and Explorer.HasInferredSelection() then
+		local inferred = not hidden and Explorer.HasInferredSelection and Explorer.HasInferredSelection()
+		if Properties.PreviewSound and (hidden or inferred) then
+			soundPreview.Reset()
+		end
+		if inferred then
 			clearAttributeCache()
 			table.clear(props)
 			local objects = {}
@@ -742,6 +750,9 @@ local function CreateModule()
 		end)
 
 		Properties.ClassLists = classLists
+		if Properties.PreviewSound then
+			soundPreview.Select(Properties.FindFirstObjWhichIsA("Sound"))
+		end
 		Properties.ComputeConflicts()
 		if #sList > 0 and attrCount == 0 then
 			props[#props + 1] =
@@ -1013,78 +1024,6 @@ local function CreateModule()
 
 	Properties.NewPropEntry = function(index)
 		return createPropertyRow(index)
-	end
-
-	local previewEntry, previewConnection
-	Properties.GetSoundPreviewEntry = function(): any?
-		return previewEntry
-	end
-
-	local function UpdatePreviewPosition(): ()
-		local sound = Properties.PreviewSound
-		if not previewEntry or not sound then return end
-		local length = sound.TimeLength
-		local fraction = if length > 0 then math.clamp(sound.TimePosition / length, 0, 1) else 0
-		previewEntry.GuiElems.SoundPreviewSlider.Position = UDim2.new(fraction, -4, 0, -8)
-	end
-
-	local function SyncPreviewPlayback(): ()
-		local sound = Properties.PreviewSound
-		local playing = sound and sound.Playing
-		if previewEntry and playing then
-			if not previewConnection then
-				previewConnection = service.RunService.RenderStepped:Connect(UpdatePreviewPosition)
-			end
-		elseif previewConnection then
-			previewConnection:Disconnect()
-			previewConnection = nil
-		end
-		if previewEntry and sound then
-			local icon = previewEntry.GuiElems.SoundPreview.ControlButton.Icon
-			Main.MiscIcons:DisplayByKey(icon, playing and "Pause" or "Play")
-			UpdatePreviewPosition()
-		end
-	end
-
-	local function BindPreviewRow(entry: any?): ()
-		if entry == previewEntry then return end
-		previewEntry = entry
-		SyncPreviewPlayback()
-	end
-
-	Properties.SetSoundPreview = function(soundObj: any, noplay: boolean?): ()
-		local sound = Properties.PreviewSound
-		if not sound then
-			sound = Instance.new("Sound")
-			sound.Name = "Preview"
-			sound.Paused:Connect(SyncPreviewPlayback)
-			sound.Resumed:Connect(SyncPreviewPlayback)
-			sound.Stopped:Connect(SyncPreviewPlayback)
-			sound.Ended:Connect(function()
-				SyncPreviewPlayback()
-				if previewEntry then
-					previewEntry.GuiElems.SoundPreviewSlider.Position = UDim2.new(0, -4, 0, -8)
-				end
-			end)
-			sound.Parent = window.Gui
-			Properties.PreviewSound = sound
-		end
-
-		if not soundObj then
-			sound:Pause()
-		else
-			local newId = sound.SoundId ~= soundObj.SoundId
-			sound.SoundId = soundObj.SoundId
-			sound.PlaybackSpeed = soundObj.PlaybackSpeed
-			sound.Volume = soundObj.Volume
-			if newId then
-				sound.TimePosition = 0
-			end
-			if not noplay then
-				sound:Resume()
-			end
-		end
-		SyncPreviewPlayback()
 	end
 
 	Properties.DisplayTagMenu = function(anchor)
@@ -1384,9 +1323,6 @@ local function CreateModule()
 		ReadValue = Properties.GetPropVal,
 		FormatValue = Properties.ValueToString,
 		RoundableTypes = Properties.RoundableTypes,
-		IsSoundPlaying = function()
-			return Properties.PreviewSound and Properties.PreviewSound.Playing
-		end,
 	})
 
 	local function disconnectPropertyRow(entry)
@@ -1400,7 +1336,7 @@ local function CreateModule()
 		end
 	end
 	local function SuspendPropertyRows(): ()
-		BindPreviewRow(nil)
+		soundPreview.Bind(nil)
 		for _, entry in propEntries do
 			disconnectPropertyRow(entry)
 			entry.BoundObject = nil
@@ -1691,7 +1627,7 @@ local function CreateModule()
 			end
 		end
 
-		BindPreviewRow(previewRow)
+		soundPreview.Bind(previewRow)
 		if not inputPropVisible then
 			inputBox.Visible = false
 		end
@@ -2453,7 +2389,9 @@ local function CreateModule()
 					Font = 3,
 					Name = "ControlButton",
 					Parent = { 19 },
-					Size = UDim2.new(0, 20, 0, 22),
+					AutoButtonColor = false,
+					Position = UDim2.new(0, 0, 0.5, -8),
+					Size = UDim2.fromOffset(16, 16),
 					Text = "",
 					TextColor3 = Color3.new(1, 1, 1),
 					TextSize = 14,
@@ -2470,7 +2408,7 @@ local function CreateModule()
 					ImageRectSize = Vector2.new(16, 16),
 					Name = "Icon",
 					Parent = { 20 },
-					Position = UDim2.new(0, 2, 0, 3),
+					Position = UDim2.fromOffset(0, 0),
 					ScaleType = 4,
 					Size = UDim2.new(0, 16, 0, 16),
 				},
@@ -2483,8 +2421,8 @@ local function CreateModule()
 					BorderSizePixel = 0,
 					Name = "TimeLine",
 					Parent = { 19 },
-					Position = UDim2.new(0, 26, 0.5, -1),
-					Size = UDim2.new(1, -34, 0, 2),
+					Position = UDim2.new(0, 20, 0.5, -1),
+					Size = UDim2.new(1, -24, 0, 2),
 				},
 			},
 			{
@@ -2555,6 +2493,10 @@ local function CreateModule()
 		Properties.EntryTemplate.ValueFrame.Line.BackgroundColor3 = Colors.Grid
 		Properties.EntryTemplate.ValueFrame.Line.Position = UDim2.fromOffset(0, 0)
 		Properties.EntryTemplate.ValueFrame.Line.ZIndex = 2
+		createSimple("UISizeConstraint", {
+			Parent = Properties.EntryTemplate.ValueFrame.SoundPreview,
+			MaxSize = Vector2.new(316, 100),
+		})
 		Properties.EntryTemplate.NameFrame.PropName.TextTransparency = 0
 		Properties.EntryTemplate.ValueFrame.ValueBox.TextTransparency = 0
 		Properties.EntryTemplate.NameFrame.PropName.Font = propertyFont
@@ -2849,6 +2791,7 @@ local function CreateModule()
 		Main.AddCleanup(function()
 			resizeView:Cancel()
 			window.OnResizeApplied = nil
+			soundPreview.Reset()
 			SuspendPropertyRows()
 		end)
 		local function SuspendProperties(): ()

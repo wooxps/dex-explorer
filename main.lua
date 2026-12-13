@@ -313,6 +313,7 @@ Main = (function()
 		"PropertyReader",
 		"PropertyValueEditors",
 		"PropertyValueCell",
+		"PropertySoundPreview",
 		"PropertyRow",
 		"EditorNewScript",
 		"PreviewCamera",
