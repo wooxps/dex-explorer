@@ -567,6 +567,101 @@ assert(
 	"property aliases reuse the canonical snapshot without duplicate records"
 )
 viewer.Window:Close()
+do
+	local watched = Instance.new("Part", workspace)
+	watched.Name = "Scroll target"
+	watched.Anchored = false
+	watched.Transparency = 0
+	viewer.Open(watched)
+	local list, session = viewer.List, viewer.Session
+	local panel = viewer.Window.GuiElems.Content.EventDetails
+	local function Add(index: number): ()
+		if index % 2 == 0 then
+			watched.Transparency = index / 1000
+			watched.Changed:Fire("Transparency")
+		else
+			watched.Anchored = not watched.Anchored
+			watched.Changed:Fire("Anchored")
+		end
+		session:Flush()
+	end
+	local function Scroll(y: number): ()
+		list.CanvasPosition = Vector2.new(0, y)
+		list:GetPropertyChangedSignal("CanvasPosition"):Fire()
+	end
+	local function Filter(text: string): ()
+		viewer.Filter.Text = text
+		viewer.Filter:GetPropertyChangedSignal("Text"):Fire()
+	end
+	local function Verify(): ()
+		local expected = {}
+		for _, event in session:Events() do
+			if event.Name == "Anchored" then table.insert(expected, event) end
+		end
+		assert(list.CanvasSize.Y.Offset == #expected * 24, "filtered count agrees with a fresh scan")
+		local offset = math.floor(list.CanvasPosition.Y / 24)
+		local seen = {}
+		for slot, row in viewer.Rows do
+			assert(not seen[row], "a pooled widget must have only one slot")
+			seen[row] = true
+			if row.Gui.Visible then
+				assert(row.Event == expected[offset + slot], "filtered history stays in order")
+				assert(row.Gui.Position.Y.Offset == (offset + slot - 1) * 24)
+			end
+		end
+	end
+	for i = 1, 500 do Add(i) end
+	service.RunService.Heartbeat:Fire(0.2)
+	Filter("anCHoreD")
+	Scroll(0)
+	Verify()
+	local second = viewer.Rows[2]
+	local writes, statuses = 0, 0
+	local previous = instMT.__newindex
+	instMT.__newindex = function(widget, key, value)
+		if key == "Text" and widget._props.Name == "Detail" then writes += 1 end
+		if key == "Text" and widget == viewer.Status then statuses += 1 end
+		previous(widget, key, value)
+	end
+	for _ = 1, 10 do service.RunService.Heartbeat:Fire(0.2) end
+	assert(statuses == 0, "idle activity refreshes leave the status label alone")
+	for y = 1, 23 do Scroll(y) end
+	assert(writes == 0, "scrolling within a row does not format visible descriptions again")
+	Scroll(24)
+	instMT.__newindex = previous
+	assert(writes == 1 and viewer.Rows[1] == second, "one new row enters the viewport")
+	viewer.Rows[1].Gui.MouseButton1Click:Fire()
+	assert(panel.Visible)
+	local revision = session.Revision
+	Add(501)
+	service.RunService.Heartbeat:Fire(0.2)
+	assert(panel.Visible and #session:Events(revision) == 1, "retained selection survives history wrap")
+	Verify()
+	Add(502)
+	Add(503)
+	service.RunService.Heartbeat:Fire(0.2)
+	assert(not panel.Visible and #session:Events(revision) == 3, "eviction clears the selected event")
+	Verify()
+	for i = 504, 620 do
+		Add(i)
+		if i % 7 == 0 then
+			service.RunService.Heartbeat:Fire(0.2)
+			Scroll((i * 71) % 5500)
+			Verify()
+		end
+	end
+	session:Clear()
+	Add(621)
+	service.RunService.Heartbeat:Fire(0.2)
+	assert(list.CanvasPosition.Y == 0 and viewer.Rows[1].Gui.Visible and not viewer.Rows[2].Gui.Visible)
+	Verify()
+	Filter("")
+	Add(622)
+	service.RunService.Heartbeat:Fire(0.2)
+	assert(viewer.Rows[2].Event.Name == "Transparency" and list.CanvasSize.Y.Offset == 48)
+	viewer.Window:Close()
+end
+print("PASS: activity row reuse, scroll writes, filtered history wrap, selection expiry and clearing")
 print(
 	"PASS: activity snapshots, coalescing, attributes, child events, bounded history, pause baseline, destruction, filtering and close cleanup"
 )

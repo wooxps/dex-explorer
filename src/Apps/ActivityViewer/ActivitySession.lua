@@ -561,10 +561,11 @@ local function CreateModule()
 			end
 			table.clear(removing)
 		end
-		function self:Events()
-			local result = {}
-			for index = 1, self.Count do
-				result[index] = ring[(first + index - 2) % capacity + 1]
+		function self:Events(afterId: number?)
+			local offset = if afterId then math.clamp(afterId - (self.Revision - self.Count), 0, self.Count) else 0
+			local result = table.create(self.Count - offset)
+			for index = offset + 1, self.Count do
+				result[index - offset] = ring[(first + index - 2) % capacity + 1]
 			end
 			return result
 		end

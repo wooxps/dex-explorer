@@ -17,8 +17,8 @@ local function CreateModule()
 		end
 	end
 
-	function toolbar.MenuContainsPointer()
-		return menu ~= nil and menu.Shown and Lib.CheckMouseInGui(menu.GuiElems.Main)
+	function toolbar.MenuContainsPointer(point: Vector3?): boolean
+		return menu ~= nil and menu.Shown and Lib.CheckMouseInGui(menu.GuiElems.Main, point)
 	end
 
 	function toolbar.IsMenuOpen()

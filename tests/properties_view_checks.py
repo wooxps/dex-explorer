@@ -438,7 +438,26 @@ Properties.FullNameFrameAttach={SetData=function() end,Enable=function() attache
 module.InitDeps({Main=Main,Lib=Lib,Apps={},service=service})
 local items={{CategoryName="Appearance"}}
 Properties.Index=0
-local row=module.Main().Create(Properties,{ViewList=items,Expanded={},Checkboxes={},GetFrame=function() return propsFrame end})(1)
+local boxes = {}
+local row=module.Main().Create(Properties,{ViewList=items,Expanded={},Checkboxes=boxes,GetFrame=function() return propsFrame end})(1)
+local edits = 0
+Properties.SetProp = function(prop, value)
+	edits += 1
+	assert(prop == items[1] and (value == false or value == nil))
+end
+boxes[1].Toggled = false
+boxes[1].OnInput:Fire()
+items[1] = {ValueType={Name="bool"},Tags={ReadOnly=true}}
+boxes[1].OnInput:Fire()
+items[1] = {ValueType={Name="string"},Tags={}}
+boxes[1].OnInput:Fire()
+assert(edits == 0, "a recycled checkbox cannot edit a category, read-only value or text")
+items[1] = {ValueType={Name="bool"},Tags={}}
+boxes[1].OnInput:Fire()
+items[1] = {ValueType={Name="PhysicalProperties"},Tags={}}
+boxes[1].OnInput:Fire()
+assert(edits == 2, "editable checkbox types still submit values")
+items[1] = {CategoryName="Appearance"}
 local label=row.GuiElems.PropName
 local mouse={UserInputType=Enum.UserInputType.MouseMovement}
 label.Text="Appearance"

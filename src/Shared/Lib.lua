@@ -514,11 +514,11 @@ local function CreateModule()
 		end
 	end)()
 
-	Lib.CheckMouseInGui = function(gui)
+	Lib.CheckMouseInGui = function(gui, point)
 		if gui == nil then
 			return false
 		end
-		local mouse = Main.Mouse
+		local mouse = point or Main.Mouse
 		local guiPosition = gui.AbsolutePosition
 		local guiSize = gui.AbsoluteSize
 
@@ -4636,50 +4636,26 @@ local function CreateModule()
 				end
 			end
 
-			if mode == 1 or mode == 2 then
+			if self.Tweens and #self.Tweens > 0 then
 				self:StopTweens()
-				if mode == 1 then
-					self.GuiElems.Main:TweenSize(
-						UDim2.new(0, self.SizeX, 0, newVal and titleHeight or self.SizeY),
-						Enum.EasingDirection.Out,
-						Enum.EasingStyle.Quart,
-						0.25,
-						true
-					)
-				else
-					local maxY = sidesGui.AbsoluteSize.Y
-					local newPos = UDim2.new(
-						0,
-						self.PosX,
-						0,
-						newVal and math.min(maxY - titleHeight, self.PosY + self.SizeY - titleHeight)
-							or math.max(0, self.PosY - self.SizeY + titleHeight)
-					)
-
-					self.GuiElems.Main:TweenPosition(
-						newPos,
-						Enum.EasingDirection.Out,
-						Enum.EasingStyle.Quart,
-						0.25,
-						true
-					)
-					self.GuiElems.Main:TweenSize(
-						UDim2.new(0, self.SizeX, 0, newVal and titleHeight or self.SizeY),
-						Enum.EasingDirection.Out,
-						Enum.EasingStyle.Quart,
-						0.25,
-						true
-					)
-				end
-				self.GuiElems.Minimize.ImageLabel.Image = newVal
-						and (Lib.PanelAsset("pinned") or "rbxassetid://5060023708")
-					or (Lib.PanelAsset("pin") or "rbxassetid://5034768003")
-			else
-				self.GuiElems.Main.Size = UDim2.fromOffset(self.SizeX, newVal and titleHeight or self.SizeY)
-				self.GuiElems.Minimize.ImageLabel.Image = newVal
-						and (Lib.PanelAsset("pinned") or "rbxassetid://5060023708")
-					or (Lib.PanelAsset("pin") or "rbxassetid://5034768003")
 			end
+			local size = UDim2.fromOffset(self.SizeX, newVal and titleHeight or self.SizeY)
+			if mode == 1 or mode == 2 then
+				local goals = { Size = size }
+				if mode == 2 then
+					local maxY = sidesGui.AbsoluteSize.Y
+					local y = newVal and math.min(maxY - titleHeight, self.PosY + self.SizeY - titleHeight)
+						or math.max(0, self.PosY - self.SizeY + titleHeight)
+					goals.Position = UDim2.fromOffset(self.PosX, y)
+				end
+				local info = TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+				self:DoTween(self.GuiElems.Main, info, goals)
+			else
+				self.GuiElems.Main.Size = size
+			end
+			self.GuiElems.Minimize.ImageLabel.Image = newVal
+					and (Lib.PanelAsset("pinned") or "rbxassetid://5060023708")
+				or (Lib.PanelAsset("pin") or "rbxassetid://5034768003")
 
 			if oldVal ~= newVal then
 				if newVal then
@@ -4874,8 +4850,11 @@ local function CreateModule()
 			updateWindows(silent)
 		end
 
-		funcs.Close = function(self, instant)
+		local function CloseWindow(self: any, instant: boolean?, destroy: boolean): ()
+			local token = {}
+			self.CloseToken = token
 			self.Closed = true
+			self:StopTweens()
 			self:SetResizableInternal(false)
 
 			Lib.FindAndRemove(leftSide.Windows, self)
@@ -4887,79 +4866,39 @@ local function CreateModule()
 			self.ClosedSide = self.Side
 			self.Side = nil
 			self.OnDeactivate:Fire()
+			if self.CloseToken ~= token then return end
 
-			if instant == true then
-				self:StopTweens()
-			elseif not self.Aligned then
-				self:StopTweens()
+			if instant ~= true and not self.Aligned then
 				local ti = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-
-				local closeTime = tick()
-				self.LastClose = closeTime
-
-				self:DoTween(self.GuiElems.Main, ti, { Size = UDim2.new(0, self.SizeX, 0, self.TitleBarHeight or 28) })
+				self:DoTween(self.GuiElems.Main, ti, { Size = UDim2.fromOffset(self.SizeX, self.TitleBarHeight or 28) })
 				self:DoTween(self.GuiElems.Title, ti, { TextTransparency = 1 })
 				self:DoTween(self.GuiElems.Minimize.ImageLabel, ti, { ImageTransparency = 1 })
 				self:DoTween(self.GuiElems.Close.ImageLabel, ti, { ImageTransparency = 1 })
 				Lib.FastWait(0.2)
-				if closeTime ~= self.LastClose then
-					return
-				end
+				if self.CloseToken ~= token then return end
 
 				self:DoTween(self.GuiElems.TopBar, ti, { BackgroundTransparency = 1 })
 				self:DoTween(self.GuiElems.Outlines, ti, { ImageTransparency = 1 })
 				Lib.FastWait(0.2)
-				if closeTime ~= self.LastClose then
-					return
-				end
+				if self.CloseToken ~= token then return end
 			end
 
+			self.CloseToken = nil
 			self.Aligned = false
-			self.Gui.Parent = nil
+			if destroy then
+				self.Gui:Destroy()
+			else
+				self.Gui.Parent = nil
+			end
 			updateWindows(true)
 		end
 
+		funcs.Close = function(self, instant)
+			CloseWindow(self, instant, false)
+		end
+
 		funcs.Destroy = function(self)
-			self.Closed = true
-			self:SetResizableInternal(false)
-
-			Lib.FindAndRemove(leftSide.Windows, self)
-			Lib.FindAndRemove(rightSide.Windows, self)
-			Lib.FindAndRemove(visibleWindows, self)
-
-			self.MinimizeAnim.Disable()
-			self.CloseAnim.Disable()
-			self.ClosedSide = self.Side
-			self.Side = nil
-			self.OnDeactivate:Fire()
-
-			if not self.Aligned then
-				self:StopTweens()
-				local ti = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-
-				local closeTime = tick()
-				self.LastClose = closeTime
-
-				self:DoTween(self.GuiElems.Main, ti, { Size = UDim2.new(0, self.SizeX, 0, self.TitleBarHeight or 28) })
-				self:DoTween(self.GuiElems.Title, ti, { TextTransparency = 1 })
-				self:DoTween(self.GuiElems.Minimize.ImageLabel, ti, { ImageTransparency = 1 })
-				self:DoTween(self.GuiElems.Close.ImageLabel, ti, { ImageTransparency = 1 })
-				Lib.FastWait(0.2)
-				if closeTime ~= self.LastClose then
-					return
-				end
-
-				self:DoTween(self.GuiElems.TopBar, ti, { BackgroundTransparency = 1 })
-				self:DoTween(self.GuiElems.Outlines, ti, { ImageTransparency = 1 })
-				Lib.FastWait(0.2)
-				if closeTime ~= self.LastClose then
-					return
-				end
-			end
-
-			self.Aligned = false
-			updateWindows(true)
-			self.Gui:Destroy()
+			CloseWindow(self, false, true)
 		end
 
 		funcs.Hide = funcs.Close
@@ -4992,10 +4931,10 @@ local function CreateModule()
 		end
 
 		funcs.StopTweens = function(self)
-			for i, v in pairs(self.Tweens) do
-				v:Cancel()
+			for _, tween in self.Tweens do
+				tween:Cancel()
 			end
-			self.Tweens = {}
+			table.clear(self.Tweens)
 		end
 
 		funcs.Show = function(self, data)
@@ -5004,8 +4943,10 @@ local function CreateModule()
 
 		funcs.ShowAndFocus = function(self, data)
 			static.ShowWindow(self, data)
-			service.RunService.RenderStepped:wait()
-			self:Focus()
+			service.RunService.RenderStepped:Wait()
+			if self:IsVisible() then
+				self:Focus()
+			end
 		end
 
 		static.ShowWindow = function(window, data)
@@ -5025,7 +4966,8 @@ local function CreateModule()
 			end
 
 			window.Closed = false
-			window.LastClose = tick()
+			window.CloseToken = nil
+			window:StopTweens()
 			window.GuiElems.Title.TextTransparency = 0
 			window.GuiElems.Minimize.ImageLabel.ImageTransparency = 0
 			window.GuiElems.Close.ImageLabel.ImageTransparency = 0
@@ -5050,12 +4992,11 @@ local function CreateModule()
 						return
 					end
 
-					window.GuiElems.Main.Size = UDim2.new(0, window.SizeX, 0, window.TitleBarHeight or 28)
-					local ti = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-					window:StopTweens()
-					window:DoTween(window.GuiElems.Main, ti, { Size = UDim2.new(0, window.SizeX, 0, window.SizeY) })
-
 					window.SizeY = size or window.SizeY
+					window.GuiElems.Main.Size = UDim2.fromOffset(window.SizeX, window.TitleBarHeight or 28)
+					local ti = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+					window:DoTween(window.GuiElems.Main, ti, { Size = UDim2.fromOffset(window.SizeX, window.SizeY) })
+
 					table.insert(visibleWindows, 1, window)
 					updateWindows()
 				end
@@ -5849,6 +5790,9 @@ local function CreateModule()
 		end
 
 		funcs.Show = function(self, x, y)
+			if self.OpenTween then
+				self.OpenTween:Cancel()
+			end
 			local elems = self.GuiElems
 			elems.SearchFrame.Visible = self.SearchEnabled
 			elems.List.Position = UDim2.new(0, 2, 0, 2 + (self.SearchEnabled and 38 or 0))
@@ -5862,7 +5806,6 @@ local function CreateModule()
 				self:Refresh()
 			end
 
-			local reverseY = false
 			local x, y = x or mouse.X, y or mouse.Y
 			local maxX, maxY = mouse.ViewSizeX, mouse.ViewSizeY
 
@@ -5876,14 +5819,17 @@ local function CreateModule()
 
 			local contentHeight = elems.List.UIListLayout.AbsoluteContentSize.Y
 			local searchHeight = self.SearchEnabled and 38 or 0
-			local limit = math.min(self.MaxHeight or maxY - 8, maxY - 8)
+			local limit = math.max(0, math.min(self.MaxHeight or maxY - 8, maxY - 8))
 			local toSize = math.min(contentHeight + 6 + searchHeight, limit)
 			elems.List.CanvasSize = UDim2.fromOffset(0, contentHeight)
 			x = math.clamp(x, 0, math.max(0, maxX - self.Width))
 			y = math.clamp(y, 0, math.max(0, maxY - 8))
 			elems.Main.Position = UDim2.fromOffset(x, y)
+			local goals = { Size = UDim2.fromOffset(self.Width, toSize) }
 			if y + toSize > maxY then
-				reverseY = true
+				local bottom = y - (self.ReverseYOffset or 0)
+				elems.Main.Position = UDim2.fromOffset(x, bottom)
+				goals.Position = UDim2.fromOffset(x, math.max(0, bottom - toSize))
 			end
 
 			local closable
@@ -5899,36 +5845,21 @@ local function CreateModule()
 					input.UserInputType == Enum.UserInputType.MouseButton1
 					or input.UserInputType == Enum.UserInputType.Touch
 				then
-					if not Lib.CheckMouseInGui(elems.Main) then
-						self.CloseEvent:Disconnect()
+					local touch = input.UserInputType == Enum.UserInputType.Touch and input.Position or nil
+					if not Lib.CheckMouseInGui(elems.Main, touch) then
 						self:Hide()
 					end
 				end
 			end)
 
-			if reverseY then
-				elems.Main.Position = UDim2.new(0, x, 0, y - (self.ReverseYOffset or 0))
-				local newY = y - toSize - (self.ReverseYOffset or 0)
-				y = newY >= 0 and newY or 0
-				elems.Main:TweenSizeAndPosition(
-					UDim2.new(0, self.Width, 0, toSize),
-					UDim2.new(0, x, 0, y),
-					Enum.EasingDirection.Out,
-					Enum.EasingStyle.Quart,
-					0.2,
-					true
-				)
-			else
-				elems.Main:TweenSize(
-					UDim2.new(0, self.Width, 0, toSize),
-					Enum.EasingDirection.Out,
-					Enum.EasingStyle.Quart,
-					0.2,
-					true
-				)
-			end
-
+			local info = TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+			local tween = service.TweenService:Create(elems.Main, info, goals)
+			self.OpenTween = tween
+			tween:Play()
 			Lib.FastWait()
+			if self.OpenTween ~= tween or not self.Gui.Parent then
+				return
+			end
 			if self.SearchEnabled and self.FocusSearchOnShow then
 				elems.SearchBar:CaptureFocus()
 			end
@@ -5936,6 +5867,10 @@ local function CreateModule()
 		end
 
 		funcs.Hide = function(self)
+			if self.OpenTween then
+				self.OpenTween:Cancel()
+				self.OpenTween = nil
+			end
 			if self.CloseEvent then
 				self.CloseEvent:Disconnect()
 				self.CloseEvent = nil
@@ -7572,9 +7507,27 @@ local function CreateModule()
 		local ud = UDim.new
 		local max = math.max
 		local new = Instance.new
-		local TweenSize = new("Frame").TweenSize
 		local ti = TweenInfo.new
-		local delay = delay
+		local corners = { "TLH", "TLV", "TRH", "TRV", "BLH", "BLV", "BRH", "BRV" }
+
+		local function SetSize(self: any, object: GuiObject, size: UDim2, info: TweenInfo?): ()
+			local tweens = self.SizeTweens
+			if tweens and tweens[object] then
+				tweens[object]:Cancel()
+				tweens[object] = nil
+			end
+			if not info then
+				object.Size = size
+				return
+			end
+			if not tweens then
+				tweens = {}
+				self.SizeTweens = tweens
+			end
+			local tween = service.TweenService:Create(object, info, { Size = size })
+			tweens[object] = tween
+			tween:Play()
+		end
 
 		local function ripple(object, color)
 			local circle = new("Frame")
@@ -7592,7 +7545,9 @@ local function CreateModule()
 			local abssz = object.AbsoluteSize
 			local size = max(abssz.X, abssz.Y) * 5 / 3
 
-			TweenSize(circle, ud2o(size, size), "Out", "Quart", 0.4)
+			service.TweenService
+				:Create(circle, ti(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = ud2o(size, size) })
+				:Play()
 			service.TweenService
 				:Create(
 					circle,
@@ -7976,58 +7931,50 @@ local function CreateModule()
 				CornerBR = outline:FindFirstChild("cornerBR"),
 			}
 
-			checkbox.MouseButton1Up:Connect(function()
-				if Lib.CheckMouseInGui(checkbox) then
-					if self.Style == 0 then
-						ripple(ripples_container, self.Disabled and self.Colors.Disabled or self.Colors.Primary)
-					end
-
-					if not self.Disabled then
-						self:SetState(not self.Toggled, true)
-					else
-						self:Paint()
-					end
-
-					self.OnInput:Fire()
+			checkbox.Activated:Connect(function()
+				if self.Style == 0 then
+					ripple(ripples_container, self.Disabled and self.Colors.Disabled or self.Colors.Primary)
 				end
+				if self.Disabled then
+					return
+				end
+				self:SetState(not self.Toggled, true)
+				self.OnInput:Fire()
 			end)
 
 			self:Paint()
 		end
 
-		funcs.Collapse = function(self, anim)
-			local guiElems = self.GuiElems
-			if not guiElems.Top then
+		local function SetEdges(self: any, collapsed: boolean, anim: boolean?): ()
+			local elems = self.GuiElems
+			if not elems.Top then
 				return
 			end
-			if anim then
-				TweenSize(guiElems.Top, ud2o(14, 14), "In", "Quart", 4 / 15, true)
-				TweenSize(guiElems.Bottom, ud2o(14, 14), "In", "Quart", 4 / 15, true)
-				TweenSize(guiElems.Left, ud2o(14, 14), "In", "Quart", 4 / 15, true)
-				TweenSize(guiElems.Right, ud2o(14, 14), "In", "Quart", 4 / 15, true)
-			else
-				guiElems.Top.Size = ud2o(14, 14)
-				guiElems.Bottom.Size = ud2o(14, 14)
-				guiElems.Left.Size = ud2o(14, 14)
-				guiElems.Right.Size = ud2o(14, 14)
-			end
+			local direction = collapsed and Enum.EasingDirection.In or Enum.EasingDirection.InOut
+			local info = anim and ti(4 / 15, Enum.EasingStyle.Quart, direction) or nil
+			local thickness = collapsed and 14 or 0
+			local horizontal, vertical = ud2o(14, thickness), ud2o(thickness, 14)
+			SetSize(self, elems.Top, horizontal, info)
+			SetSize(self, elems.Bottom, horizontal, info)
+			SetSize(self, elems.Left, vertical, info)
+			SetSize(self, elems.Right, vertical, info)
+		end
+
+		funcs.Collapse = function(self, anim)
+			SetEdges(self, true, anim)
 		end
 
 		funcs.Expand = function(self, anim)
-			local guiElems = self.GuiElems
-			if not guiElems.Top then
-				return
-			end
-			if anim then
-				TweenSize(guiElems.Top, ud2o(14, 0), "InOut", "Quart", 4 / 15, true)
-				TweenSize(guiElems.Bottom, ud2o(14, 0), "InOut", "Quart", 4 / 15, true)
-				TweenSize(guiElems.Left, ud2o(0, 14), "InOut", "Quart", 4 / 15, true)
-				TweenSize(guiElems.Right, ud2o(0, 14), "InOut", "Quart", 4 / 15, true)
+			SetEdges(self, false, anim)
+		end
+
+		local function SetStateImage(self: any, key: string): ()
+			local asset = Main.GetStudioAsset and Main.GetStudioAsset(key)
+			if asset then
+				self.GuiElems.StateImage.Image = asset
+				self.PendingImage = nil
 			else
-				guiElems.Top.Size = ud2o(14, 0)
-				guiElems.Bottom.Size = ud2o(14, 0)
-				guiElems.Left.Size = ud2o(0, 14)
-				guiElems.Right.Size = ud2o(0, 14)
+				self.PendingImage = key
 			end
 		end
 
@@ -8057,7 +8004,7 @@ local function CreateModule()
 					guiElems.Filler.Visible = isUnchecked
 					guiElems.Filler.BackgroundColor3 = fill
 				end
-				for _, key in ipairs({ "TLH", "TLV", "TRH", "TRV", "BLH", "BLV", "BRH", "BRV" }) do
+				for _, key in corners do
 					local seg = guiElems[key]
 					if seg then
 						seg.Visible = isUnchecked
@@ -8065,31 +8012,17 @@ local function CreateModule()
 					end
 				end
 
+				self.PaintedState = self.Toggled
+				self.PaintedDisabled = self.Disabled
+				self.PaintedAccent = accent
+				self.PaintedFill = fill
+				self.PendingImage = nil
 				if guiElems.StateImage then
 					guiElems.StateImage.Visible = not isUnchecked
 					if not isUnchecked then
-						local assetKey
-						if self.Disabled then
-							if self.Toggled == true then
-								assetKey = "prop/checkbox_on_disabled"
-							elseif self.Toggled == nil then
-								assetKey = "prop/checkbox_mix_disabled"
-							else
-								assetKey = "prop/checkbox_off_disabled"
-							end
-						else
-							if self.Toggled == true then
-								assetKey = "prop/checkbox_on"
-							elseif self.Toggled == nil then
-								assetKey = "prop/checkbox_mix"
-							else
-								assetKey = "prop/checkbox_off"
-							end
-						end
-						local asset = Main.GetStudioAsset and Main.GetStudioAsset(assetKey)
-						if asset then
-							guiElems.StateImage.Image = asset
-						end
+						local key = if self.Toggled == true then "prop/checkbox_on"
+							elseif self.Toggled == nil then "prop/checkbox_mix" else "prop/checkbox_off"
+						SetStateImage(self, self.Disabled and key .. "_disabled" or key)
 					end
 				end
 			end
@@ -8097,63 +8030,48 @@ local function CreateModule()
 
 		funcs.SetState = function(self, val, anim)
 			self.Toggled = val
+			if self.Style ~= 0 then
+				if self.PaintedState ~= val or self.PaintedDisabled ~= self.Disabled
+					or self.PaintedAccent ~= (self.Disabled and self.Colors.DisabledAccent or self.Colors.Highlight)
+					or self.PaintedFill ~= (self.Disabled and self.Colors.DisabledBackground or self.Colors.Background)
+				then
+					self:Paint()
+				elseif self.PendingImage then
+					SetStateImage(self, self.PendingImage)
+				end
+				return
+			end
 
 			if self.OutlineColorTween then
 				self.OutlineColorTween:Cancel()
+				self.OutlineColorTween = nil
 			end
-			local setStateTime = tick()
-			self.LastSetStateTime = setStateTime
-
-			if self.Toggled then
-				if self.Style == 0 then
-					if anim then
-						self.OutlineColorTween = service.TweenService:Create(
-							self.GuiElems.Outline,
-							ti(4 / 15, Enum.EasingStyle.Circular, Enum.EasingDirection.Out),
-							{ BackgroundColor3 = self.Colors.Primary }
-						)
-						self.OutlineColorTween:Play()
-						delay(0.15, function()
-							if setStateTime ~= self.LastSetStateTime then
-								return
-							end
-							self:Paint()
-							TweenSize(self.GuiElems.Checkmark, ud2o(14, 20), "Out", "Bounce", 2 / 15, true)
-						end)
-					else
-						self.GuiElems.Outline.BackgroundColor3 = self.Colors.Primary
-						self:Paint()
-						self.GuiElems.Checkmark.Size = ud2o(14, 20)
+			local size = ud2o(val and 14 or 0, 20)
+			if anim then
+				local direction = val and Enum.EasingDirection.Out or Enum.EasingDirection.In
+				local tween = service.TweenService:Create(
+					self.GuiElems.Outline,
+					ti(4 / 15, Enum.EasingStyle.Circular, direction),
+					{ BackgroundColor3 = val and self.Colors.Primary or self.Colors.Secondary }
+				)
+				self.OutlineColorTween = tween
+				tween:Play()
+				task.delay(0.15, function()
+					if self.OutlineColorTween ~= tween then
+						return
 					end
-					self:Collapse(anim)
-				else
 					self:Paint()
-				end
+					local style = val and Enum.EasingStyle.Bounce or Enum.EasingStyle.Quad
+					SetSize(self, self.GuiElems.Checkmark, size, ti(val and 2 / 15 or 1 / 15, style, Enum.EasingDirection.Out))
+				end)
 			else
-				if self.Style == 0 then
-					if anim then
-						self.OutlineColorTween = service.TweenService:Create(
-							self.GuiElems.Outline,
-							ti(4 / 15, Enum.EasingStyle.Circular, Enum.EasingDirection.In),
-							{ BackgroundColor3 = self.Colors.Secondary }
-						)
-						self.OutlineColorTween:Play()
-						delay(0.15, function()
-							if setStateTime ~= self.LastSetStateTime then
-								return
-							end
-							self:Paint()
-							TweenSize(self.GuiElems.Checkmark, ud2o(0, 20), "Out", "Quad", 1 / 15, true)
-						end)
-					else
-						self.GuiElems.Outline.BackgroundColor3 = self.Colors.Secondary
-						self:Paint()
-						self.GuiElems.Checkmark.Size = ud2o(0, 20)
-					end
-					self:Expand(anim)
-				else
-					self:Paint()
-				end
+				self:Paint()
+				SetSize(self, self.GuiElems.Checkmark, size, nil)
+			end
+			if val then
+				self:Collapse(anim)
+			else
+				self:Expand(anim)
 			end
 		end
 

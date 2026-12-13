@@ -89,6 +89,27 @@ signal:Fire()
 assert(table.concat(calls, ",")=="remaining,remaining,late", "new listeners start on the next dispatch")
 end
 ''']
+parts += ["""
+do
+local Lib, Main = table.clone(Lib), table.clone(Main)
+local mouse = { X = 0, Y = 0, ViewSizeX = 500, ViewSizeY = 400 }
+Main.Mouse = mouse
+Lib.FastWait = coroutine.yield
+Lib.PanelAsset = function(name) return name end
+local funcs = {}
+""", lib[lib.index('\tLib.CheckMouseInGui ='):lib.index('\tLib.IsShiftDown =')],
+     lib[lib.index('\tLib.FindAndRemove ='):lib.index('\tLib.AttachTo =')],
+     lib[lib.index('\tLib.Checkbox ='):lib.index('\tLib.BrickColorPicker =')],
+     lib[lib.index('\t\tfuncs.Show = function(self, x, y)', lib.index('\tLib.ContextMenu =')):lib.index('\t\tfuncs.ApplyTheme =', lib.index('\tLib.ContextMenu ='))],
+     """
+local menuFuncs = funcs
+local funcs, static, visibleWindows = {}, {}, {}
+local leftSide, rightSide = { Windows = {} }, { Windows = {} }
+local sidesGui = Instance.new("ScreenGui")
+local function updateWindows() end
+""", lib[lib.index('\t\tfuncs.SetMinimized ='):lib.index('\t\tfuncs.Resize =',lib.index('\t\tfuncs.SetMinimized ='))],
+     lib[lib.index('\t\tlocal function CloseWindow('):lib.index('\t\tstatic.ToggleSide =')],
+     (root/'tests/widget_lifecycle.spec.luau').read_text(encoding='utf-8'), 'end\n']
 parts.append('local plr=service.Players.LocalPlayer\n' + lib[lib.index('\tLib.ScrollBar = (function()'):lib.index('\n\tLib.Window = (function()')])
 parts.append(lib[lib.index('\tLib.Set = (function()'):lib.index('\tLib.IconMap = (function()')])
 parts.append('do\n' + lib[lib.index('\tlocal PH = newproxy()'):lib.index('\tlocal function getGuiMT')] + lib[lib.index('\tLib.ClickSystem = (function()'):lib.index('\n\treturn Lib\nend')] + '\nend\n')
@@ -388,7 +409,7 @@ end
 """]
 parts += [(root / 'tests/docking_mock.luau').read_text(),
           lib[lib.index('\t\tlocal function measureSide'):lib.index('\t\tlocal function focusInput')],
-          lib[lib.index('\t\tfuncs.AlignTo ='):lib.index('\t\tfuncs.Close =')],
+          lib[lib.index('\t\tfuncs.AlignTo ='):lib.index('\t\tlocal function CloseWindow(')],
           'local function installDrag(self) local guiTopBar=self.GuiElems.TopBar local guiMain=self.GuiElems.Main\n',
           lib[lib.index('\t\t\tguiTopBar.InputBegan:Connect'):lib.index('\t\t\tguiTopBar.Close.MouseButton1Click:Connect')],
           'end\n', lib[lib.index('\t\tlocal function updateSide(side, noTween)'):lib.index('\n\t\tupdateWindows =')], (root / 'tests/docking.spec.luau').read_text()]
@@ -448,6 +469,15 @@ assert(Main.MainGui.OpenButton.Size==UDim2.fromOffset(32,32) and Main.MainGui.Op
 service.UserInputService.InputBegan:Fire({KeyCode=Enum.KeyCode.Escape,UserInputType=Enum.UserInputType.Keyboard})
 assert(not Main.MainGuiOpen and not menu.Visible,"Escape closes main menu")
 Main.SetMainGuiOpen(true)
+holdTweens=true
+Main.SetMainGuiOpen(false)
+local closingMenu=Main.MainGuiTween
+Main.SetMainGuiOpen(true)
+assert(closingMenu.Cancelled,"reopening cancels the old launcher animation")
+closingMenu:Finish()
+assert(menu.Visible and Main.MainGuiOpen,"late completion cannot hide a reopened launcher")
+Main.MainGuiTween:Finish()
+holdTweens=false
 service.UserInputService.InputBegan:Fire({UserInputType=Enum.UserInputType.MouseButton2,Position=Vector2.new(1090,790)})
 assert(not Main.MainGuiOpen,"outside right-click closes")
 Main.SetMainGuiOpen(true)

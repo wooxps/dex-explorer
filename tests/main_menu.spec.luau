@@ -15,20 +15,31 @@ for _, app in ipairs({ Explorer, Properties, ScriptViewer, Console, SaveInstance
 	end
 end
 local selection = Apps.Explorer.Selection
+local holdTweens = false
 service.TweenService = {
 	Create = function(_, obj, info, props)
-		return {
-			Play = function()
-				for k, v in pairs(props) do
-					obj[k] = v
-				end
-			end,
+		local callback
+		local tween = {
+			Completed = { Once = function(_, fn) callback = fn end },
 		}
+		function tween:Finish()
+			if callback then
+				callback(Enum.PlaybackState.Completed)
+				callback = nil
+			end
+		end
+		function tween:Play()
+			for k, v in props do
+				obj[k] = v
+			end
+			if not holdTweens then self:Finish() end
+		end
+		function tween:Cancel()
+			self.Cancelled = true
+		end
+		return tween
 	end,
 }
-function methods:TweenSize(size)
-	self.Size = size
-end
 local originalIndex = instMT.__index
 instMT.__index = function(obj, key)
 	if rawget(obj, "_props").ClassName == "UIGridLayout" and key == "AbsoluteContentSize" then

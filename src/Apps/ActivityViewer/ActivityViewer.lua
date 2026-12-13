@@ -185,6 +185,38 @@ local function CreateModule()
 		local mouse = point or service.UserInputService:GetMouseLocation()
 		context:Show(mouse.X, mouse.Y)
 	end
+	local firstRow = 0
+	local slots, pool = {}, {}
+	local function ArrangeRows(first: number, count: number): ()
+		for slot = 1, count do
+			local event = filtered[first + slot - 1]
+			if event then slots[event] = slot end
+		end
+		local total = #rows
+		table.move(rows, 1, total, 1, pool)
+		table.clear(rows)
+		local spare = 0
+		for i = 1, total do
+			local record = pool[i]
+			local slot = slots[record.Event]
+			if slot then
+				rows[slot] = record
+			else
+				spare += 1
+				pool[spare] = record
+			end
+		end
+		for slot = 1, math.max(count, total) do
+			if spare == 0 then break end
+			if not rows[slot] then
+				rows[slot] = pool[spare]
+				spare -= 1
+			end
+		end
+		table.clear(slots)
+		table.clear(pool)
+	end
+
 	paint = function()
 		if not list then
 			return
@@ -197,6 +229,8 @@ local function CreateModule()
 		end
 		local first = math.floor(list.CanvasPosition.Y / 24) + 1
 		local count = math.max(1, math.ceil(list.AbsoluteSize.Y / 24) + 1)
+		firstRow = first
+		ArrangeRows(first, count)
 		empty.Visible = #filtered == 0
 		empty.Text = (filter.Text ~= "" or kindFilter ~= "All events") and "No matching events"
 			or not session.Running and "Recording stopped"
@@ -289,17 +323,26 @@ local function CreateModule()
 					)
 				end)
 			end
-			local event = filtered[first + slot - 1]
-			record.Event = event
-			record.Gui.Visible = event ~= nil
-			if event then
-				record.Gui.Position = UDim2.fromOffset(0, (first + slot - 2) * 24)
-				record.Gui.BackgroundTransparency = event == selected and 0 or 1
+			local index = first + slot - 1
+			local event = filtered[index]
+			if not event then
+				record.Gui.Visible = false
+				record.Event = nil
+				continue
+			end
+			if record.Index ~= index then
+				record.Index = index
+				record.Gui.Position = UDim2.fromOffset(0, (index - 1) * 24)
+			end
+			if record.Event ~= event then
+				record.Event = event
+				record.Gui.Visible = true
 				record.Time.Text = string.format("%02d:%05.2f", math.floor(event.Time / 60), event.Time % 60)
 				record.Kind.Text = event.Kind
 				record.Object.Text = event.ObjectName or event.Name
 				record.Text.Text = detail(event)
 			end
+			record.Gui.BackgroundTransparency = event == selected and 0 or 1
 		end
 		for slot = count + 1, #rows do
 			rows[slot].Gui.Visible = false
@@ -311,17 +354,39 @@ local function CreateModule()
 			afterValue.Text = selected.After
 		end
 	end
+	local displayed = {}
 	refresh = function(force)
 		if not list then
+			return
+		end
+		if not force and revision == session.Revision and displayed.Filter == filter.Text
+			and displayed.Notice == notice and displayed.Running == session.Running
+			and displayed.Paused == session.Paused and displayed.Watched == session.WatchedObjects
+			and displayed.Pending == session.PendingObjects and displayed.Dropped == session.Dropped
+		then
 			return
 		end
 		local current = filter.Text:lower()
 		if force or revision ~= session.Revision or query ~= current then
 			local endY = math.max(0, list.CanvasSize.Y.Offset - list.AbsoluteSize.Y)
 			local follow = list.CanvasPosition.Y >= endY - 24
-			local keepSelection = false
-			table.clear(filtered)
-			for _, event in session:Events() do
+			local expiredThrough = session.Revision - session.Count
+			local rebuild = force or query ~= current or revision <= expiredThrough
+			local keepSelection = not rebuild and selected and selected.Id > expiredThrough
+			if rebuild then
+				table.clear(filtered)
+			else
+				local expired = 0
+				while filtered[expired + 1] and filtered[expired + 1].Id <= expiredThrough do
+					expired += 1
+				end
+				if expired > 0 then
+					local count = #filtered
+					table.move(filtered, expired + 1, count, 1)
+					for i = count - expired + 1, count do filtered[i] = nil end
+				end
+			end
+			for _, event in session:Events(if rebuild then nil else revision) do
 				if
 					(kindFilter == "All events" or event.Kind == kindFilter)
 					and (
@@ -336,14 +401,21 @@ local function CreateModule()
 				end
 			end
 			if not keepSelection then selected = nil end
-			list.CanvasSize = UDim2.fromOffset(0, #filtered * 24)
-			if follow then
-				list.CanvasPosition = Vector2.new(0, math.max(0, #filtered * 24 - list.AbsoluteSize.Y))
+			local height = #filtered * 24
+			if list.CanvasSize.Y.Offset ~= height then
+				list.CanvasSize = UDim2.fromOffset(0, height)
+			end
+			local bottom = math.max(0, height - list.AbsoluteSize.Y)
+			if (follow or list.CanvasPosition.Y > bottom) and list.CanvasPosition.Y ~= bottom then
+				list.CanvasPosition = Vector2.new(0, bottom)
 			end
 			revision = session.Revision
 			query = current
 			paint()
 		end
+		displayed.Filter, displayed.Notice = filter.Text, notice
+		displayed.Running, displayed.Paused = session.Running, session.Paused
+		displayed.Watched, displayed.Pending, displayed.Dropped = session.WatchedObjects, session.PendingObjects, session.Dropped
 		pause.Text = session.Paused and "Resume" or "Pause"
 		pause.Interactable = session.Running
 		local coverage = session.Running and not session.Paused and "  ·  " .. session.WatchedObjects .. " objects"
@@ -570,7 +642,11 @@ local function CreateModule()
 		filter:GetPropertyChangedSignal("Text"):Connect(function()
 			refresh(true)
 		end)
-		list:GetPropertyChangedSignal("CanvasPosition"):Connect(paint)
+		list:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			if math.floor(list.CanvasPosition.Y / 24) + 1 ~= firstRow then
+				paint()
+			end
+		end)
 		Main.TrackSignal(list:GetPropertyChangedSignal("AbsoluteSize"), paint)
 		Main.TrackSignal(window.OnDeactivate, function()
 			if window.Closed then

@@ -185,7 +185,7 @@ local service = setmetatable({}, {
 		return serv
 	end,
 })
-local plr = service.Players.LocalPlayer or service.Players.PlayerAdded:wait()
+local plr = service.Players.LocalPlayer or service.Players.PlayerAdded:Wait()
 
 local create = function(data)
 	local insts = {}
@@ -2014,13 +2014,25 @@ Main = (function()
 			return
 		end
 		Main.MenuSize = size
-		Main.MainGui.OpenButton.MainFrame:TweenSize(
-			Main.MainGuiOpen and size or UDim2.fromOffset(0, 0),
-			Enum.EasingDirection.Out,
-			Enum.EasingStyle.Quad,
-			0.2,
-			true
+		local panel = Main.MainGui.OpenButton.MainFrame
+		local tween = service.TweenService:Create(
+			panel,
+			TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Size = Main.MainGuiOpen and size or UDim2.fromOffset(0, 0) }
 		)
+		local previous = Main.MainGuiTween
+		Main.MainGuiTween = tween
+		if previous then
+			previous:Cancel()
+		end
+		tween.Completed:Once(function(state)
+			if Main.MainGuiTween ~= tween then return end
+			Main.MainGuiTween = nil
+			if state == Enum.PlaybackState.Completed and not Main.MainGuiOpen then
+				panel.Visible = false
+			end
+		end)
+		tween:Play()
 	end
 
 	Main.SetMainGuiOpen = function(val)
@@ -2043,14 +2055,6 @@ Main = (function()
 
 		if not val then
 			Apps.PluginToolbar.HideMenu()
-			local startTime = tick()
-			Main.MainGuiCloseTime = startTime
-			coroutine.wrap(function()
-				Lib.FastWait(0.2)
-				if not Main.MainGuiOpen and startTime == Main.MainGuiCloseTime then
-					Main.MainGui.OpenButton.MainFrame.Visible = false
-				end
-			end)()
 		else
 			Main.MainGuiMouseEvent = Main.TrackSignal(service.UserInputService.InputBegan, function(input)
 				if input.KeyCode == Enum.KeyCode.Escape then
@@ -2068,15 +2072,16 @@ Main = (function()
 				if Main.ClosePrompt and Main.ClosePrompt.Visible then
 					return
 				end
+				local touch = input.UserInputType == Enum.UserInputType.Touch and input.Position or nil
 				if
 					(
 						input.UserInputType == Enum.UserInputType.MouseButton1
 						or input.UserInputType == Enum.UserInputType.MouseButton2
 						or input.UserInputType == Enum.UserInputType.Touch
 					)
-					and not Lib.CheckMouseInGui(Main.MainGui.OpenButton)
-					and not Lib.CheckMouseInGui(Main.MainGui.OpenButton.MainFrame)
-					and not Apps.PluginToolbar.MenuContainsPointer()
+					and not Lib.CheckMouseInGui(Main.MainGui.OpenButton, touch)
+					and not Lib.CheckMouseInGui(Main.MainGui.OpenButton.MainFrame, touch)
+					and not Apps.PluginToolbar.MenuContainsPointer(touch)
 				then
 					Main.SetMainGuiOpen(false)
 				end

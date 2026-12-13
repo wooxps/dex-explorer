@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "7aefd688ccfa843e28f9",
+  "release": "50a0eaaf672ee53c4366",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -185,14 +185,14 @@
   },
   "files": {
     "src/Apps/ActivityViewer/ActivitySession.lua": {
-      "bytes": 16784,
-      "checksum": 2562718543,
-      "sha256": "54ec8c835913163a64b825dbd0ef7ea85f1232fc2f73d6ae6c3f789ffc8405f7"
+      "bytes": 16956,
+      "checksum": 1296839896,
+      "sha256": "bbb4c87552cbc3d39f903681e87e55f6eba3960d5a6987fb9d098c45ceec17f6"
     },
     "src/Apps/ActivityViewer/ActivityViewer.lua": {
-      "bytes": 18089,
-      "checksum": 1950886337,
-      "sha256": "e22f534509f1ee1816f15bc08357dd7b86ce4c846edef80b09b560d7df8ad171"
+      "bytes": 20498,
+      "checksum": 2377461937,
+      "sha256": "d65febbec4027f71abdb2608605f662742ec6752d2ae1afb0226dc3990abca9d"
     },
     "src/Apps/AIBridge/AIBridge.lua": {
       "bytes": 11490,
@@ -665,9 +665,9 @@
       "sha256": "c87e15b764305bad1d10359a9e3be4e07363dddd51c1d6e95a43733544cde172"
     },
     "src/Apps/Plugins/PluginToolbar.lua": {
-      "bytes": 8480,
-      "checksum": 645533143,
-      "sha256": "b7d0adbc513c90b6eca475ccf1a4ffe710e52276228a536835326fef45c11587"
+      "bytes": 8511,
+      "checksum": 2500860144,
+      "sha256": "8158768d7e9e7749538d9cf82b4ba127f490bb4f72dd8ad1940632647749cf28"
     },
     "src/Apps/Properties/Adapters/PropertyReader.lua": {
       "bytes": 2387,
@@ -680,9 +680,9 @@
       "sha256": "5b0092e67d2c43831451e5a304cf72a35e4b02ac59253db198630600c9d1a377"
     },
     "src/Apps/Properties/Components/PropertyRow.lua": {
-      "bytes": 10227,
-      "checksum": 3283257438,
-      "sha256": "578a294533ead18231631430beb9f94f2c10ac89266dad1d178d1082010c7544"
+      "bytes": 10324,
+      "checksum": 3549342288,
+      "sha256": "fe0e93dd7df563a70217ced28296fb0586da4644a862200f19bba0a03c38d1c4"
     },
     "src/Apps/Properties/Components/PropertyValueCell.lua": {
       "bytes": 6734,
@@ -1025,9 +1025,9 @@
       "sha256": "186a25aea100dd7148e1eee7fa9afec34422d7ad286f2d342d647ca3e6ea7441"
     },
     "src/Shared/Lib.lua": {
-      "bytes": 348961,
-      "checksum": 2540888650,
-      "sha256": "b8fff4253f5ae03619f5234b9ef217fde63c7f7b692f1016194862264883af7d"
+      "bytes": 347367,
+      "checksum": 2409543755,
+      "sha256": "4bec4020604035c7f7c1a1f06da2d91324e041692f4df36ae6af7e780ed896c6"
     },
     "src/Shared/LoadingSplash.lua": {
       "bytes": 9123,
@@ -1160,9 +1160,9 @@
       "sha256": "403ef993a4be8ed8c91cb5e06c8ede1aa38fceb9f6532a3c830abf086b0961a0"
     },
     "main.lua": {
-      "bytes": 101798,
-      "checksum": 1010483680,
-      "sha256": "bf05e8e82dc9fc94a42e9d59b8758fb8d0d06b67ee68d5b291e186f6775663fb"
+      "bytes": 102072,
+      "checksum": 2103124881,
+      "sha256": "42fca92978a4ef5fbf281723e2168083f40d38c8f89bc8976d3bb1698965a898"
     },
     "studio_assets.lua": {
       "bytes": 1133578,

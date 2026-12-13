@@ -58,13 +58,13 @@ local function CreateModule()
 			newCheckbox.Gui.Parent = valueFrame
 			newCheckbox.OnInput:Connect(function()
 				local prop = viewList[index + Properties.Index]
-				if not prop then
+				if not prop or not prop.ValueType or (prop.Tags and prop.Tags.ReadOnly) then
 					return
 				end
 
 				if prop.ValueType.Name == "PhysicalProperties" then
 					Properties.SetProp(prop, newCheckbox.Toggled and true or nil)
-				else
+				elseif prop.ValueType.Name == "bool" then
 					Properties.SetProp(prop, newCheckbox.Toggled)
 				end
 			end)
