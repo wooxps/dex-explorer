@@ -4272,7 +4272,7 @@ local function CreateModule()
 			end)
 
 			guiMain:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
-				if self.TemporaryGeometry then return end
+				if self.TemporaryGeometry or (self.DockSlot and self.DockSlot.Edge) then return end
 				local absPos = guiMain.AbsolutePosition
 				self.PosX = absPos.X
 				self.PosY = absPos.Y
@@ -4910,7 +4910,7 @@ local function CreateModule()
 					)
 					self:MoveInBoundary()
 				end
-				updateWindows(self.Dragging)
+				updateWindows(self.Dragging or self.Dock ~= nil)
 			else
 				self:SetMinimized(false, 3)
 				for i, v in pairs(visibleWindows) do

@@ -250,6 +250,55 @@
 	assert(properties.DockSlot.Edge and explorer.Side == rightSide and not editor.Aligned)
 	legacy.Panels.Explorer.FloatWidth = 420
 	assert(not layout.Validate(legacy), "incomplete floating bounds are rejected")
+	holdSlides = true
+	local main = properties.GuiElems.Main
+	local edge = properties.DockSlot
+	local activation, suspension = 0, 0
+	properties.OnActivate:Connect(function() activation += 1 end)
+	properties.OnDeactivate:Connect(function() suspension += 1 end)
+	properties:SetTitle("Properties - A")
+	local text = edge.Button.Caption
+	assert(text.Font == Enum.Font.SourceSans and text.TextSize == 14 and text.TextColor3 == layout.PanelStyle.Text)
+	assert(edge.Button.BackgroundColor3 == layout.PanelStyle.Header and leftSide.Rail.BackgroundColor3 == layout.PanelStyle.Surface)
+	assert(edge.Button.Size.Y.Offset % 2 == 0 and text.Size.X.Offset % 2 == 0)
+	edge.Button.Activated:Fire()
+	local opening = slides[#slides]
+	assert(main.Visible and opening.Start.X.Offset == -316 and opening.Goal.X.Offset == 24)
+	main.Position = UDim2.fromOffset(-180, 0)
+	properties:SetTitle("Properties - AB")
+	assert(main.Position.X.Offset == -180 and not opening.Cancelled and text.Size.X.Offset % 2 == 0)
+	edge.Button.Activated:Fire()
+	local closing = slides[#slides]
+	assert(opening.Cancelled and closing.Start.X.Offset == -180 and closing.Goal.X.Offset == -316)
+	assert(main.Visible and suspension == 0, "collapse keeps the rows rendered while the window slides out")
+	main.Position = UDim2.fromOffset(-250, 0)
+	edge.Button.Activated:Fire()
+	local reopened = slides[#slides]
+	assert(closing.Cancelled and reopened.Start.X.Offset == -250 and activation == 1)
+	closing:Finish()
+	assert(main.Visible and edge.Slide == reopened, "stale completion cannot close a reopened panel")
+	reopened:Finish()
+	dock:Collapse()
+	slides[#slides]:Finish()
+	assert(not main.Visible and suspension == 1 and not edge.Slide)
+	edge.Button.Activated:Fire()
+	local pending = slides[#slides]
+	local count = #slides
+	properties:SetAligned(false)
+	main.Position = UDim2.fromOffset(100, 120)
+	pending:Finish()
+	assert(pending.Cancelled and main.Visible and main.Position.X.Offset == 100 and #slides == count, "undocking cancels motion immediately")
+	properties:AlignTo(rightSide, 1)
+	dock:Pin(properties)
+	local parkedSlide = slides[#slides]
+	assert(parkedSlide.Goal.X.Scale == 1 and parkedSlide.Goal.X.Offset == -24 and main.Visible)
+	parkedSlide:Finish()
+	assert(not main.Visible and not properties.DockSlot.Slide)
+	dock:Peek(properties.DockSlot)
+	assert(slides[#slides].Start.X.Offset == -24 and slides[#slides].Goal.X.Offset == -364)
+	dock:Pin(properties)
+	assert(slides[#slides].Cancelled and main.Visible and properties.Side == rightSide)
+	service.TweenService = tweenService
 	Lib.PanelAsset, Main.DisplayOrders.SideWindow = panelAsset, displayOrder
 	print("PASS: dock guides, tab tear-off, touch ownership, pinned overlays, split restore and cancellation")
 end

@@ -8,6 +8,27 @@ do
 	local indicator = Instance.new("Frame", alignIndicator)
 	indicator.Name = "Indicator"
 	local sideDisplayOrder = 1
+	local tweenService = service.TweenService
+	local holdSlides, slides = false, {}
+	service.TweenService = {
+		Create = function(_, main, info, goals)
+			local tween = { Start = main.Position, Goal = goals.Position, Info = info, Completed = signal() }
+			tween.Completed.Once = tween.Completed.Connect
+			function tween:Play()
+				table.insert(slides, self)
+				if not holdSlides then self:Finish() end
+			end
+			function tween:Finish()
+				if not self.Cancelled then main.Position = self.Goal end
+				self.Completed:Fire()
+			end
+			function tween:Cancel()
+				self.Cancelled = true
+				self.Completed:Fire()
+			end
+			return tween
+		end,
+	}
 	local function updateWindows() end
 	local funcs = {}
 

@@ -575,14 +575,21 @@ Lib.Window = {
 		content.Size = UDim2.new(1, 0, 1, -28)
 		content.Position = UDim2.fromOffset(0, 28)
 		local line = Instance.new("Frame", content)
+		local top = Instance.new("TextButton", main)
 		local w = {
 			Gui = gui,
-			GuiElems = { Main = main, Content = content, Line = line },
+			GuiElems = { Main = main, Content = content, Line = line, TopBar = top, Title = Instance.new("TextLabel", top) },
 			OnActivate = signal(),
 			OnRestore = signal(),
 			OnDeactivate = signal(),
 			OnMinimize = signal(),
 		}
+		function w:SetTitleBarHeight(height)
+			self.TitleBarHeight = height
+			top.Size = UDim2.new(1, 0, 0, height)
+			content.Size = UDim2.new(1, 0, 1, -height)
+			content.Position = UDim2.fromOffset(0, height)
+		end
 		function w:SetTitle() end
 		function w:IsVisible()
 			return true

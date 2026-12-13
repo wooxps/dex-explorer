@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "5686c3147f152e95107b",
+  "release": "82f50217ace6ab7a7074",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -433,9 +433,9 @@
       "sha256": "217f040e4fe4498d1b728773da8b5d1d97988b626bb2b9f54501a51cafc79e95"
     },
     "src/Apps/Explorer/Components/SearchBox/SearchBar.lua": {
-      "bytes": 4293,
-      "checksum": 1623440812,
-      "sha256": "b7c5a546dea46e0051cb860369a1e2f59863c0559613e817019ccd9d44db2527"
+      "bytes": 4309,
+      "checksum": 1273218099,
+      "sha256": "11f105f9cc288600aaa5f968aa49b3ec97b18fb3694ba69f74b31cc02a6fbf7b"
     },
     "src/Apps/Explorer/Components/SearchBox/SearchBrowserButton.lua": {
       "bytes": 1809,
@@ -463,9 +463,9 @@
       "sha256": "838114f359c27c92df31c614990c5c02f35fc06ebabe9488e4aa6a7143282bb0"
     },
     "src/Apps/Explorer/Explorer.lua": {
-      "bytes": 205237,
-      "checksum": 370201618,
-      "sha256": "e7756a804782c0d81b1be42b9323486f9c8ec4b25d60a34ca454c15fc1fbc006"
+      "bytes": 205746,
+      "checksum": 4198072581,
+      "sha256": "3df9e0c0a70fb54f390cca0d8aee2f3605b13a35d14d97930195234259400f06"
     },
     "src/Apps/Explorer/ExplorerPolicy.lua": {
       "bytes": 7359,
@@ -1038,9 +1038,9 @@
       "sha256": "6fa54096490a64075e5f74f7d0da7d404b204a7431325828995ded208c4d3397"
     },
     "src/Shared/Lib.lua": {
-      "bytes": 355587,
-      "checksum": 2550909055,
-      "sha256": "b42f97211e37d7840288585a94004b14ab53b7c34131b128d41691aa160485f4"
+      "bytes": 355649,
+      "checksum": 1593892277,
+      "sha256": "9ba9448a5fc8b7389397114878e97174bb8d135f00aeb46ea000c40e480c86f6"
     },
     "src/Shared/LightClassIcons.lua": {
       "bytes": 692349,
@@ -1083,9 +1083,9 @@
       "sha256": "3482a7cd3f17069ef9313be27e758bee1d0bf2d68b4f93aa13e79735f6ac5dfb"
     },
     "src/Shared/WindowLayout.lua": {
-      "bytes": 21872,
-      "checksum": 2783493482,
-      "sha256": "24378310d161991bebf435be26c1f7a102641c87f54100eee45ddc9810ce3eeb"
+      "bytes": 24541,
+      "checksum": 3068791913,
+      "sha256": "cfe1ead44b00b2f1053ac616e4ad05e7fcc1d105d1e04798ff33664c1932ae3d"
     },
     "src/Packages/React/boolean.luau": {
       "bytes": 479,

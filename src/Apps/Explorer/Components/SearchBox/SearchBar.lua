@@ -35,7 +35,7 @@ local function CreateModule()
 		if old then
 			old:Destroy()
 		end
-		parent.BackgroundColor3 = Settings.Theme.Main2
+		parent.BackgroundColor3 = Apps.WindowLayout.PanelStyle.Surface
 		parent.Size = UDim2.new(1, 0, 0, 29)
 		renderer:Portal(
 			"SearchHeader",

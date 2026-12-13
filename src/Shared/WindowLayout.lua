@@ -243,6 +243,16 @@ local function CreateModule()
 	end
 
 	local RailWidth, TabHeight = 24, 22
+	local PanelStyle = table.freeze({
+		Header = Color3.fromRGB(32, 34, 39),
+		Surface = Color3.fromRGB(25, 26, 31),
+		Text = Color3.fromRGB(188, 190, 200),
+		Font = Enum.Font.SourceSans,
+		TextSize = 14,
+		TitleHeight = 24,
+	})
+	Layout.PanelStyle = PanelStyle
+	local SlideInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 
 	local function ClearTabs(window: any): ()
 		if not window.TabStrip then return end
@@ -320,7 +330,7 @@ local function CreateModule()
 			if not side.Rail then
 				local rail = Instance.new("Frame")
 				rail.Name = if left then "LeftRail" else "RightRail"
-				rail.BackgroundColor3 = Settings.Theme.Main2
+				rail.BackgroundColor3 = PanelStyle.Surface
 				rail.BorderSizePixel = 0
 				rail.Size = UDim2.new(0, RailWidth, 1, 0)
 				rail.Position = if left then UDim2.fromOffset(0, 0) else UDim2.new(1, -RailWidth, 0, 0)
@@ -330,15 +340,17 @@ local function CreateModule()
 			button = Instance.new("TextButton")
 			button.Name = "EdgeTab"
 			button.Text = ""
-			button.BackgroundColor3 = Settings.Theme.Main1
+			button.AutoButtonColor = false
+			button.BackgroundColor3 = PanelStyle.Header
 			button.BorderSizePixel = 0
 			local label = Instance.new("TextLabel")
-			Lib.StudioText(label)
 			label.Name = "Caption"
-			label.TextSize = 13
+			label.Font = PanelStyle.Font
+			label.TextSize = PanelStyle.TextSize
+			label.TextColor3 = PanelStyle.Text
 			label.Rotation = if left then 90 else -90
 			label.AnchorPoint = Vector2.new(0.5, 0.5)
-			label.Position = UDim2.fromScale(0.5, 0.5)
+			label.Position = UDim2.new(0.5, if left then 1 else -1, 0.5, 0)
 			label.BackgroundTransparency = 1
 			label.TextTruncate = Enum.TextTruncate.AtEnd
 			label.Parent = button
@@ -350,12 +362,68 @@ local function CreateModule()
 			return button
 		end
 
+		local slidingOut
+
+		local function CancelSlide(slot: any): ()
+			local tween = slot.Slide
+			if not tween then return end
+			if slidingOut == slot then slidingOut = nil end
+			slot.Slide, slot.Destination = nil, nil
+			tween:Cancel()
+		end
+
+		local function Hide(slot: any, silent: boolean?): ()
+			CancelSlide(slot)
+			local window = slot.Active
+			SetPanelVisible(window, false)
+			SetPeekState(window, false)
+			if not silent then window.OnDeactivate:Fire() end
+		end
+
+		local function Slide(slot: any, destination: UDim2, opening: boolean): ()
+			local window = slot.Active
+			local main = window.GuiElems.Main
+			CancelSlide(slot)
+			if not opening then
+				if slidingOut then Hide(slidingOut) end
+				slidingOut = slot
+				window.Gui.DisplayOrder = Main.DisplayOrders.SideWindow + 2
+				main.Active = false
+			end
+			local tween = service.TweenService:Create(main, SlideInfo, { Position = destination })
+			slot.Slide, slot.Destination = tween, destination
+			tween.Completed:Once(function()
+				if slot.Slide ~= tween then return end
+				slot.Slide, slot.Destination = nil, nil
+				if not opening then
+					slidingOut = nil
+					Hide(slot)
+				end
+			end)
+			tween:Play()
+		end
+
+		local function HiddenPosition(window: any): UDim2
+			local main = window.GuiElems.Main
+			local left = window.Side == sides.left
+			local x = if left then RailWidth - main.Size.X.Offset else -RailWidth
+			return UDim2.new(if left then 0 else 1, x, 0, main.Position.Y.Offset)
+		end
+
+		local function SlideOut(slot: any, silent: boolean?): ()
+			if not screen or silent or not slot.Active.GuiElems.Main.Visible then
+				Hide(slot, silent)
+				return
+			end
+			Slide(slot, HiddenPosition(slot.Active), false)
+		end
+
 		function dock:PositionEdges(): ()
 			if not layer then return end
 			for _, side in sides do
 				if #side.Edges == 0 then continue end
 				local left = side == sides.left
-				local height = math.floor(screen.AbsoluteSize.Y / #side.Edges)
+				local height = math.max(2, 2 * math.floor(screen.AbsoluteSize.Y / (2 * #side.Edges)) - 2)
 				local y = 0
 				for _, slot in side.Edges do
 					local button = GetEdgeButton(side, slot)
@@ -365,19 +433,23 @@ local function CreateModule()
 					if title == "" then title = active.PanelName end
 					if label.Text ~= title or not slot.Extent then
 						label.Text = title
-						slot.Extent = math.ceil(service.TextService:GetTextSize(title, 13, label.Font, Vector2.new(500, 24)).X) + 14
+						local bounds = service.TextService:GetTextSize(title, label.TextSize, label.Font, Vector2.new(100000, RailWidth))
+						slot.Extent = 2 * math.ceil(bounds.X / 2) + 12
 					end
 					local size = math.min(height, slot.Extent)
 					button.Position = UDim2.fromOffset(0, y)
-					button.Size = UDim2.fromOffset(RailWidth, math.max(1, size - 2))
-					label.Size = UDim2.fromOffset(math.max(1, size - 10), RailWidth)
-					label.TextColor3 = if slot == peeking then Settings.Theme.Text else Settings.Theme.PlaceholderText
-					y += size
+					button.Size = UDim2.fromOffset(RailWidth, size)
+					label.Size = UDim2.fromOffset(math.max(2, size - 8), RailWidth)
+					y += size + 2
 					if slot == peeking then
 						local main = active.GuiElems.Main
 						local width = math.min(side.Width, math.max(1, screen.AbsoluteSize.X - RailWidth))
-						main.Position = UDim2.new(if left then 0 else 1, if left then RailWidth else -RailWidth - width, 0, 0)
+						local position = UDim2.new(if left then 0 else 1, if left then RailWidth else -RailWidth - width, 0, 0)
 						main.Size = UDim2.new(0, width, 1, 0)
+						if slot.Destination ~= position then
+							CancelSlide(slot)
+							main.Position = position
+						end
 					end
 				end
 			end
@@ -385,23 +457,30 @@ local function CreateModule()
 
 		function dock:Collapse(silent: boolean?): ()
 			if not peeking then return end
-			local window = peeking.Active
+			local slot = peeking
 			peeking = nil
-			SetPanelVisible(window, false)
-			SetPeekState(window, false)
-			self:PositionEdges()
-			if not silent then window.OnDeactivate:Fire() end
+			SlideOut(slot, silent)
 		end
 
 		function dock:Peek(slot: any): ()
 			if peeking == slot or not slot.Edge then return end
 			self:Collapse()
-			peeking = slot
+			if slidingOut and slidingOut ~= slot then Hide(slidingOut) end
 			local window = slot.Active
+			local reversing = slidingOut == slot
+			local current = reversing and window.GuiElems.Main.Position
+			CancelSlide(slot)
+			peeking = slot
 			SetPeekState(window, true)
 			self:PositionEdges()
 			SetPanelVisible(window, true)
-			window.OnActivate:Fire()
+			if screen then
+				local main = window.GuiElems.Main
+				local destination = main.Position
+				main.Position = current or HiddenPosition(window)
+				Slide(slot, destination, true)
+			end
+			if not reversing then window.OnActivate:Fire() end
 		end
 
 		function dock:IsVisible(window: any): boolean
@@ -416,6 +495,7 @@ local function CreateModule()
 				if slot.Edge and not silent then self:Peek(slot) end
 				return
 			end
+			if slidingOut == slot then Hide(slot, silent) else CancelSlide(slot) end
 			local side = active.Side
 			local index = table.find(side.Windows, active)
 			if index then side.Windows[index] = window end
@@ -458,6 +538,7 @@ local function CreateModule()
 		end
 
 		local function RemoveEdge(slot: any): ()
+			CancelSlide(slot)
 			local edges = slot.Active.Side.Edges
 			local index = table.find(edges, slot)
 			if index then table.remove(edges, index) end
@@ -470,10 +551,8 @@ local function CreateModule()
 				side.EdgeInset = 0
 				if side.Rail then side.Rail.Visible = false end
 			end
-			if peeking == slot then
-				SetPeekState(slot.Active, false)
-				peeking = nil
-			end
+			SetPeekState(slot.Active, false)
+			if peeking == slot then peeking = nil end
 			slot.Edge = nil
 		end
 
@@ -502,7 +581,7 @@ local function CreateModule()
 		function dock:Park(window: any, silent: boolean?, position: number?): ()
 			if screen and not layer then
 				layer = Instance.new("ScreenGui")
-				layer.DisplayOrder = Main.DisplayOrders.SideWindow + 2
+				layer.DisplayOrder = Main.DisplayOrders.SideWindow + 3
 				Lib.ShowGui(layer)
 			end
 			local side = window.Side
@@ -518,10 +597,11 @@ local function CreateModule()
 			slot.Edge = true
 			side.EdgeInset = RailWidth
 			table.insert(side.Edges, math.min(position or math.huge, #side.Edges + 1), slot)
-			SetPanelVisible(window, false)
-			if not silent then
+			if silent then
+				SetPanelVisible(window, false)
+			else
 				update(true)
-				window.OnDeactivate:Fire()
+				SlideOut(slot)
 				schedule()
 			end
 		end
@@ -639,6 +719,7 @@ local function CreateModule()
 		for _, window in pairs(windows) do
 			for _, property in ipairs({ "Position", "Size" }) do
 				Main.TrackSignal(window.GuiElems.Main:GetPropertyChangedSignal(property), function()
+					if window.DockSlot and window.DockSlot.Edge then return end
 					self:Schedule()
 				end)
 			end

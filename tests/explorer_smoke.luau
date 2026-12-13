@@ -2,6 +2,12 @@
 
 Explorer.UpdateSelectionVisuals = function() end -- 3D adornments are outside this UI smoke test
 Explorer.Init()
+do
+	local gui, style = Explorer.Window.GuiElems, Apps.WindowLayout.PanelStyle
+	assert(Explorer.Window.TitleBarHeight == 24 and gui.TopBar.BackgroundColor3 == style.Header)
+	assert(gui.Title.Font == Enum.Font.SourceSans and gui.Title.TextSize == 14 and gui.Title.TextColor3 == style.Text)
+	assert(gui.Content.BackgroundColor3 == style.Surface and Explorer.GuiElems.ToolBar.BackgroundColor3 == style.Surface)
+end
 assert(Explorer.GuiElems.ToolBar.SearchFrame.Size.Y.Offset == 20, "search height")
 Explorer.Expanded[nodes[workspace]] = true
 Explorer.Expanded[nodes[folder]] = true

@@ -6729,6 +6729,17 @@ return search]==]
 		local window = Lib.Window.new()
 		Explorer.Window = window
 		window:SetTitle("Explorer")
+		local style = Apps.WindowLayout.PanelStyle
+		window:SetTitleBarHeight(style.TitleHeight)
+		window.GuiElems.TopBar.BackgroundColor3 = style.Header
+		window.GuiElems.Title.Font = style.Font
+		window.GuiElems.Title.TextSize = style.TextSize
+		window.GuiElems.Title.TextColor3 = style.Text
+		if Settings.Window.TitleOnMiddle then
+			window.GuiElems.Title.Position = UDim2.fromOffset(20, 0)
+			window.GuiElems.Title.Size = UDim2.new(1, -72, 1, 0)
+		end
+		window.GuiElems.Content.BackgroundColor3 = style.Surface
 		window.GuiElems.Line.Visible = false
 
 		Explorer.InitClickSystem()
