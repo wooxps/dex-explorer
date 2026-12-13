@@ -46,7 +46,7 @@ function Properties.NewPropEntry(i)
  local gui=Instance.new("TextButton",propsFrame) local elems={}
  for _,name in ipairs({"NameFrame","PropName","ValueFrame","Expand","ValueBox","RightButton","EditAttributeButton","ToggleAttributes","RowButton","EmptyAttributes","TagRemove"}) do elems[name]=Instance.new("TextLabel",gui) end
  elems.SoundPreview={ControlButton={Icon={},Activated=signal()},InputBegan=signal(),
-  TimeLine={AbsolutePosition=Vector2.new(50,10),AbsoluteSize=Vector2.new(200,2)}}
+  TimeLine={AbsolutePosition=Vector2.new(45,2),AbsoluteSize=Vector2.new(211,17)}}
  elems.SoundPreviewSlider=Instance.new("Frame",gui)
  return {Gui=gui,GuiElems=elems}
 end
@@ -159,6 +159,15 @@ do
  local toggle=controls.ControlButton.Activated
  local icon=controls.ControlButton.Icon
  local slider=Properties.GetSoundPreviewEntry().GuiElems.SoundPreviewSlider
+ local function checkHandle(held)
+  local c=slider.BackgroundColor3
+  if held then
+   assert(c.R==51/255 and c.G==95/255 and c.B==1,"pressed handle turns Studio blue")
+  else
+   assert(c.R==53/255 and c.G==55/255 and c.B==65/255,"handle returns to idle color")
+  end
+ end
+ checkHandle(false)
  local input=service.UserInputService
  local mouse=Enum.UserInputType.MouseButton1
  local touch=Enum.UserInputType.Touch
@@ -166,6 +175,16 @@ do
   return {UserInputType=kind,Position=Vector2.new(x,10)}
  end
  assert(icon.Key=="Play" and playback.TimePosition==0)
+ controls.TimeLine.AbsoluteSize=Vector2.new(84,17)
+ controls.InputBegan:Fire(point(mouse,50))
+ checkHandle(true)
+ assert(slider.Position==UDim2.fromScale(0,0))
+ input.InputChanged:Fire(point(Enum.UserInputType.MouseMovement,128))
+ assert(slider.Position==UDim2.fromScale(1,0),"handle stays inset at right endpoint")
+ input.WindowFocusReleased:Fire()
+ checkHandle(false)
+ assert(slider.Position==UDim2.fromScale(0,0))
+ controls.TimeLine.AbsoluteSize=Vector2.new(211,17)
  toggle:Fire()
  assert(icon.Key=="Pause" and playback.Playing and listeners==1)
  playback.TimePosition=10
@@ -190,24 +209,29 @@ do
  toggle:Fire()
  assert(playback.Playing and playback.TimePosition==4)
  controls.InputBegan:Fire(point(mouse,130))
+ checkHandle(true)
  assert(not playback.Playing and listeners==0 and icon.Key=="Pause")
  input.InputChanged:Fire(point(Enum.UserInputType.MouseMovement,200))
  assert(slider.Position.X.Scale==.75 and playback.TimePosition==4,"dragging previews a position without repeatedly seeking")
  input.InputEnded:Fire(point(mouse,200))
+ checkHandle(false)
  assert(playback.Playing and playback.TimePosition==7.5 and listeners==1,"release commits once and resumes")
  toggle:Fire()
  local finger=point(touch,100)
  controls.InputBegan:Fire(finger)
  input.InputChanged:Fire(point(touch,207))
  input.InputEnded:Fire(point(touch,100))
+ checkHandle(true)
  assert(slider.Position.X.Scale==.25 and playback.TimePosition==7.5,"a second touch cannot move or finish the first")
  finger.Position=Vector2.new(175,10)
  input.InputEnded:Fire(finger)
+ checkHandle(false)
  assert(not playback.Playing and playback.TimePosition==6.25 and icon.Key=="Play" and listeners==0)
  toggle:Fire()
  controls.InputBegan:Fire(point(mouse,70))
  input.WindowFocusReleased:Fire()
  input.InputChanged:Fire(point(Enum.UserInputType.MouseMovement,99))
+ checkHandle(false)
  assert(playback.Playing and playback.TimePosition==6.25 and slider.Position.X.Scale==.625,"focus loss cancels the seek")
  controls.InputBegan:Fire(point(mouse,78))
  input.InputChanged:Fire(point(Enum.UserInputType.MouseMovement,300))
@@ -232,6 +256,7 @@ do
  other.SoundId,other.PlaybackSpeed,other.Volume="Sample",1,.6
  selectedSound=other
  soundPreview.Select(other)
+ checkHandle(false)
  input.InputEnded:Fire(point(mouse,90))
  assert(playback.Destroyed and not Properties.PreviewSound and icon.Key=="Play" and listeners==0)
  toggle:Fire()
@@ -604,8 +629,15 @@ local entry = Properties.EntryTemplate
 local controls = entry.ValueFrame.SoundPreview
 assert(controls.ControlButton.Size == UDim2.fromOffset(16,16))
 assert(controls.ControlButton.Icon.Position == UDim2.fromOffset(0,0))
-assert(controls.UISizeConstraint.MaxSize.X == 316 and controls.TimeLine.Position.X.Offset == 20)
-assert(controls.TimeLine.Size.X.Offset == -24 and controls.TimeLine.Slider.Size.X.Offset == 8)
+local track=controls.TimeLine
+assert(controls.ControlButton.Position==UDim2.fromOffset(1,2))
+assert(controls.UISizeConstraint.MaxSize.X == 101 and track.Position == UDim2.fromOffset(17,2))
+assert(track.Size == UDim2.new(1,-17,0,17) and track.ClipsDescendants)
+assert(track.Groove.Position == UDim2.fromOffset(0,8) and track.Groove.Size == UDim2.new(1,0,0,3))
+assert(track.Travel.Size == UDim2.new(1,-11,0,13) and track.Travel.Position == UDim2.fromOffset(1,2))
+assert(track.Travel.Slider.Size == UDim2.fromOffset(9,13) and track.Travel.Slider.Position == UDim2.fromOffset(0,0))
+assert(track.Travel.Slider.BorderSizePixel == 1 and track.Travel.ZIndex == 2)
+assert(track.BackgroundColor3.R==40/255 and track.Groove.BackgroundColor3.R==73/255)
 local rowLine, columnLine = entry.RowDivider, entry.ValueFrame.Line
 assert(rowLine.BackgroundColor3 == Colors.Grid and columnLine.BackgroundColor3 == Colors.Grid)
 assert(rowLine.Size.Y.Offset == 1 and rowLine.Position.Y.Scale == 1 and rowLine.Position.Y.Offset == -1)

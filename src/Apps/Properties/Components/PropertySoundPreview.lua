@@ -1,7 +1,11 @@
 --!strict
 
 local STEPS = 1000
-local HALF_HANDLE = 4
+local HANDLE_WIDTH = 9
+local HANDLE_SPAN = HANDLE_WIDTH + 2
+local HANDLE_CENTER = math.floor(HANDLE_SPAN / 2)
+local IDLE_COLOR = Color3.fromRGB(53, 55, 65)
+local HELD_COLOR = Color3.fromRGB(51, 95, 255)
 
 local function Disconnect(connections: { RBXScriptConnection }): ()
 	for _, connection in connections do
@@ -33,7 +37,7 @@ local function Create(properties: any, main: any, services: any): any
 		local step = Position()
 		if step == lastStep then return end
 		lastStep = step
-		row.GuiElems.SoundPreviewSlider.Position = UDim2.new(step / STEPS, -HALF_HANDLE, 0, -8)
+		row.GuiElems.SoundPreviewSlider.Position = UDim2.fromScale(step / STEPS, 0)
 	end
 
 	local function Sync(): ()
@@ -56,6 +60,7 @@ local function Create(properties: any, main: any, services: any): any
 			frame = nil
 		end
 		if row then
+			row.GuiElems.SoundPreviewSlider.BackgroundColor3 = if drag then HELD_COLOR else IDLE_COLOR
 			local icon = row.GuiElems.SoundPreview.ControlButton.Icon
 			main.MiscIcons:DisplayByKey(icon, playing and "Pause" or "Play")
 			PaintPosition()
@@ -195,22 +200,23 @@ local function Create(properties: any, main: any, services: any): any
 		local touch = input.UserInputType == Enum.UserInputType.Touch
 		if drag or not row or (not touch and input.UserInputType ~= Enum.UserInputType.MouseButton1) then return end
 		local line = row.GuiElems.SoundPreview.TimeLine
-		local x, width = line.AbsolutePosition.X, line.AbsoluteSize.X
-		local relative = input.Position.X - x
-		if width <= 0 or relative < -HALF_HANDLE or relative >= width + HALF_HANDLE then return end
+		local width = line.AbsoluteSize.X - HANDLE_SPAN
+		local x = input.Position.X - line.AbsolutePosition.X
+		if width <= 0 or x < 0 or x >= line.AbsoluteSize.X then return end
+		local relative = x - HANDLE_CENTER
 		local target = properties.FindFirstObjWhichIsA("Sound")
 		if not target or not Prepare(target) then return end
 		local step = Position()
 		local offset = relative - step / STEPS * width
-		if math.abs(offset) > HALF_HANDLE then offset = 0 end
+		if math.abs(offset) > HANDLE_WIDTH / 2 then offset = 0 end
 		local gesture = { Step = step }
 		drag = gesture
 		if playing then sound:Pause() end
 
 		local function Move(point: InputObject): ()
-			local span = line.AbsoluteSize.X
+			local span = line.AbsoluteSize.X - HANDLE_SPAN
 			if span <= 0 then return end
-			local fraction = (point.Position.X - line.AbsolutePosition.X - offset) / span
+			local fraction = (point.Position.X - line.AbsolutePosition.X - HANDLE_CENTER - offset) / span
 			gesture.Step = math.round(math.clamp(fraction, 0, 1) * STEPS)
 			PaintPosition()
 		end
@@ -240,6 +246,7 @@ local function Create(properties: any, main: any, services: any): any
 	function preview.Bind(entry: any?): ()
 		if row == entry then return end
 		Disconnect(rowConnections)
+		if row and drag then row.GuiElems.SoundPreviewSlider.BackgroundColor3 = IDLE_COLOR end
 		row = nil
 		FinishDrag(false)
 		row = entry

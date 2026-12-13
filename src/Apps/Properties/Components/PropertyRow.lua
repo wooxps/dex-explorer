@@ -264,7 +264,7 @@ local function CreateModule()
 				EditAttributeButton = newEntry.EditAttributeButton,
 				ToggleAttributes = nameFrame.ToggleAttributes,
 				SoundPreview = valueFrame.SoundPreview,
-				SoundPreviewSlider = valueFrame.SoundPreview.TimeLine.Slider,
+				SoundPreviewSlider = valueFrame.SoundPreview.TimeLine.Travel.Slider,
 			}
 			return row
 		end

@@ -2415,7 +2415,7 @@ local function CreateModule()
 					Name = "ControlButton",
 					Parent = { 19 },
 					AutoButtonColor = false,
-					Position = UDim2.new(0, 0, 0.5, -8),
+					Position = UDim2.fromOffset(1, 2),
 					Size = UDim2.fromOffset(16, 16),
 					Text = "",
 					TextColor3 = Color3.new(1, 1, 1),
@@ -2442,24 +2442,26 @@ local function CreateModule()
 				22,
 				"Frame",
 				{
-					BackgroundColor3 = Color3.new(0.3137255012989, 0.3137255012989, 0.3137255012989),
+					BackgroundColor3 = Color3.fromRGB(40, 41, 49),
 					BorderSizePixel = 0,
+					ClipsDescendants = true,
 					Name = "TimeLine",
 					Parent = { 19 },
-					Position = UDim2.new(0, 20, 0.5, -1),
-					Size = UDim2.new(1, -24, 0, 2),
+					Position = UDim2.fromOffset(17, 2),
+					Size = UDim2.new(1, -17, 0, 17),
 				},
 			},
 			{
 				23,
 				"Frame",
 				{
-					BackgroundColor3 = Color3.new(0.2352941185236, 0.2352941185236, 0.2352941185236),
-					BorderColor3 = Color3.new(0.1294117718935, 0.1294117718935, 0.1294117718935),
-					Name = "Slider",
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Name = "Travel",
+					ZIndex = 2,
 					Parent = { 22 },
-					Position = UDim2.new(0, -4, 0, -8),
-					Size = UDim2.new(0, 8, 0, 18),
+					Position = UDim2.fromOffset(1, 2),
+					Size = UDim2.new(1, -11, 0, 13),
 				},
 			},
 			{
@@ -2511,6 +2513,20 @@ local function CreateModule()
 					Visible = false,
 				},
 			},
+			{
+				27,
+				"Frame",
+				{
+					BackgroundColor3 = Color3.fromRGB(53, 55, 65),
+					BorderColor3 = Color3.fromRGB(40, 41, 49),
+					BorderSizePixel = 1,
+					Name = "Slider",
+					Parent = { 23 },
+					Position = UDim2.fromOffset(0, 0),
+					Size = UDim2.fromOffset(9, 13),
+					ZIndex = 2,
+				},
+			},
 		})
 
 		Properties.EntryTemplate.BorderSizePixel = 0
@@ -2520,7 +2536,15 @@ local function CreateModule()
 		Properties.EntryTemplate.ValueFrame.Line.ZIndex = 2
 		createSimple("UISizeConstraint", {
 			Parent = Properties.EntryTemplate.ValueFrame.SoundPreview,
-			MaxSize = Vector2.new(316, 100),
+			MaxSize = Vector2.new(101, 100),
+		})
+		createSimple("Frame", {
+			Parent = Properties.EntryTemplate.ValueFrame.SoundPreview.TimeLine,
+			Name = "Groove",
+			BackgroundColor3 = Color3.fromRGB(73, 77, 90),
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(0, 8),
+			Size = UDim2.new(1, 0, 0, 3),
 		})
 		Properties.EntryTemplate.NameFrame.PropName.TextTransparency = 0
 		Properties.EntryTemplate.ValueFrame.ValueBox.TextTransparency = 0
