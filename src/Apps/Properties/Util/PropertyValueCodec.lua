@@ -54,7 +54,12 @@ local function Main()
 	}
 
 	function ValueCodec.Parse(typeName: string, text: string)
-		if typeName == "string" or typeName == "Content" then
+		if typeName == "Content" and Content then
+			if text == "" then return Content.none end
+			local ok, value = pcall(Content.fromUri, text)
+			return if ok then value else nil
+		end
+		if typeName == "string" or typeName == "ContentId" or typeName == "Content" then
 			return text
 		end
 		if typeName == "Font" then
@@ -97,6 +102,10 @@ local function Main()
 	end
 
 	function ValueCodec.Format(typeName: string, value): string
+		if typeName == "Content" and typeof(value) == "Content" then
+			if value == Content.none then return "" end
+			return value.Uri or tostring(value)
+		end
 		if typeName == "Font" then
 			return table.concat({ value.Family, value.Weight.Name, value.Style.Name }, ", ")
 		elseif typeName == "Color3" then

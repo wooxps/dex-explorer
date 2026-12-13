@@ -13,6 +13,7 @@ fixture["assets"].update(json.loads((root / "tests/fixtures/transform-assets.jso
 fixture["assets"].update(json.loads((root / "tests/fixtures/gui-editor-assets.json").read_text())["assets"])
 fixture["assets"].update(json.loads((root / "tests/fixtures/scrollbar-assets.json").read_text()))
 fixture["assets"].update(json.loads((root / "tests/fixtures/panel-chrome-assets.json").read_text()))
+fixture["assets"].update(json.loads((root / "tests/fixtures/property-arrows.json").read_text()))
 source = (root / "studio_assets.lua").read_text()
 for key, identity in fixture["assets"].items():
     matches = re.findall(r'\["' + re.escape(key) + r'"\] = "([^"\n]*)"', source)

@@ -18,12 +18,23 @@ local function CreateModule()
 			local nameFrame = newEntry.NameFrame
 			local valueFrame = newEntry.ValueFrame
 			local row = { Gui = newEntry }
+			local gutter = Instance.new("Frame")
+			gutter.Name = "ReadOnlyHover"
+			gutter.BackgroundColor3 = Color3.fromRGB(53, 55, 65)
+			gutter.BorderSizePixel = 0
+			gutter.Size = UDim2.new(0, 20, 1, -1)
+			gutter.Visible = false
+			gutter.Parent = newEntry
 			local hovered = false
 			function row.PaintHover()
 				local base = row.BaseColor
+				local prop = viewList[index + Properties.Index]
+				local readOnly = prop and prop.Tags and prop.Tags.ReadOnly
+				gutter.Visible = hovered and not row.Editing and not not readOnly
 				if base then
 					newEntry.BackgroundColor3 = hovered
 							and not row.Editing
+							and not readOnly
 							and Color3.new(
 								base.R + (1 - base.R) * 0.045,
 								base.G + (1 - base.G) * 0.045,
@@ -85,7 +96,7 @@ local function CreateModule()
 				local fullName = (prop.CategoryName and "CAT_" .. prop.CategoryName)
 					or prop.Class .. "." .. prop.Name .. (prop.SubName or "")
 
-				Lib.StudioChevron(newEntry.NameFrame.Expand, expanded[fullName], true)
+				Lib.StudioChevron(newEntry.NameFrame.Expand, expanded[fullName], true, prop.CategoryName ~= nil)
 			end)
 
 			nameFrame.Expand.InputEnded:Connect(function(input)
@@ -97,7 +108,7 @@ local function CreateModule()
 				local fullName = (prop.CategoryName and "CAT_" .. prop.CategoryName)
 					or prop.Class .. "." .. prop.Name .. (prop.SubName or "")
 
-				Lib.StudioChevron(newEntry.NameFrame.Expand, expanded[fullName], false)
+				Lib.StudioChevron(newEntry.NameFrame.Expand, expanded[fullName], false, prop.CategoryName ~= nil)
 			end)
 
 			nameFrame.Expand.MouseButton1Down:Connect(function()

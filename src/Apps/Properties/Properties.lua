@@ -78,7 +78,7 @@ local function CreateModule()
 	Properties.ViewLayout = View.Layout(viewList)
 
 	Properties.SoundPreviewProp =
-		{ Category = "Data", ValueType = { Name = "SoundPlayer" }, Class = "Sound", Name = "Preview", Tags = {} }
+		{ Category = "Asset", ValueType = { Name = "SoundPlayer" }, Class = "Sound", Name = "Preview", Tags = {} }
 
 	local soundPreview = Apps.PropertySoundPreview.Create(Properties, Main, service)
 	Properties.GetSoundPreviewEntry = soundPreview.GetEntry
@@ -598,6 +598,7 @@ local function CreateModule()
 
 		table.clear(props)
 
+		local soundIdIndex, hasAudioContent
 		local function collectClass(class, obj)
 			local ancestors = {}
 			classesByType[class] = ancestors
@@ -620,6 +621,13 @@ local function CreateModule()
 							and (not tags.Hidden or showHidden)
 							and Apps.ReflectionService.IsVisible(APIClassName, prop.Name, showHidden, showDeprecated)
 						then
+							if APIClassName == "Sound" then
+								if prop.Name == "SoundId" then
+									soundIdIndex = propCount
+								elseif prop.Name == "AudioContent" then
+									hasAudioContent = true
+								end
+							end
 							props[propCount] = prop
 							propCount = propCount + 1
 						end
@@ -735,9 +743,26 @@ local function CreateModule()
 			end
 		end
 
+		local order = categoryOrder
+		if totals.Sound then
+			Properties.ExpandableProps["Sound.AudioContent"] = hasAudioContent
+			Properties.ExpandableProps["Sound.SoundId"] = not hasAudioContent
+			if hasAudioContent and soundIdIndex and not (showHidden or showDeprecated) then
+				table.remove(props, soundIdIndex)
+			end
+			if categoryOrder.Asset then
+				order = table.clone(categoryOrder)
+				order.Emitter = order.Asset + 0.5
+			end
+		end
+
 		table.sort(props, function(a, b)
 			if a.Category ~= b.Category then
-				return (categoryOrder[a.Category] or 9999) < (categoryOrder[b.Category] or 9999)
+				local left, right = order[a.Category] or 9999, order[b.Category] or 9999
+				if left == right then
+					return a.Category < b.Category
+				end
+				return left < right
 			else
 				local aOrder = (RMDCustomOrders[a.Class] and RMDCustomOrders[a.Class][a.Name]) or 9999999
 				local bOrder = (RMDCustomOrders[b.Class] and RMDCustomOrders[b.Class][b.Name]) or 9999999
@@ -898,7 +923,7 @@ local function CreateModule()
 			result[3] = makeSubProp(prop, ".Z", { Name = "bool" })
 		end
 
-		if prop.Name == "SoundId" and prop.Class == "Sound" then
+		if prop.Class == "Sound" and Properties.ExpandableProps["Sound." .. prop.Name] then
 			result[1] = Properties.SoundPreviewProp
 		end
 
@@ -941,12 +966,12 @@ local function CreateModule()
 		local find, lower = string.find, string.lower
 		local searchText = (#Properties.SearchText > 0 and lower(Properties.SearchText))
 
-		local function recur(props, depth)
+		local function recur(props, depth, parentCategory)
 			for i = 1, #props do
 				local prop = props[i]
 				local propName = prop.Name
 				local subName = prop.SubName
-				local category = prop.Category
+				local category = parentCategory or prop.Category
 
 				local visible
 				if searchText and depth == 1 then
@@ -1008,13 +1033,13 @@ local function CreateModule()
 						local nextDepth = depth + 1
 						local expandedProps = Properties.GetExpandedProps(prop)
 						if #expandedProps > 0 then
-							recur(expandedProps, nextDepth)
+							recur(expandedProps, nextDepth, category)
 						end
 					end
 				end
 			end
 		end
-		recur(props, 1)
+		recur(props, 1, nil)
 		Properties.ViewLayout = View.Layout(viewList)
 
 		inputProp = nil
@@ -1425,7 +1450,7 @@ local function CreateModule()
 				end
 				entry.Visible = true
 				local rowHeight = View.RowHeight(prop)
-				expand.Position = UDim2.new(0, -20, 0, math.floor((rowHeight - 20) / 2))
+				expand.Position = UDim2.fromOffset(if prop.CategoryName then -Properties.EntryIndent - Properties.EntryOffset else -20, math.floor((rowHeight - 20) / 2))
 				entry.Size = UDim2.new(
 					scaleType == 0 and 0 or 1,
 					scaleType == 0 and Properties.ViewWidth + valueWidth or 0,
@@ -1608,7 +1633,7 @@ local function CreateModule()
 						or Properties.ExpandableTypes[prop.ValueType and prop.ValueType.Name]
 						or Properties.ExpandableProps[gName]
 					then
-						Lib.StudioChevron(expand, expanded[gName], Lib.CheckMouseInGui(expand))
+						Lib.StudioChevron(expand, expanded[gName], Lib.CheckMouseInGui(expand), prop.CategoryName ~= nil)
 						expand.Visible = true
 					else
 						expand.Visible = false
@@ -2750,6 +2775,7 @@ local function CreateModule()
 			end
 		end
 		expanded["Sound.SoundId"] = true
+		expanded["Sound.AudioContent"] = true
 		expanded["CAT_Attributes"] = true
 		expanded["CAT_Tags"] = true
 		expanded["CAT_Plugins"] = true

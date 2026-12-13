@@ -389,6 +389,42 @@ function Properties.GetIndexableProps(_, class)
  return {{Name="Setting", Class=class.Name, Tags={}, ValueType={Name="number"}, Category="Data"}}
 end
 """ + props[props.index('\tProperties.ComputeConflicts ='):props.index('\n\tlocal function getWindowSize()')] + r"""
+do
+ local Properties=setmetatable({ExpandableProps={},NameWidthCache={},SearchText="",EntryOffset=4,EntryIndent=20,
+  SoundPreviewProp={Name="Preview",Category="Data",Class="Sound",ValueType={Name="SoundPlayer"}}},{__index=Properties})
+ local expanded={CAT_Asset=true,CAT_Emitter=true,["Sound.AudioContent"]=true,["Sound.SoundId"]=true}
+ local View={Layout=function() return {} end}
+ local inputProp,valueEditors
+ service.TextService={}
+ function Properties.UpdateView() end
+""" + props[props.index('\tProperties.GetExpandedProps ='):props.index('\n\tlocal createPropertyRow =')] + props[props.index('\tProperties.Update = function()'):props.index('\n\tProperties.NewPropEntry =')] + r"""
+ local outer=getmetatable(Properties).__index
+ local saved, savedUpdate=outer.GetIndexableProps,outer.Update
+ outer.ExpandableProps=Properties.ExpandableProps
+ outer.Update=Properties.Update
+ API.Classes.Sound={Name="Sound"}
+ categoryOrder.Asset,categoryOrder.Regions,categoryOrder.Emitter=1,2,3
+ local soundProps={}
+ for _,name in {"SoundId","TimeLength","IsLoaded","AudioContent","RollOffMode","LoopRegion"} do
+  table.insert(soundProps,{Name=name,Class="Sound",ValueType={Name="Content"},Tags={},
+   Category=name=="RollOffMode" and "Emitter" or name=="LoopRegion" and "Regions" or "Asset"})
+ end
+ outer.GetIndexableProps=function() return soundProps end
+ Explorer.Selection.List={{Obj={ClassName="Sound",Attributes={},Tags={}}}}
+ outer.ShowExplorerProps()
+ assert(viewList[1].CategoryName=="Asset" and viewList[2].Name=="AudioContent")
+ assert(viewList[3].Name=="Preview" and viewList[3].Depth==2 and viewList[4].Name=="IsLoaded")
+ assert(viewList[5].Name=="TimeLength" and viewList[6].CategoryName=="Emitter")
+ expanded["Sound.AudioContent"]=false
+ Properties.Update()
+ assert(viewList[3].Name=="IsLoaded")
+ table.remove(soundProps,4)
+ outer.ShowExplorerProps()
+ assert(viewList[3].Name=="SoundId" and viewList[4].Name=="Preview")
+ outer.GetIndexableProps,outer.Update=saved,savedUpdate
+ Explorer.Selection.List={}
+ table.clear(categoryOrder)
+end
 local list=Explorer.Selection.List
 for _, class in {"Part","Part","MeshPart","Folder","Part","Missing","MeshPart","Folder"} do
  local i=#list+1
@@ -598,6 +634,14 @@ end
 boxes[1].Toggled = false
 boxes[1].OnInput:Fire()
 items[1] = {ValueType={Name="bool"},Tags={ReadOnly=true}}
+row.BaseColor=Color3.new(0,0,0)
+row.Gui.MouseEnter:Fire()
+assert(row.Gui.ReadOnlyHover.Visible and row.Gui.BackgroundColor3 == row.BaseColor)
+items[1].Tags.ReadOnly=false
+row.PaintHover()
+assert(not row.Gui.ReadOnlyHover.Visible and row.Gui.BackgroundColor3 ~= row.BaseColor)
+row.Gui.MouseLeave:Fire()
+items[1].Tags.ReadOnly=true
 boxes[1].OnInput:Fire()
 items[1] = {ValueType={Name="string"},Tags={}}
 boxes[1].OnInput:Fire()

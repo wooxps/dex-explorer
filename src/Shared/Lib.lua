@@ -275,10 +275,13 @@ local function CreateModule()
 		icon.Rotation = (hidden ~= rightSide) and 180 or 0
 	end
 
-	Lib.StudioChevron = function(target, expanded, hovered)
+	Lib.StudioChevron = function(target, expanded, hovered, category)
 		local legacy = target:FindFirstChild("Icon")
 		local asset = Main.GetStudioAsset
-			and Main.GetStudioAsset(expanded and "explorer/expanded" or "explorer/collapsed")
+			and Main.GetStudioAsset(
+				if category then (if expanded then "properties/down" else "properties/right")
+				else (if expanded then "explorer/expanded" else "explorer/collapsed")
+			)
 		local icon = target:FindFirstChild("StudioChevron")
 		if not asset then
 			if icon then
@@ -307,7 +310,8 @@ local function CreateModule()
 		icon.Visible = true
 		icon.Image = asset
 		icon.Rotation = 0
-		icon.ImageTransparency = hovered and 0 or 0.08
+		icon.ImageColor3 = if category and expanded and not hovered then Color3.fromRGB(46, 46, 46) else Color3.new(1, 1, 1)
+		icon.ImageTransparency = if hovered then 0 elseif category then (if expanded then 0 else 0.18) else 0.08
 		return icon
 	end
 
