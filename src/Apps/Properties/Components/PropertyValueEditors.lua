@@ -10,7 +10,9 @@ end
 
 local function closeWidget(widget)
 	if widget.Window then
-		widget.Window:Close()
+		if not widget.Window.Closed then
+			widget.Window:Close(true)
+		end
 	elseif widget.Hide then
 		widget:Hide()
 	elseif widget.Close then
@@ -56,6 +58,9 @@ local function CreateModule()
 		local function commit(binding, value)
 			if initializing or not isCurrent(binding) then
 				return
+			end
+			if binding.Kind == "Color" or binding.Kind == "BrickColor" then
+				active = nil
 			end
 			options.SetInputProp(nil)
 			options.Commit(binding.Property, value)
@@ -114,8 +119,12 @@ local function CreateModule()
 		end
 
 		function editors.Cancel()
+			if not active then
+				return
+			end
+			local widget = widgets[active.Kind]
 			active = nil
-			for _, widget in pairs(widgets) do
+			if widget then
 				closeWidget(widget)
 			end
 		end
