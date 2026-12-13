@@ -1,13 +1,34 @@
 --!strict
 
-type Conditions = { [string]: boolean | string }
-type Rule = { Conditions: Conditions, Service: string? }
+type Predicate = (any) -> boolean
+type Conditions = { [string]: boolean | string | Predicate }
+type Rule = { Conditions: Conditions, Service: string?, WithoutChild: string? }
 local Rules: { [string]: { [string]: Rule } } = {}
 
-local function When(class: string, fields: string, conditions: Conditions, service: string?): ()
+local Categories: { [string]: { [string]: Rule } } = {
+	DragDetector = {
+		["Physics Response"] = { Conditions = { ResponseStyle = "Physical" } },
+	},
+}
+
+local function OneOf(...: string): Predicate
+	local values = { ... }
+	return function(value: any): boolean
+		return value == nil or table.find(values, value) ~= nil
+	end
+end
+
+local function Except(...: string | number): Predicate
+	local values = { ... }
+	return function(value: any): boolean
+		return value == nil or table.find(values, value) == nil
+	end
+end
+
+local function When(class: string, fields: string, conditions: Conditions, service: string?, withoutChild: string?): ()
 	local group = Rules[class] or {}
 	Rules[class] = group
-	local rule = { Conditions = conditions, Service = service }
+	local rule: Rule = { Conditions = conditions, Service = service, WithoutChild = withoutChild }
 	for field in string.gmatch(fields, "%S+") do
 		group[field] = rule
 	end
@@ -17,6 +38,14 @@ When("Sound", "LoopRegion PlaybackRegion", { PlaybackRegionsEnabled = true })
 for _, class in { "Sound", "AudioEmitter", "AudioListener" } do
 	When(class, "AcousticSimulationEnabled", { AcousticSimulationEnabled = true }, "SoundService")
 end
+for _, class in { "AudioEmitter", "AudioListener" } do
+	When(class, "PositionInstance", { PositionType = "Instance" })
+end
+When("AudioEmitter", "DistanceAttenuationBounds", { DistanceAttenuationMode = Except("Custom") })
+When("AudioEmitter", "DistanceAttenuation", { DistanceAttenuationMode = "Custom" })
+When("AudioFilter", "Q", { FilterType = Except("LowShelf", "HighShelf", "Lowpass6dB") })
+When("AudioFilter", "Gain", { FilterType = OneOf("Peak", "LowShelf", "HighShelf") })
+
 When("Humanoid", "JumpPower", { UseJumpPower = true })
 When("Humanoid", "JumpHeight", { UseJumpPower = false })
 When("StarterPlayer", "CharacterJumpPower", { CharacterUseJumpPower = true })
@@ -27,7 +56,46 @@ for _, class in { "ImageLabel", "ImageButton" } do
 	When(class, "SliceCenter SliceScale", { ScaleType = "Slice" })
 	When(class, "TileSize", { ScaleType = "Tile" })
 end
-When("ParticleEmitter", "FlipbookMode FlipbookFramerate FlipbookStartRandom FlipbookBlendFrames", { FlipbookLayout = "!None" })
+When("GuiBase2d", "SelectionBehaviorDown SelectionBehaviorLeft SelectionBehaviorRight SelectionBehaviorUp", {
+	SelectionGroup = true,
+})
+When("UIFlexItem", "GrowRatio ShrinkRatio", { FlexMode = "Custom" })
+When("UIShadow", "Inset Spread", { Mode = "Shape" })
+When("UIShadow", "ShowBehindParent", { Mode = "Shape", Inset = false })
+When("SurfaceGui", "CanvasSize", { SizingMode = "FixedSize" })
+When("SurfaceGui", "PixelsPerStud", { SizingMode = "PixelsPerStud" })
+for _, class in { "SurfaceGui", "BillboardGui" } do
+	When(class, "Brightness", { AlwaysOnTop = false, LightInfluence = Except(1) })
+end
+When("UIDragDetector", "DragAxis", { DragStyle = "TranslateLine" })
+When("DragDetector", "TrackballRadialPullFactor TrackballRollFactor", { DragStyle = "RotateTrackball" })
+
+When("Model", "WorldPivot", { PrimaryPart = function(value: any): boolean return value == nil end })
+When("Lighting", "FogColor FogStart FogEnd", {}, nil, "Atmosphere")
+When("Camera", "FieldOfView DiagonalFieldOfView MaxAxisFieldOfView FieldOfViewMode", {
+	ProjectionType = Except("Orthographic"),
+})
+When("Camera", "OrthographicSize OrthographicMode", { ProjectionType = "Orthographic" })
+When("Workspace", "StreamingMinRadius StreamingIntegrityMode ModelStreamingBehavior StreamingAdaptiveRadius EnableSLIMAvatars", {
+	StreamingEnabled = true,
+})
+When("Workspace", "StreamingTargetRadius StreamOutBehavior", { StreamingEnabled = true, StreamingAdaptiveRadius = false })
+
+for _, class in { "Trail", "Beam", "ParticleEmitter" } do
+	When(class, "Brightness", { LightInfluence = Except(1) })
+end
+for _, class in { "ParticleEmitter", "ParticleEmitter2D" } do
+	When(class, "DetailContent DetailSize DetailSquash DetailScrollSpeedX DetailScrollSpeedY DetailRotation DetailRotSpeed", {
+		DetailEnabled = true,
+	})
+	When(class, "WarpContent WarpSize WarpSquash WarpScrollSpeedX WarpScrollSpeedY WarpRotation WarpRotSpeed BaseWarpStrength", {
+		WarpEnabled = true,
+	})
+	When(class, "DetailWarpStrength", { DetailEnabled = true, WarpEnabled = true })
+end
+When("ParticleEmitter", "ShapePartial", { Shape = Except("Box") })
+When("ParticleEmitter", "FlipbookMode FlipbookStartRandom FlipbookBlendFrames", { FlipbookLayout = Except("None") })
+When("ParticleEmitter", "FlipbookFramerate", { FlipbookLayout = Except("None"), FlipbookMode = Except("OneShot") })
 When("ParticleEmitter", "FlipbookSizeX FlipbookSizeY", { FlipbookLayout = "Custom" })
 
 When("HingeConstraint", "LowerAngle UpperAngle Restitution", { LimitsEnabled = true })
@@ -47,6 +115,11 @@ When("UniversalConstraint", "MaxAngle Restitution", { LimitsEnabled = true })
 When("RodConstraint", "LimitAngle0 LimitAngle1", { LimitsEnabled = true })
 When("RopeConstraint", "WinchForce WinchResponsiveness WinchSpeed WinchTarget", { WinchEnabled = true })
 
+for _, class in { "AirController", "GroundController", "ClimbController" } do
+	When(class, "BalanceMaxTorque BalanceSpeed", { BalanceRigidityEnabled = false })
+end
+When("ControllerPartSensor", "LadderSearchHeight LadderSearchOffset", { SensorMode = OneOf("Ladder", "ClassicLadder") })
+When("LineForce", "MaxForce", { InverseSquareLaw = true })
 When("AngularVelocity", "ReactionTorqueEnabled", { RelativeTo = "Attachment1" })
 When("AlignOrientation", "MaxAngularVelocity MaxTorque Responsiveness", { RigidityEnabled = false })
 When("AlignOrientation", "CFrame PrimaryAxis SecondaryAxis", { Mode = "OneAttachment" })
@@ -71,14 +144,22 @@ local function Read(object: any, key: string): any
 	return object[key]
 end
 
-local function Matches(object: any, conditions: Conditions): boolean
-	for key, expected in conditions do
+local function FindChild(object: any, class: string): Instance?
+	return object:FindFirstChildOfClass(class)
+end
+
+local function Matches(object: any, rule: Rule): boolean
+	if rule.WithoutChild then
+		local ok, child = pcall(FindChild, object, rule.WithoutChild)
+		if ok and child then return false end
+	end
+	for key, expected in rule.Conditions do
 		local ok, value = pcall(Read, object, key)
-		if not ok or value == nil then continue end
+		if not ok then continue end
 		if typeof(value) == "EnumItem" then value = value.Name end
-		if expected == "!None" then
-			if value == "None" then return false end
-		elseif value ~= expected then
+		if type(expected) == "function" then
+			if not expected(value) then return false end
+		elseif value ~= nil and value ~= expected then
 			return false
 		end
 	end
@@ -105,6 +186,10 @@ local function Create(services: any, refresh: () -> ()): any
 		for _, prop in props do
 			local rules = Rules[prop.Class]
 			local rule = rules and rules[prop.Name]
+			if not rule then
+				local categories = Categories[prop.Class]
+				rule = categories and categories[prop.Category]
+			end
 			if not rule or prop.IsAttribute or prop.SpecialRow then continue end
 			local group = groups[rule]
 			if not group then
@@ -131,7 +216,7 @@ local function Create(services: any, refresh: () -> ()): any
 			for rule, group in groups do
 				local hide = true
 				for _, object in group.Objects do
-					if Matches(object, rule.Conditions) then
+					if Matches(object, rule) then
 						hide = false
 						break
 					end
@@ -154,6 +239,18 @@ local function Create(services: any, refresh: () -> ()): any
 				queued = false
 				if current == generation and Evaluate() then refresh() end
 			end)
+		end
+
+		for rule, group in groups do
+			local class = rule.WithoutChild
+			if not class then continue end
+			local function ChildChanged(child: Instance): ()
+				if child.ClassName == class then Changed() end
+			end
+			for _, object in group.Objects do
+				table.insert(connections, object.ChildAdded:Connect(ChildChanged))
+				table.insert(connections, object.ChildRemoved:Connect(ChildChanged))
+			end
 		end
 
 		for _, dependency in dependencies do
