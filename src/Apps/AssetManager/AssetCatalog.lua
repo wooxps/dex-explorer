@@ -189,7 +189,7 @@ local function Main()
 			if checkpoint and i % 256 == 0 and not checkpoint(checked, #records) then
 				return nil, "Cancelled"
 			end
-			record.Search = (table.concat(record.Names, " ") .. " " .. record.URI):lower()
+			record.Search = (table.concat(record.Names, "\0") .. "\0" .. record.URI):lower()
 			record.Names = nil
 			record.SeenNames = nil
 		end

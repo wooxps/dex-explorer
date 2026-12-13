@@ -220,7 +220,7 @@ end
 parts += ["""
 do
 local values={Enabled=false}
-local object={}
+local object={Name="RejectedPart"}
 local Explorer={Selection={List={{Obj=object}}}}
 local isa=function() return true end
 local getAttribute=function(_,name) return values[name] end
@@ -233,7 +233,8 @@ local renamed={Class="Instance",Name="ATTR_Visible",AttributeName="Visible",IsAt
 Properties.SetProp(renamed,true,true,old)
 assert(values.Visible==false and values.Enabled==nil,"rename preserves false")
 renamed.AttributeName="Reject"
-Properties.SetProp(renamed,true,true,{AttributeName="Visible",ValueType={Name="bool"}})
+local ok, reason=pcall(Properties.SetProp,renamed,true,true,{AttributeName="Visible",ValueType={Name="bool"}})
+assert(not ok and string.find(reason,"RejectedPart",1,true))
 assert(values.Visible==false,"failed destination write does not delete original")
 renamed.AttributeName="Visible"
 Properties.SetProp(renamed,true,true,{AttributeName="Visible",ValueType={Name="bool"}})

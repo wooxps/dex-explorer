@@ -92,7 +92,7 @@ do
 	Explorer.CloseHeaderPopup()
 	Explorer.GuiElems.ToolBar.Options.Activated:Fire()
 	local panel = Explorer.GuiElems.HeaderPopup
-	local refresh = panel.Items:GetChildren()[3]
+	local refresh = panel.Items:GetChildren()[5]
 	assert(refresh:FindFirstChildOfClass("TextLabel").Text == "Refresh Nil Instances", "three-dot menu exposes refresh")
 	refresh.Activated:Fire()
 	assert(nodes[root] and not panel.Visible, "menu refresh repopulates hidden nil view")

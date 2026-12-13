@@ -73,6 +73,10 @@ do
 	)
 	local appearance = Apps.IconAppearance
 	Settings.Theme.IconTheme = "Light"
+	Explorer.UpdateRowIcon(entry, "Folder", 0, true, folder)
+	assert(icon.Image == Main.GetStudioAsset("class/Light/Folder"))
+	Explorer.DisplayClassIcon(entry.Indent.Icon, "UIBlur")
+	assert(icon.Image == Main.GetStudioAsset("class/Light/UIBlur"))
 	folder.IconTint = hsv(0, 1)
 	local class, key, tint = appearance.Resolve(folder, "Folder")
 	assert(

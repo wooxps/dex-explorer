@@ -31,6 +31,53 @@ do
 	Explorer.Expanded[nodes[parent]] = true
 	Explorer.ForceUpdate()
 	local menu = Explorer.RightClickContext.Registered
+	do
+		a.Archivable = false
+		Explorer.Selection:Set(nodes[a])
+		menu.COPY.OnClick()
+		assert(not a.Archivable)
+		Explorer.Selection:Set(nodes[b])
+		menu.PASTE.OnClick()
+		local copied = b:GetChildren()[1]
+		assert(copied and copied.Archivable and copied.Name == a.Name and copied:FindFirstChild("Child"))
+		assert(H.Undo())
+		for _, action in { "COPY", "CUT", "DUPLICATE" } do
+			for _, throws in { true, false } do
+				Explorer.Selection:SetTable({ nodes[a], nodes[b] })
+				local roots = Explorer.EditableRoots()
+				local blocked = roots[2].Obj
+				local original = methods.Clone
+				methods.Clone = function(self: any): any
+					if self ~= blocked then return original(self) end
+					if throws then error("injected clone failure") end
+					return nil
+				end
+				local index = H.Index
+				menu[action].OnClick()
+				methods.Clone = original
+				assert(a.Parent == parent and b.Parent == parent and #parent:GetChildren() == 2 and not a.Archivable)
+				assert(H.Index == index and Explorer.Selection.List[1] == nodes[a] and Explorer.Selection.List[2] == nodes[b])
+				Explorer.Selection:Set(nodes[b])
+				menu.PASTE.OnClick()
+				assert(#b:GetChildren() == 1 and b:GetChildren()[1].Name == "A", "previous clipboard survives " .. action)
+				assert(H.Undo())
+			end
+		end
+		Explorer.Selection:SetTable({ nodes[a], nodes[b] })
+		menu.DUPLICATE.OnClick()
+		assert(#Explorer.Selection.List == 2 and not a.Archivable and #parent:GetChildren() == 4)
+		assert(H.Undo() and #parent:GetChildren() == 2)
+		Explorer.Selection:SetTable({ nodes[a], nodes[b] })
+		menu.CUT.OnClick()
+		assert(a.Parent == nil and b.Parent == nil and not a.Archivable)
+		assert(H.Undo() and a.Parent == parent and b.Parent == parent and #Explorer.Selection.List == 2)
+		Explorer.Selection:Set(nodes[parent])
+		menu.PASTE.OnClick()
+		assert(#Explorer.Selection.List == 2 and #parent:GetChildren() == 4)
+		assert(H.Undo())
+		a.Archivable = true
+		H.Entries, H.Index = {}, 0
+	end
 	Explorer.Selection:SetTable({ nodes[a], nodes[child] })
 	menu.DELETE.OnClick()
 	assert(a.Parent == nil and child.Parent == a and #H.Entries == 1, "delete acts on selected roots as one step")

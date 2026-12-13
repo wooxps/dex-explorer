@@ -880,7 +880,7 @@ local function CreateModule()
 
 		local insideOutput = false
 		local function isControlDown()
-			return inputService:IsKeyDown(Enum.KeyCode.LeftControl) or inputService:IsKeyDown(Enum.KeyCode.RightControl)
+			return Lib.IsCtrlDown()
 		end
 		local function updateScroll()
 			output.ScrollingEnabled = not (ctrlZoom and insideOutput and isControlDown())

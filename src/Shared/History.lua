@@ -83,7 +83,7 @@ local function CreateModule()
 				table.clear(entry.Changes)
 			end
 			if Apps.Explorer and Apps.Explorer.RestoreHistorySelection then
-				pcall(Apps.Explorer.RestoreHistorySelection, entry.BeforeSelection)
+				pcall(Apps.Explorer.RestoreHistorySelection, entry.BeforeSelection, true)
 			end
 		end
 		if #entry.Changes > 0 then

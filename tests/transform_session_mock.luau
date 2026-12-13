@@ -25,6 +25,12 @@ vectorMT.__index = function(v, k)
 	if k == "Cross" then
 		return cross
 	end
+	if k == "Min" or k == "Max" then
+		local compare = if k == "Min" then math.min else math.max
+		return function(a: Vector3, b: Vector3): Vector3
+			return vec(compare(a.X, b.X), compare(a.Y, b.Y), compare(a.Z, b.Z))
+		end
+	end
 end
 vectorMT.__add = function(a, b)
 	return vec(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
@@ -126,6 +132,7 @@ baseFrameIndex.GetComponents = function(cf)
 	return p.X, p.Y, p.Z, x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z
 end
 frameMT.__index = function(cf, key)
+	if key == "Rotation" then return cf - cf.Position end
 	if key == "LookVector" then
 		return -cf.ZVector
 	end

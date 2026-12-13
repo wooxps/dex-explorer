@@ -15,6 +15,12 @@ fixture["assets"].update(json.loads((root / "tests/fixtures/scrollbar-assets.jso
 fixture["assets"].update(json.loads((root / "tests/fixtures/panel-chrome-assets.json").read_text()))
 fixture["assets"].update(json.loads((root / "tests/fixtures/property-arrows.json").read_text()))
 source = (root / "studio_assets.lua").read_text()
+light = (root / "src/Shared/LightClassIcons.lua").read_text()
+for name in ("AnimationPlayer", "AudioWindSynthesizer", "AvatarAccessoryRules", "AvatarAnimationRules",
+             "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "AvatarRules",
+             "ParticleEmitter2D", "TextDocument", "UIBlur", "ViewportCamera"):
+    assert f'["class/{name}"]' in source and f'["class/Light/{name}"]' in light
+assert "@2x" not in light and "@3x" not in light
 for key, identity in fixture["assets"].items():
     matches = re.findall(r'\["' + re.escape(key) + r'"\] = "([^"\n]*)"', source)
     assert len(matches) == 1, key

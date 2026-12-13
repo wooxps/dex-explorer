@@ -30,10 +30,63 @@ IMAGES = {
 }
 
 
+def refresh_explorer(directory):
+    root = directory / "content/studio_svg_textures"
+    target = ROOT / "studio_assets.lua"
+    source = target.read_text(encoding="utf-8")
+    fixture = ROOT / "tests/fixtures/native-ui-assets.json"
+    metadata = json.loads(fixture.read_text())
+    paths = {key: IMAGES[key] for key in ("explorer/loadingSpinner", "native/explorer/unchecked",
+                                          "native/explorer/indent_guide")}
+    classes = root / "Shared/InsertableObjects"
+    dark = sorted(p for p in (classes / "Dark/Standard").glob("*.png") if "@" not in p.stem)
+    light = sorted(p for p in (classes / "Light/Standard").glob("*.png") if "@" not in p.stem)
+    assert dark and light, "Missing class icons"
+    for png in dark:
+        paths["class/" + png.stem] = png.relative_to(root).as_posix()
+
+    def literal(raw):
+        assert raw.startswith(b"\x89PNG\r\n\x1a\n")
+        return '"' + "".join(f"\\{byte:03d}" for byte in raw) + '"'
+
+    updates = {}
+    for key, relative in paths.items():
+        raw = (root / relative).read_bytes()
+        match = re.search(r'\["' + re.escape(key) + r'"\] = "([^"\n]*)"', source)
+        if match and key.startswith("class/"):
+            from io import BytesIO
+            from PIL import Image, ImageChops
+            old = bytes(map(int, re.findall(r"\\(\d{3})", match[1])))
+            a, b = (Image.open(BytesIO(data)).convert("RGBA") for data in (old, raw))
+            if a.size == b.size and ImageChops.difference(a, b).getbbox(alpha_only=False) is None:
+                continue
+        updates[key] = literal(raw)
+        if key in metadata["assets"]:
+            record = metadata["assets"][key]
+            assert struct.unpack(">II", raw[16:24]) == (record["width"], record["height"])
+            record["sha256"] = hashlib.sha256(raw).hexdigest()
+            record["source"] = "Installed Studio"
+    for key, value in updates.items():
+        row = '\t["' + key + '"] = ' + value + ','
+        source, changed = re.subn(r'\t\["' + re.escape(key) + r'"\] = "[^"\n]*",', lambda _: row, source)
+        if not changed:
+            source = source.replace("\n} }", "\n" + row + "\n} }")
+    rows = ['\t["class/Light/' + png.stem + '"] = ' + literal(png.read_bytes()) + ',' for png in light]
+    module = "--!strict\n\nlocal Icons = table.freeze({\n" + "\n".join(rows) + "\n})\n\n"
+    module += "return table.freeze({ Main = function(): { [string]: string } return Icons end })\n"
+    (ROOT / "src/Shared/LightClassIcons.lua").write_text(module, encoding="utf-8", newline="\n")
+    fixture.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8", newline="\n")
+    target.write_text(source, encoding="utf-8", newline="\n")
+    print("Updated", len(updates), "Explorer assets and", len(rows), "Light icons")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, default=ROOT.parent / "studio_svg_textures.zip")
+    parser.add_argument("--studio", type=Path, help="Refresh only Explorer icons from an installed Studio directory")
     args = parser.parse_args()
+    if args.studio:
+        return refresh_explorer(args.studio)
     target = ROOT / "studio_assets.lua"
     source = target.read_text(encoding="utf-8")
     rows, identities = [], {}

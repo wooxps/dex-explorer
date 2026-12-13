@@ -565,19 +565,39 @@ local function CreateModule()
 			setSelections(result)
 			return true
 		end
+		local preferences = Settings.ScriptEditor or {}
+		viewer.EditorPreferences = preferences
+		local function Indent(): string
+			return if preferences.InsertSpaces == false then "\t" else string.rep(" ", Apps.CodeViewport.TabWidth)
+		end
+		function viewer.Format(selectionOnly: boolean): boolean
+			if cf.Editable == false then return false end
+			local selections = viewer.GetSelections()
+			if selectionOnly then
+				local selected = false
+				for _, range in selections do
+					if range.Anchor ~= range.Caret then
+						selected = true
+						break
+					end
+				end
+				if not selected then return false end
+			end
+			closeCompletion()
+			local result = Apps.EditorFormatter.Edit(cf:GetText(), selections, selectionOnly, Indent())
+			return result.Changed and apply(result)
+		end
 		function viewer.Command(command, commandOptions)
 			if cf.Editable == false then
 				return false
 			end
 			closeCompletion()
-			if commandOptions and commandOptions.Text then
-				commandOptions = table.clone(commandOptions)
-				commandOptions.Text = normalizeInput(commandOptions.Text)
-			end
+			local arguments = if commandOptions then table.clone(commandOptions) else {}
+			if arguments.Text then arguments.Text = normalizeInput(arguments.Text) end
+			arguments.Indent = arguments.Indent or Indent()
+			arguments.TabWidth = Apps.CodeViewport.TabWidth
 			local all = ranges()
-			return apply(
-				Apps.EditorSelectionSet.Apply(document:GetText(), all, command, commandOptions or { Indent = "    " }, document)
-			)
+			return apply(Apps.EditorSelectionSet.Apply(document:GetText(), all, command, arguments, document))
 		end
 		local function renderCompletion()
 			completionView:Render(completion, selected)
@@ -921,8 +941,8 @@ local function CreateModule()
 			local all = ranges()
 			local source = document:GetText()
 			local result = Apps.EditorSelectionSet.Paste(source, all, plain, packet, document)
-			if result.Changed and #result.Insertions > 0 then
-				result = Apps.EditorFormatter.Edit(result.Text, result.Ranges, true, "    ", result.Insertions)
+			if preferences.FormatOnPaste ~= false and result.Changed and #result.Insertions > 0 then
+				result = Apps.EditorFormatter.Edit(result.Text, result.Ranges, true, Indent(), result.Insertions)
 				result.Changed = result.Text ~= source
 			end
 			return apply(result)
@@ -1267,7 +1287,7 @@ local function CreateModule()
 				return true
 			end
 			if ctrl and key == Enum.KeyCode.RightBracket then
-				viewer.Command("Indent", { Indent = "    ", WholeLines = true })
+				viewer.Command("Indent", { WholeLines = true })
 				return true
 			end
 			if ctrl and key == Enum.KeyCode.Zero then
@@ -1372,11 +1392,11 @@ local function CreateModule()
 			if text == "\n" or text == "\r" then
 				viewer.Command("Newline")
 			elseif self.OverwriteMode then
-				viewer.Command("InsertText", { Text = text, Overwrite = true, Indent = "    " })
+				viewer.Command("InsertText", { Text = text, Overwrite = true })
 			elseif single and text:find("[%(%)%[%]{}\"'`]") then
-				viewer.Command("PairCharacter", { Text = text, Indent = "    " })
+				viewer.Command("PairCharacter", { Text = text })
 			elseif #(self.AdditionalSelections or {}) > 0 then
-				viewer.Command("InsertText", { Text = text, Indent = "    " })
+				viewer.Command("InsertText", { Text = text })
 			else
 				append(self, text)
 			end

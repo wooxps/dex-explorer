@@ -345,6 +345,16 @@ local function CreateModule()
 								if not icon or not item.IconMap or item.Divider then
 									return
 								end
+								if item.ClassName and Main.GetStudioAsset then
+									local key = if Settings.Theme.IconTheme == "Light" then "class/Light/" else "class/"
+									local asset = Main.GetStudioAsset(key .. item.ClassName) or Main.GetStudioAsset("class/" .. item.ClassName)
+									if asset then
+										icon.Image = asset
+										icon.ImageRectSize = Vector2.zero
+										icon.ImageRectOffset = Vector2.zero
+										return
+									end
+								end
 								local image = item.Disabled and item.DisabledIcon or item.Icon
 								local paint = type(image) == "number" and item.IconMap.Display
 									or item.IconMap.DisplayByKey

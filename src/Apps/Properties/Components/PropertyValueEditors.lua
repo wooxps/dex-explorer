@@ -33,6 +33,9 @@ local function CreateModule()
 		local editors = {}
 		local factories = options.Factories
 			or {
+				Font = function(): any
+					return Lib.ContextMenu.new()
+				end,
 				Enum = function()
 					return Lib.ContextMenu.new()
 				end,
@@ -72,7 +75,7 @@ local function CreateModule()
 			end
 			local widget = factories[kind]()
 			widgets[kind] = widget
-			if kind ~= "Enum" then
+			if kind ~= "Enum" and kind ~= "Font" then
 				table.insert(
 					connections,
 					widget.OnSelect:Connect(function(value)
@@ -162,6 +165,50 @@ local function CreateModule()
 			end
 			local frame = options.Entries[entryIndex].GuiElems.ValueFrame
 			menu.Width = frame.AbsoluteSize.X
+			menu:Show(frame.AbsolutePosition.X, frame.AbsolutePosition.Y + 22)
+		end
+
+		function editors.ShowFont(property: any, entryIndex: number, _value: Font?): ()
+			local current = _value or options.ReadFirst(property)
+			local binding, menu = beginEdit("Font", property)
+			local frame = options.Entries[entryIndex].GuiElems.ValueFrame
+			menu.Iconless, menu.SearchEnabled, menu.MaxHeight = true, true, 320
+			menu.Width = math.max(220, frame.AbsoluteSize.X)
+			menu:Clear()
+			local seen = {}
+			local function AddFamily(font: Font): ()
+				local family = font.Family
+				if seen[family] then return end
+				seen[family] = true
+				local name = string.match(family, "([^/]+)%.json$") or family
+				menu:Add({ Name = name, OnClick = function(): ()
+					if not isCurrent(binding) then return end
+					task.defer(function(): ()
+						local ok, info = pcall(function(): any
+							return game:GetService("TextService"):GetFamilyInfoAsync(family)
+						end)
+						if not isCurrent(binding) then return end
+						menu:Clear()
+						local function AddFace(label: string, face: Font): ()
+							menu:Add({ Name = label, OnClick = function(): () commit(binding, face) end })
+						end
+						if ok and info.Faces and #info.Faces > 0 then
+							for _, face in info.Faces do
+								AddFace(name .. " · " .. face.Name, Font.new(family, face.Weight, face.Style))
+							end
+						else
+							AddFace(name .. " · " .. font.Weight.Name .. " " .. font.Style.Name, font)
+						end
+						menu:Show(frame.AbsolutePosition.X, frame.AbsolutePosition.Y + 22)
+					end)
+				end })
+			end
+			if current then AddFamily(current) end
+			for _, item in Enum.Font:GetEnumItems() do
+				if item == Enum.Font.Unknown then continue end
+				local ok, font = pcall(Font.fromEnum, item)
+				if ok then AddFamily(font) end
+			end
 			menu:Show(frame.AbsolutePosition.X, frame.AbsolutePosition.Y + 22)
 		end
 

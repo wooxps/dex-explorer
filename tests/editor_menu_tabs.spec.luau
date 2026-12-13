@@ -351,6 +351,42 @@ do
 	assert(cf:GetText() == formatted, "Format Document fixes indentation through the editor transaction")
 	editor.Undo(false)
 	assert(cf:GetText() == raw, "Format Document undoes in one operation")
+	do
+		local settings = editor.EditorPreferences
+		editor.CloseEditorContextMenu()
+		keys.LeftAlt, keys.LeftShift = true, true
+		cf.SelectionRange = { { 0, 0 }, { 0, 0 } }
+		editor.HandleEditorInput({ KeyCode = Enum.KeyCode.F })
+		assert(cf:GetText() == raw, "Format Selection does nothing with an empty selection")
+		cf.SelectionRange = { { 0, 1 }, { 5, 1 } }
+		assert(editor.HandleEditorInput({ KeyCode = Enum.KeyCode.F }))
+		assert(cf:GetText() == "if ok then\n    print('first')\nprint('second')\nend")
+		editor.Undo(false)
+		keys.LeftAlt, keys.LeftShift = false, false
+		Apps.CodeViewport.SetTabWidth(cf, 2)
+		assert(Apps.CodeViewport.TextColumns("a\tb") == 4)
+		settings.InsertSpaces = false
+		editor.Format(false)
+		assert(cf:GetText() == "if ok then\n\tprint('first')\n\tprint('second')\nend")
+		editor.Undo(false)
+		settings.InsertSpaces = true
+		editor.Format(false)
+		assert(cf:GetText() == "if ok then\n  print('first')\n  print('second')\nend")
+		editor.Undo(false)
+		Apps.CodeViewport.SetTabWidth(cf, 4)
+		local before = editor.ActiveDocument
+		local plain = editor.OpenDocument({}, "Plain Paste", "if ok then\n\nend\nif ok then\n\nend")
+		cf:MoveCursor(0, 1)
+		cf.SelectionRange = { { 0, 1 }, { 0, 1 } }
+		cf.AdditionalSelections = { { { 0, 4 }, { 0, 4 } } }
+		settings.FormatOnPaste = false
+		editor.PasteText("print()")
+		assert(cf:GetText() == "if ok then\nprint()\nend\nif ok then\nprint()\nend",
+			"disabled paste formatting preserves text at every cursor")
+		settings.FormatOnPaste = true
+		editor.SelectDocument(before)
+		editor.CloseDocument(plain)
+	end
 	cf.SelectionRange = { { 0, 1 }, { 0, 2 } }
 	cf:MoveCursor(0, 2)
 	editor.OpenEditorContextMenu(nil, nil, true)
@@ -467,6 +503,29 @@ do
 		#editor.Documents == 1 and editor.Documents[1] == a and tabs.Entries[a].Root == root,
 		"close-other-tabs preserves target controls and source"
 	)
+	do
+		local b = editor.OpenDocument({}, "MRU B", "b")
+		local c = editor.OpenDocument({}, "MRU C", "c")
+		editor.SelectDocument(a)
+		cf.GuiElems.EditBox:CaptureFocus()
+		keys.LeftControl = true
+		local function cycle(): ()
+			service.UserInputService.InputBegan:Fire({ KeyCode = Enum.KeyCode.Tab })
+		end
+		cycle()
+		assert(editor.ActiveDocument == c, "Ctrl+Tab follows activation order")
+		cycle()
+		assert(editor.ActiveDocument == b, "repeated Tab uses the current cycle")
+		keys.LeftShift = true
+		cycle()
+		assert(editor.ActiveDocument == c, "reverse direction reuses the same cycle")
+		keys.LeftControl, keys.LeftShift = false, false
+		service.UserInputService.InputEnded:Fire({ KeyCode = Enum.KeyCode.LeftControl })
+		editor.CloseDocument(b)
+		editor.SelectRelativeDocument(1)
+		assert(editor.ActiveDocument == a, "closed tabs cannot be cycled back into")
+		editor.CloseDocument(c)
+	end
 	editor.OpenDocument("tab-cycle", "Cycle", "do not indent")
 	editor.SelectDocument(a)
 	cf.GuiElems.EditBox:CaptureFocus()

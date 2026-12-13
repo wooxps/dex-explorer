@@ -390,11 +390,45 @@ do
 	end
 	editor.OpenScriptPicker()
 	assert(
-		panel.Visible and panel.Filter.PlaceholderText == "Search open scripts",
+		panel.Visible and panel.Filter.PlaceholderText:find("scripts and instances", 1, true),
 		"quick open lists existing documents without decompiling scripts"
 	)
 	service.UserInputService.InputBegan:Fire({ KeyCode = Enum.KeyCode.Escape })
 	assert(not panel.Visible, "Escape dismisses navigation")
+	do
+		local explorer = Apps.Explorer
+		local show = explorer.Window.Show
+		explorer.Window.Show = function(): () end
+		local holder = Instance.new("Folder", workspace)
+		holder.Name = "EditorQuickOpenFixture"
+		local scriptObject = Instance.new("ModuleScript", holder)
+		scriptObject.Name = "QuickOpenDocument"
+		scriptObject.Source = "return 42"
+		explorer.SyncHistoryObject(holder)
+		local previous = editor.ActiveDocument
+		local function SearchFor(text: string): ()
+			editor.OpenScriptPicker()
+			panel.Filter.Text = text
+			panel.Filter:GetPropertyChangedSignal("Text"):Fire()
+			flushTasks()
+			service.UserInputService.InputBegan:Fire({ KeyCode = Enum.KeyCode.Return })
+		end
+		SearchFor(holder.Name)
+		assert(explorer.Selection.List[1].Obj == holder, "Quick Open selects an Explorer instance")
+		SearchFor(holder.Name .. "." .. scriptObject.Name)
+		assert(editor.ActiveDocument.id == scriptObject, "Quick Open opens a closed script by path")
+		editor.CloseDocument(editor.ActiveDocument)
+		editor.SelectDocument(previous)
+		keys.LeftControl, keys.LeftAlt = true, true
+		assert(editor.HandleEditorInput({ KeyCode = Enum.KeyCode.P }) and panel.Filter.Text == ">")
+		keys.LeftControl, keys.LeftAlt = false, false
+		SearchFor("> Script Function Filter")
+		assert(panel.Visible and panel.Filter.PlaceholderText == "Filter functions", "action mode uses the real command")
+		editor.CloseNavigation()
+		holder:Destroy()
+		explorer.SyncHistoryObject(holder)
+		explorer.Window.Show = show
+	end
 	anchorMeasurements = 0
 	cf.GetColumnPixelX = function(self, column, row)
 		anchorMeasurements += 1

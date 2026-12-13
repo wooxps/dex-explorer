@@ -192,7 +192,7 @@ return function(baseUrl, options)
 	runtime.Require = execute
 	local paths, missingBytes = {}, 0
 	for path, entry in pairs(manifest.files) do
-		if not readCached(path, entry) then
+		if path ~= manifest.modules.LightClassIcons and not readCached(path, entry) then
 			paths[#paths + 1] = path
 			missingBytes += entry.bytes
 		end

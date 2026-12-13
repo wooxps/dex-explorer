@@ -38,6 +38,7 @@ local function Main()
 					options.Reveal(node)
 				end
 			end
+			if options.Select and created[1] then options.Select(created[1]) end
 		end)
 		if not ok then
 			for _, object in ipairs(created) do

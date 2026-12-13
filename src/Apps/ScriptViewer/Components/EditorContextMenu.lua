@@ -124,15 +124,6 @@ local function CreateModule()
 				end
 			end
 			local editable = cf.Editable ~= false
-			local function format(selectionOnly)
-				if cf.Editable ~= false then
-					local result =
-						Apps.EditorFormatter.Edit(cf:GetText(), viewer.GetSelections(), selectionOnly, "    ")
-					if result.Changed then
-						viewer.ApplyEditorEdit(result)
-					end
-				end
-			end
 			local bindings = {
 				undoAction = {
 					Callback = function()
@@ -164,19 +155,19 @@ local function CreateModule()
 				selectAllAction = { Callback = viewer.SelectAll, Disabled = #cf:GetText() == 0 },
 				FORMATSEL = {
 					Callback = function()
-						format(true)
+						viewer.Format(true)
 					end,
 					Disabled = not editable or not hasSelection,
 				},
 				FORMATALL = {
 					Callback = function()
-						format(false)
+						viewer.Format(false)
 					end,
 					Disabled = not editable or #cf.Text == 0,
 				},
 				INDENT = {
 					Callback = function()
-						viewer.Command("Indent", { Indent = "    ", WholeLines = true })
+						viewer.Command("Indent", { WholeLines = true })
 					end,
 					Disabled = not editable,
 				},

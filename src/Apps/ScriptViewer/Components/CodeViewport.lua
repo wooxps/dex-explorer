@@ -4,9 +4,6 @@ local Settings, Apps, Main, service
 
 type LineGeometry = { Bytes: { number }, Pixels: { number }, Text: string, Width: number, HasTabs: boolean }
 
-local TabDisplay = "    "
-local TabWidth = #TabDisplay
-
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
@@ -15,11 +12,16 @@ end
 ------------------------------ Module ------------------------------
 
 local function CreateModule()
-	local View = {}
+	local preferences = Settings and Settings.ScriptEditor
+	local initialWidth = preferences and tonumber(preferences.TabWidth)
+	local TabWidth = if initialWidth and initialWidth >= 1 and initialWidth <= 8 then initialWidth // 1 else 4
+	local TabDisplay = string.rep(" ", TabWidth)
+	local View = { TabWidth = TabWidth }
 	local geometryLimit = 256
 	local function measured(self, text)
 		local cache = self.GlyphWidths
-		if not cache or self.GeometryFontSize ~= self.FontSize then
+		if not cache or self.GeometryFontSize ~= self.FontSize or self.GeometryTabWidth ~= TabWidth then
+			self.GeometryTabWidth = TabWidth
 			cache = {}
 			self.GlyphWidths = cache
 			self.GeometryFontSize = self.FontSize
@@ -56,7 +58,7 @@ local function CreateModule()
 		return if advance >= 1 and advance <= self.FontSize then advance else math.max(1, measured(self, "M"))
 	end
 	function View.ColumnWidth(self: any): number
-		if not self.CodeAdvance or self.GeometryFontSize ~= self.FontSize then
+		if not self.CodeAdvance or self.GeometryFontSize ~= self.FontSize or self.GeometryTabWidth ~= TabWidth then
 			measured(self, "")
 			self.CodeAdvance = MeasureCodeAdvance(self)
 		end
@@ -70,6 +72,18 @@ local function CreateModule()
 		return #text + tabs * (TabWidth - 1)
 	end
 	View.TextColumns = TextColumns
+	function View.SetTabWidth(self: any, width: number): ()
+		assert(width >= 1 and width <= 8 and width % 1 == 0)
+		if TabWidth == width then return end
+		TabWidth, View.TabWidth = width, width
+		TabDisplay = string.rep(" ", width)
+		local columns = 0
+		for _, line in self.Lines do columns = math.max(columns, TextColumns(line)) end
+		self.MaxTextCols = columns
+		self:UpdateView()
+		self:Refresh()
+		self:UpdateCursor()
+	end
 
 	local function IndentColumns(text: string): number
 		return TextColumns(string.match(text, "^[ \t]*") or "")
@@ -1116,7 +1130,7 @@ local function CreateModule()
 				end
 				local count = 0
 				local advance = View.ColumnWidth(self)
-				for column = 0, whitespace - 4, 4 do
+				for column = 0, whitespace - TabWidth, TabWidth do
 					local x = math.round(column * advance - scrollPixel)
 					if x >= 0 and x < hSize then
 						count += 1

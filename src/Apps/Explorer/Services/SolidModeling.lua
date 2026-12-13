@@ -9,8 +9,8 @@ local Main: any, Apps: any
 local CollectionService: CollectionService
 local NegativeTag = "rbxNegate"
 local BooleanOptions = table.freeze({ SplitApart = false })
-local Origins: { [BasePart]: Origin } = setmetatable({}, { __mode = "k" })
-local NegatedStyles: { [BasePart]: NegatedStyle } = setmetatable({}, { __mode = "k" })
+local Origins: { [Instance]: Origin } = setmetatable({}, { __mode = "k" })
+local NegatedStyles: { [Instance]: NegatedStyle } = setmetatable({}, { __mode = "k" })
 local Busy = false
 local SolidModeling = {}
 
@@ -41,6 +41,24 @@ function SolidModeling.Availability(nodes: { Node }): (boolean, boolean, boolean
 		canSeparate = canSeparate and Origins[part] ~= nil
 	end
 	return #nodes >= 2 and positive > 0, positive >= 2 and positive == #nodes, canNegate, canSeparate
+end
+
+function SolidModeling.CopyOrigin(source: Instance, copy: Instance): ()
+	NegatedStyles[copy] = NegatedStyles[source]
+	local origin = Origins[source]
+	if not origin then return end
+	local sources: { Source } = table.create(#origin.Sources)
+	for index, item in origin.Sources do
+		local ok, part = pcall(item.Part.Clone, item.Part)
+		if not ok or not part then
+			for _, staged in sources do staged.Part:Destroy() end
+			warn(`[Dex Explorer] Cannot separate {copy.Name}. Could not copy the original part {item.Part.Name}.`)
+			return
+		end
+		SolidModeling.CopyOrigin(item.Part, part)
+		sources[index] = { Part = part, Parent = item.Parent, CFrame = item.CFrame, Size = item.Size }
+	end
+	Origins[copy] = { Sources = sources, Parent = origin.Parent, CFrame = origin.CFrame, Size = origin.Size }
 end
 
 local function ParentFor(sources: { Source }, primary: BasePart): Instance
@@ -254,6 +272,14 @@ function SolidModeling.Run(action: Action, nodes: { Node }): ()
 		or (action == "Negate" and negate)
 		or (action == "Separate" and separate)
 	) then
+		if action == "Separate" and not Busy then
+			for _, node in nodes do
+				if not node.Inferred and node.Obj:IsA("PartOperation") and not Origins[node.Obj] then
+					ShowFailure(action, "This solid has no original parts in the current Dex session.")
+					break
+				end
+			end
+		end
 		return
 	end
 

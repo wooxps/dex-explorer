@@ -133,7 +133,7 @@ local function Main()
 		return nil
 	end
 
-	function Policy.PageStep(tree, selected, distance, matches, indices)
+	function Policy.PageStep(tree, selected, distance, matches, indices, _top: number?)
 		if #tree == 0 or distance == 0 then
 			return nil
 		end
@@ -156,6 +156,10 @@ local function Main()
 			end
 		end
 		local start = boundary and math.clamp(boundary + distance, 1, #tree) or (direction > 0 and 1 or #tree)
+		if _top ~= nil then
+			local top = math.floor(_top)
+			start = math.clamp(if direction > 0 then top + distance + 1 else top, 1, #tree)
+		end
 		local function candidate(index)
 			local node = tree[index]
 			if not node.Del and not seen[node] and (not matches or matches[node]) then

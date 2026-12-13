@@ -220,6 +220,17 @@ do
 	assert(reveals == 1, "changing ExpandHierarchy after startup enables insertion reveal")
 	Apps.InsertionService.Insert = oldInsert
 	Explorer.MakeNodeVisible = oldReveal
+	local oldSelect = Settings.Explorer.SelectOnInsertion
+	Settings.Explorer.SelectOnInsertion = true
+	Explorer.Selection:Set(nodes[model])
+	local created = item.OnClick(item.Name)
+	assert(Explorer.Selection.List[1].Obj == created[1] and created[1].Parent == model)
+	assert(Apps.History.Undo() and Explorer.Selection.List[1].Obj == model)
+	Explorer.OpenInsert(nodes[model])
+	local items = Explorer.InsertObjectContext.Items
+	assert(items[1].Text == "Frequently Used" and items[2].Name == item.Name)
+	Explorer.InsertObjectContext:Hide()
+	Settings.Explorer.SelectOnInsertion = oldSelect
 	-- Real popup handlers: Studio starts repeating after 500 ms, then every 20 ms.
 	local oldDelay = task.delay
 	local scheduled = {}

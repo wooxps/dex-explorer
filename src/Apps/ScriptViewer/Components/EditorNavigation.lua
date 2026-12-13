@@ -353,9 +353,27 @@ local function CreateModule()
 			end
 			panel.Visible = false
 			query:ReleaseFocus()
-			if mode == "Documents" then
+			if item.Document then
+				if not table.find(viewer.Documents, item.Document) then return end
+				viewer.KeepDocument(item.Document)
 				viewer.SelectDocument(item.Document)
 				cf.GuiElems.EditBox:CaptureFocus()
+			elseif item.Action then
+				cf.GuiElems.EditBox:CaptureFocus()
+				item.Action()
+			elseif item.Object then
+				local explorer = Apps.Explorer
+				local entry = explorer.GetNodes()[item.Object]
+				if not entry or entry.Del then return end
+				if item.Script then
+					viewer.ViewScript(item.Object)
+					cf.GuiElems.EditBox:CaptureFocus()
+				else
+					explorer.Window:Show()
+					if explorer.SearchView and not explorer.SearchView:Contains(entry) then explorer.ClearSearch() end
+					explorer.SelectService(item.Object)
+					explorer.ViewObj(item.Object)
+				end
 			else
 				viewer.JumpToOffset(item.Position, #item.Name)
 			end
@@ -505,13 +523,88 @@ local function CreateModule()
 				end
 			end
 		end
-		local function filter()
-			filtered = {}
-			local search = query.Text:lower()
-			for _, item in ipairs(items) do
-				if item.Name:lower():find(search, 1, true) then
-					filtered[#filtered + 1] = item
+		local function EditorActions(): { any }
+			local actions = {}
+			local function Add(entry: any, prefix: string): ()
+				if entry.Disabled then return end
+				local name = prefix .. (entry.Name or entry.Text or "")
+				if entry.Submenu then
+					for _, child in entry.Submenu do Add(child, name .. " › ") end
+				elseif entry.OnClick then
+					table.insert(actions, { Name = name, Signature = name .. "\n" .. (entry.Shortcut or ""), Action = entry.OnClick })
 				end
+			end
+			viewer.AddCommands({
+				Add = function(_: any, entry: any): () Add(entry, "") end,
+				AddDivider = function(): () end,
+			})
+			for _, item in {
+				{ "Format Selection", true },
+				{ "Format Document", false },
+			} do
+				if cf.Editable ~= false and (not item[2] or viewer.GetSelectionState().Selected) then
+					table.insert(actions, { Name = item[1], Signature = item[1], Action = function(): () viewer.Format(item[2]) end })
+				end
+			end
+			return actions
+		end
+		local revision = 0
+		local function SearchInstances(search: string, ticket: number): ()
+			local explorer = Apps.Explorer
+			local function Current(): boolean
+				return revision == ticket and Main.Alive ~= false and panel.Visible and window:IsVisible()
+			end
+			if not Current() then return end
+			local seen, exact, prefix, partial = {}, {}, {}, {}
+			for _, doc in viewer.Documents do seen[doc.script or doc.id] = true end
+			local registry = explorer.GetNodes()
+			local candidates = table.clone(registry)
+			local scripts = explorer.GetInferenceCandidates and explorer.GetInferenceCandidates()
+			local pathSearch = string.find(search, ".", 1, true) ~= nil
+			local count, deadline = 0, os.clock() + 0.002
+			for object, entry in candidates do
+				count += 1
+				if count % 256 == 0 and os.clock() >= deadline then
+					task.wait()
+					if not Current() then return end
+					deadline = os.clock() + 0.002
+				end
+				if seen[object] or entry.Del or not entry.Parent or explorer.IsInferredObject(object) then continue end
+				local class = entry.Class or object.ClassName
+				local scriptRow = class == "Script" or class == "LocalScript" or class == "ModuleScript"
+				if class == "CoreScript" or (scriptRow and scripts and not scripts[object]) then continue end
+				local name = object.Name
+				local key = string.lower(if pathSearch then object:GetFullName() else name)
+				local at = string.find(key, search, 1, true)
+				if not at then continue end
+				local matches = if key == search then exact elseif at == 1 then prefix else partial
+				if #matches >= 200 then continue end
+				table.insert(matches, { Object = object, Script = scriptRow, Name = name, Signature = name .. "\n" .. object:GetFullName() })
+			end
+			if not Current() then return end
+			for _, matches in { exact, prefix, partial } do
+				table.sort(matches, function(a: any, b: any): boolean return a.Signature < b.Signature end)
+				for _, item in matches do
+					if registry[item.Object] then table.insert(filtered, item) end
+				end
+			end
+			list.CanvasSize = UDim2.fromOffset(0, #filtered * rowHeight)
+			paint()
+		end
+		local function filter()
+			revision += 1
+			filtered = {}
+			local search = string.lower(query.Text)
+			local actions = mode == "Documents" and string.sub(search, 1, 1) == ">"
+			if actions then search = string.gsub(search, "^>%s*", "") end
+			for _, item in if actions then EditorActions() else items do
+				if string.find(string.lower(item.Name), search, 1, true) then
+					table.insert(filtered, item)
+				end
+			end
+			if panel.Visible and mode == "Documents" and not actions and search ~= "" then
+				local ticket = revision
+				task.delay(0.1, function(): () SearchInstances(search, ticket) end)
 			end
 			selected = 1
 			lastClick = nil
@@ -537,20 +630,25 @@ local function CreateModule()
 			filter()
 			query:CaptureFocus()
 		end
-		function viewer.OpenScriptPicker()
+		function viewer.OpenScriptPicker(_actions: boolean?): ()
 			viewer.DismissCompletion()
 			mode = "Documents"
 			items = {}
 			for _, doc in ipairs(viewer.Documents or {}) do
 				items[#items + 1] = { Name = doc.title, Signature = doc.title, Document = doc }
 			end
-			query.PlaceholderText = "Search open scripts"
-			query.Text = ""
+			query.PlaceholderText = "Search scripts and instances, or > for actions"
+			query.Text = if _actions == true then ">" else ""
 			panel.Visible = true
 			filter()
 			query:CaptureFocus()
 		end
 		function viewer.CloseNavigation()
+			revision += 1
+			if mode == "Documents" then
+				items, filtered = {}, {}
+				lastClick = nil
+			end
 			if panel.Visible and service.UserInputService:GetFocusedTextBox() == query then
 				query:ReleaseFocus()
 			end
@@ -575,12 +673,12 @@ local function CreateModule()
 			local ctrl = Lib.IsCtrlDown()
 			local alt = service.UserInputService:IsKeyDown(Enum.KeyCode.LeftAlt)
 				or service.UserInputService:IsKeyDown(Enum.KeyCode.RightAlt)
-			if alt and not ctrl and key == Enum.KeyCode.F and not Lib.IsShiftDown() then
-				viewer.OpenFunctionFilter()
+			if alt and not ctrl and key == Enum.KeyCode.F then
+				if Lib.IsShiftDown() then viewer.Format(true) else viewer.OpenFunctionFilter() end
 				return true
 			end
-			if ctrl and key == Enum.KeyCode.P then
-				viewer.OpenScriptPicker()
+			if ctrl and key == Enum.KeyCode.P and not Lib.IsShiftDown() then
+				viewer.OpenScriptPicker(alt)
 				return true
 			end
 			if not alt and not Lib.IsShiftDown() and key == Enum.KeyCode.F12 then

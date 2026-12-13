@@ -7,13 +7,27 @@ local Main, Lib, Settings
 local function InitDeps(d)
 	Main, Lib, Settings = d.Main, d.Lib, d.Settings
 end
+------------------------------ Types ------------------------------
+
+type Options = {
+	Layout: (TextButton) -> (),
+	Context: (any, number, number) -> (),
+}
+
 ------------------------------ Module ------------------------------
 
 local function CreateModule()
 	local Rows = {}
-	function Rows.Create(list, clicked, render)
+	function Rows.Create(
+		list: ScrollingFrame,
+		clicked: (any) -> (),
+		render: (TextButton, any, boolean) -> (),
+		_options: Options?
+	): any
+		local options = _options
 		local items, pool, bindings = {}, {}, setmetatable({}, { __mode = "k" })
 		local grid = false
+		local tileSize = 96
 		local function node(class, props)
 			local item = Instance.new(class)
 			for key, value in pairs(props) do
@@ -22,10 +36,13 @@ local function CreateModule()
 			return item
 		end
 		local lastWidth, lastHeight, lastFirst, lastCount, lastCanvasHeight
-		local function paint(force)
+		local function Dimensions(width: number): (number, number)
+			if not grid then return 1, 30 end
+			return math.max(1, width // (tileSize + 32)), tileSize + 50
+		end
+		local function paint(force: boolean): ()
 			local width = math.max(1, list.AbsoluteSize.X - 6)
-			local columns = grid and math.max(1, math.floor(width / 128)) or 1
-			local height = grid and 146 or 30
+			local columns, height = Dimensions(width)
 			local cell = grid and width / columns or width
 			local canvasHeight = math.ceil(#items / columns) * height
 			local bottom = math.max(0, canvasHeight - list.AbsoluteSize.Y)
@@ -87,7 +104,32 @@ local function CreateModule()
 						TextColor3 = Settings.Theme.PlaceholderText,
 						BackgroundTransparency = 1,
 					})
-					button.Activated:Connect(function()
+					local held, pressed = false, nil
+					if options then
+						local uses = button.Meta:Clone()
+						uses.Name, uses.Parent = "Uses", button
+						button.MouseButton2Click:Connect(function(x: number, y: number): ()
+							local item = bindings[button]
+							if item then options.Context(item, x, y) end
+						end)
+						button.InputBegan:Connect(function(input: InputObject): ()
+							if input.UserInputType == Enum.UserInputType.Touch then
+								pressed, held = bindings[button], false
+							elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+								held = false
+							end
+						end)
+						button.TouchLongPress:Connect(function(points: {Vector2}, state: Enum.UserInputState): ()
+							if state ~= Enum.UserInputState.Begin or #points ~= 1 or not pressed or pressed ~= bindings[button] then return end
+							held = true
+							options.Context(pressed, points[1].X, points[1].Y)
+						end)
+					end
+					button.Activated:Connect(function(): ()
+						if held then
+							held = false
+							return
+						end
 						local item = bindings[button]
 						if item then
 							clicked(item)
@@ -109,12 +151,25 @@ local function CreateModule()
 				button.Position =
 					UDim2.fromOffset(((index - 1) % columns) * cell, math.floor((index - 1) / columns) * height)
 				button.Size = UDim2.fromOffset(cell - 2, height - 2)
-				button.Icon.Position = grid and UDim2.fromOffset(12, 6) or UDim2.fromOffset(8, 7)
-				button.Icon.Size = grid and UDim2.new(1, -24, 0, 96) or UDim2.fromOffset(16, 16)
-				button.Caption.Position = grid and UDim2.fromOffset(8, 106) or UDim2.fromOffset(32, 0)
-				button.Caption.Size = grid and UDim2.new(1, -16, 0, 18) or UDim2.new(0.57, -36, 1, 0)
-				button.Meta.Position = grid and UDim2.fromOffset(8, 124) or UDim2.new(0.57, 0, 0, 0)
-				button.Meta.Size = grid and UDim2.new(1, -16, 0, 18) or UDim2.new(0.43, -8, 1, 0)
+				if grid then
+					button.Icon.Visible, button.Caption.Visible, button.Meta.Visible = true, true, true
+					if options then button.Uses.Visible = false end
+					button.Icon.Position = UDim2.fromOffset(12, 6)
+					button.Icon.Size = UDim2.new(1, -24, 0, tileSize)
+					button.Caption.Position = UDim2.fromOffset(8, tileSize + 10)
+					button.Caption.Size = UDim2.new(1, -16, 0, 18)
+					button.Meta.Position = UDim2.fromOffset(8, tileSize + 28)
+					button.Meta.Size = UDim2.new(1, -16, 0, 18)
+				elseif options then
+					options.Layout(button)
+				else
+					button.Icon.Position = UDim2.fromOffset(8, 7)
+					button.Icon.Size = UDim2.fromOffset(16, 16)
+					button.Caption.Position = UDim2.fromOffset(32, 0)
+					button.Caption.Size = UDim2.new(0.57, -36, 1, 0)
+					button.Meta.Position = UDim2.new(0.57, 0, 0, 0)
+					button.Meta.Size = UDim2.new(0.43, -8, 1, 0)
+				end
 				if item then
 					render(button, item, grid)
 				end
@@ -139,6 +194,20 @@ local function CreateModule()
 				grid = value
 				list.CanvasPosition = Vector2.new(0, 0)
 				paint(true)
+			end,
+			ResizeColumns = function(): ()
+				if grid or not options then return end
+				for slot = 1, lastCount or 0 do options.Layout(pool[slot]) end
+			end,
+			SetTileSize = function(_: any, value: number): ()
+				if value == tileSize then return end
+				local width = math.max(1, list.AbsoluteSize.X - 6)
+				local columns, height = Dimensions(width)
+				local first = (list.CanvasPosition.Y // height) * columns
+				tileSize = value
+				local count, size = Dimensions(width)
+				paint(true)
+				list.CanvasPosition = Vector2.new(0, math.min((first // count) * size, math.max(0, lastCanvasHeight - list.AbsoluteSize.Y)))
 			end,
 			Paint = function()
 				paint(true)

@@ -168,6 +168,25 @@ do
 	)
 	assert(uiChecks == 4, "every pick path applies the shared UI ownership guard")
 	dexUIHit = false
+	do
+		local previousShift, previousCtrl = keys.LeftShift, keys.LeftControl
+		visible.Transparency, visible.LocalTransparencyModifier = 0, 0
+		workspace.Raycast = function(): { Instance: Instance }
+			return { Instance = visible }
+		end
+		keys.LeftShift = true
+		assert(Explorer.PickWorld() and #Explorer.Selection.List == 2 and Explorer.Selection.Map[registry[visible]])
+		keys.LeftShift, keys.LeftControl = false, true
+		assert(Explorer.PickWorld() and #Explorer.Selection.List == 1 and Explorer.Selection.Map[registry[child]])
+		assert(Explorer.PickWorld() and #Explorer.Selection.List == 2, "Ctrl-click adds an unselected part")
+		keys.LeftShift, keys.LeftControl = true, false
+		assert(Explorer.PickWorld() and #Explorer.Selection.List == 1 and Explorer.Selection.Map[registry[child]])
+		keys.LeftShift, keys.LeftControl = previousShift, previousCtrl
+		local before = Explorer.Selection.List
+		assert(Explorer.PickWorld(nil, function(hit: Instance): boolean
+			return hit == visible
+		end) and Explorer.Selection.List == before, "alignment picks a member without replacing the selection")
+	end
 	workspace.Raycast = function()
 		return nil
 	end

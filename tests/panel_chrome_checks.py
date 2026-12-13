@@ -15,7 +15,7 @@ Instance.new("UICorner",field)
 local box=Instance.new("TextBox",field) box.Name="SearchBox" box.Text=""
 local reset=Instance.new("TextButton",field) reset.Name="Reset"
 local icon=Instance.new("ImageLabel",reset) icon.Name="ImageLabel"
-local window={IsVisible=function() return true end}
+local window={IsVisible=function() return true end,OnDeactivate=signal()}
 local Properties={GuiElems={ToolBar=toolbar},InitObjectPicker=function() end,Update=function() end,Refresh=function() end}
 """+prefix+search+"""
 Properties.InitSearch()

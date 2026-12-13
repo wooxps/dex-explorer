@@ -101,7 +101,15 @@ local function CreateModule()
 			entry.Dirty.Position = UDim2.new(0, right + metrics.AccessoryGap, 0.5, -metrics.Modified / 2)
 			entry.Width = width
 			entry.Title = doc.title
-			entry.Label.Text = doc.title
+			entry.Preview = doc.preview
+			entry.Label.RichText = doc.preview == true
+			if doc.preview then
+				local title = string.gsub(doc.title, "&", "&amp;")
+				title = string.gsub(string.gsub(title, "<", "&lt;"), ">", "&gt;")
+				entry.Label.Text = "<i>" .. title .. "</i>"
+			else
+				entry.Label.Text = doc.title
+			end
 		end
 		local function clampScroll()
 			if adjusting then
@@ -211,10 +219,13 @@ local function CreateModule()
 			end
 			select.InputBegan:Connect(beginPress)
 			close.InputBegan:Connect(beginPress)
-			select.MouseButton1Click:Connect(function()
-				if not consumePress() and self.Active ~= doc then
-					callbacks.Select(doc)
-				end
+			local lastClick
+			select.MouseButton1Click:Connect(function(): ()
+				if consumePress() then return end
+				local now = os.clock()
+				if doc.preview and callbacks.Keep and lastClick and now - lastClick < 0.4 then callbacks.Keep(doc) end
+				lastClick = now
+				if self.Active ~= doc then callbacks.Select(doc) end
 			end)
 			close.MouseButton1Click:Connect(function()
 				if not consumePress() then callbacks.Close(doc) end
@@ -257,6 +268,7 @@ local function CreateModule()
 					and Main.GetStudioAsset("class/" .. (doc.script and doc.script.ClassName or "LocalScript"))
 				) or ""
 				local changed = entry.Title ~= doc.title
+					or entry.Preview ~= doc.preview
 					or entry.Icon.Image ~= image
 					or entry.MeasuredFont ~= entry.Label.Font
 					or entry.MeasuredSize ~= entry.Label.TextSize

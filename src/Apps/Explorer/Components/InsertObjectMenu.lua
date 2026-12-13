@@ -26,37 +26,111 @@ local function Main()
 			HighlightColor = Settings.Theme.ButtonHover,
 		})
 
-		local function insert(className)
-			local target = options.GetTarget()
-			local targets = if target then { target } else table.clone(options.GetSelection())
-			return Apps.InsertionService.Insert(className, targets, {
+		local preferences = Settings.Explorer
+		local catalog, frequency = {}, {}
+		local function insert(className: string): { Instance }
+			local target = options.GetTarget() or options.GetSelection()[1]
+			if not target or target.Del then return {} end
+			local created = Apps.InsertionService.Insert(className, { target }, {
 				DefaultProperties = options.DefaultProperties,
 				GetName = options.GetName,
 				Reveal = options.Reveal,
+				Select = if preferences.SelectOnInsertion then options.Select else nil,
 			})
+			if #created > 0 then
+				local parent = target.Obj.ClassName
+				local counts = frequency[parent] or {}
+				counts[className] = (counts[className] or 0) + 1
+				frequency[parent] = counts
+			end
+			return created
 		end
 
 		local iconData = options.GetIconData()
-		local lastCategory
-		for _, entry in ipairs(Apps.ReflectionService.GetCreatableClasses()) do
+		for _, entry in Apps.ReflectionService.GetCreatableClasses() do
 			local class, category = entry[1], entry[2]
-			if category ~= lastCategory then
-				menu:AddDivider(category)
-				lastCategory = category
-			end
-
 			local metadata = RMD.Classes[class.Name]
 			local icon = metadata and tonumber(metadata.ExplorerImageIndex) or 0
-			if iconData then
-				icon = iconData.Icons[class.Name] or iconData.Icons.Placeholder
-			end
-			menu:Add({
+			if iconData then icon = iconData.Icons[class.Name] or iconData.Icons.Placeholder end
+			table.insert(catalog, {
 				Name = class.Name,
+				ClassName = class.Name,
+				Category = category,
 				Description = Apps.ReflectionService.GetSummary(class.Name),
 				IconMap = options.ClassIcons,
 				Icon = icon,
 				OnClick = insert,
 			})
+		end
+
+		local function Suggestions(parent: Instance): { string }
+			if parent:IsA("BasePart") then
+				return { "Attachment", "Decal", "Texture", "SurfaceGui", "PointLight", "ParticleEmitter", "WeldConstraint", "Sound", "Script" }
+			elseif parent:IsA("GuiObject") or parent:IsA("LayerCollector") then
+				return { "Frame", "TextLabel", "TextButton", "ImageLabel", "ImageButton", "ScrollingFrame", "TextBox", "UIListLayout", "UIPadding", "UICorner", "UIStroke", "LocalScript" }
+			elseif parent:IsA("Attachment") then
+				return { "ParticleEmitter", "PointLight", "Trail", "Beam", "Sound" }
+			elseif parent:IsA("StarterGui") or parent:IsA("PlayerGui") then
+				return { "ScreenGui", "LocalScript", "Folder" }
+			elseif parent:IsA("ServerScriptService") then
+				return { "Script", "ModuleScript", "Folder" }
+			elseif parent:IsA("Model") or parent:IsA("Workspace") then
+				return { "Part", "Model", "Folder", "MeshPart", "Script", "Configuration" }
+			end
+			return { "Folder", "ModuleScript", "Configuration" }
+		end
+
+		local function Populate(parent: Instance?, expanded: boolean): ()
+			menu:Clear()
+			local suggested = if parent then Suggestions(parent) else {}
+			local counts = if parent then frequency[parent.ClassName] or {} else {}
+			local frequent, recommended, remaining = {}, {}, {}
+			for _, item in catalog do
+				if counts[item.Name] then
+					table.insert(frequent, item)
+				elseif table.find(suggested, item.Name) then
+					table.insert(recommended, item)
+				else
+					table.insert(remaining, item)
+				end
+			end
+			table.sort(frequent, function(a: any, b: any): boolean
+				if counts[a.Name] == counts[b.Name] then return a.Name < b.Name end
+				return counts[a.Name] > counts[b.Name]
+			end)
+			local function Section(name: string, rows: { any }): ()
+				if #rows == 0 then return end
+				if #menu.Items == 0 then
+					table.insert(menu.Items, { Divider = true, Text = name })
+				else
+					menu:AddDivider(name)
+				end
+				for _, row in rows do menu:Add(row) end
+			end
+			Section("Frequently Used", frequent)
+			Section("Recommended", recommended)
+			if not expanded and #menu.Items > 0 and #remaining > 0 then
+				menu:Add({ Name = "See All", NoHide = true, OnClick = function(): ()
+					Populate(parent, true)
+					menu:Refresh()
+				end })
+				return
+			end
+			local lastCategory
+			for _, item in remaining do
+				if item.Category ~= lastCategory then
+					menu:AddDivider(item.Category)
+					lastCategory = item.Category
+				end
+				menu:Add(item)
+			end
+		end
+		Populate(nil, true)
+		local show = menu.Show
+		function menu:Show(x: number?, y: number?): ()
+			local target = options.GetTarget() or options.GetSelection()[1]
+			Populate(target and target.Obj, preferences.RecommendedOnly ~= true)
+			show(self, x, y)
 		end
 
 		local hide = menu.Hide

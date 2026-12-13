@@ -88,7 +88,7 @@ local function Main()
 		return tostring(value)
 	end
 
-	function Service.DescribeForClipboard(object)
+	function Service.DescribeForClipboard(object: Instance, _typed: { [string]: any }?): { [string]: any }
 		local className = object.ClassName
 		local result = { ClassName = className }
 		if object.Name ~= className then result.Name = object.Name end
@@ -114,6 +114,7 @@ local function Main()
 				result["$" .. key] = value
 			else
 				result["$" .. key] = clipboardValue(value)
+				if _typed and kind ~= "string" then _typed[key] = value end
 			end
 		end
 		for _, tag in ipairs(object:GetTags()) do result["." .. tag] = true end
@@ -169,14 +170,24 @@ local function Main()
 		return Apps.PropertyValueCodec.Parse(kind, text)
 	end
 
-	function Service.ApplyClipboard(object, row)
+	function Service.ApplyClipboard(object: Instance, row: { [string]: any }, _typed: { [string]: any }?): ()
 		for key, value in pairs(row) do
 			if type(key) ~= "string" or type(value) == "table" then continue end
 			local prefix, name = key:sub(1, 1), key:sub(2)
 			if prefix == "$" or prefix == "." then
 				if name == "" or name:sub(1, 3) == "RBX" then continue end
 				if prefix == "$" then
-					pcall(Apps.History.Attribute, object, name, value)
+					local typed = _typed and _typed[name]
+					if typed ~= nil then
+						value = typed
+					elseif type(value) == "string" then
+						local current = object:GetAttribute(name)
+						if current ~= nil and type(current) ~= "string" then
+							(warn or print)("Skipped text for typed attribute " .. name)
+							continue
+						end
+					end
+					Apps.History.Attribute(object, name, value)
 				elseif type(value) == "boolean" then
 					pcall(Apps.History.Tag, object, name, value)
 				end

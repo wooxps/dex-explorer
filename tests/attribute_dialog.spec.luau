@@ -29,6 +29,11 @@ do
 	typeName("Existing").FocusLost:Fire(true)
 	assert(#writes==0 and find("Attribute already exists."), "a false value on another selected object is protected")
 	Properties.AttributeTypeChooser:SetSelected("number")
+	local save = Properties.SetProp
+	Properties.SetProp = function(): () error("Write failed on Part", 0) end
+	typeName("Health").FocusLost:Fire(true)
+	assert(Properties.AttributeDialog and find("Write failed on Part") and find("NameBox").Text == "Health")
+	Properties.SetProp = save
 	typeName("Health").FocusLost:Fire(true)
 	assert(#writes==1 and writes[1][1].AttributeName=="Health" and writes[1][2]==0)
 	assert(Properties.AttributeTypeChooser.Context.Hidden and not Properties.AttributeTypeChooser.Gui.Parent)

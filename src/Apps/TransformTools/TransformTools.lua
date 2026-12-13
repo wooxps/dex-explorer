@@ -25,6 +25,7 @@ local function CreateModule()
 	local roots = {}
 	local selectionConnections = {}
 	local drag, hover
+	local pickAnchor: ((Instance) -> boolean)?
 	local buttons, buttonHovers = {}, {}
 	local destroyed = false
 	local toolbarDrag
@@ -118,8 +119,11 @@ local function CreateModule()
 		local r = camera:ScreenPointToRay(position.X, position.Y)
 		return r.Origin, r.Direction.Unit
 	end
+	local function snappingEnabled(): boolean
+		return Tools.Snapping ~= (Lib.IsShiftDown() == true)
+	end
 	local function snapped(value, step)
-		local enabled = Tools.Snapping and not Lib.IsShiftDown() and (not Tools.EditingPivot or Tools.Tool == "Rotate")
+		local enabled = snappingEnabled() and (not Tools.EditingPivot or Tools.Tool == "Rotate")
 		return enabled and Apps.TransformSession.Snap(value, step) or value
 	end
 	local function releaseConnections()
@@ -215,6 +219,43 @@ local function CreateModule()
 			refresh()
 		end
 	end
+	local function snapFilter(): OverlapParams
+		local excluded = table.clone(roots)
+		local character = service.Players.LocalPlayer.Character
+		if character then table.insert(excluded, character) end
+		for root in Main.SelectionGeometryRoots or {} do table.insert(excluded, root) end
+		local params = OverlapParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = excluded
+		params.MaxParts = 32
+		return params
+	end
+	local function snapFace(value: number, half: number, radius: number): number
+		if math.abs(math.abs(value) - half) > radius then return value end
+		return if value < 0 then -half else half
+	end
+	local function nearbySurface(point: Vector3, radius: number, filter: OverlapParams): Vector3?
+		local closest, distance = nil, radius
+		for _, part in workspace:GetPartBoundsInRadius(point, radius, filter) do
+			if part.Transparency >= 1 or part.LocalTransparencyModifier >= 1 then continue end
+			local candidate
+			if part:IsA("Part") and part.Shape == Enum.PartType.Block then
+				local pose, half = part.CFrame, part.Size * 0.5
+				local p = pose:PointToObjectSpace(point)
+				local x = snapFace(p.X, half.X, radius)
+				local y = snapFace(p.Y, half.Y, radius)
+				local z = snapFace(p.Z, half.Z, radius)
+				if x == p.X and y == p.Y and z == p.Z then continue end
+				candidate = pose * Vector3.new(x, y, z)
+			else
+				candidate = part:GetClosestPointOnSurface(point)
+				if candidate == point then continue end
+			end
+			local separation = (point - candidate).Magnitude
+			if separation <= distance then closest, distance = candidate, separation end
+		end
+		return closest
+	end
 	local function beginDrag(handle, position)
 		if gestureActive() or guiActive() or toolbarDrag or not handle or #roots == 0 then
 			return false
@@ -229,9 +270,7 @@ local function CreateModule()
 		end
 		local ok, session, problem
 		if Tools.EditingPivot then
-			ok, session, problem = pcall(Apps.TransformSession.BeginPivot, roots, function()
-				return Tools.Snapping and not Lib.IsShiftDown()
-			end)
+			ok, session, problem = pcall(Apps.TransformSession.BeginPivot, roots, snappingEnabled)
 		else
 			ok, session, problem = pcall(Apps.TransformSession.Begin, roots, Tools.Tool, pivot or box, size)
 		end
@@ -278,6 +317,12 @@ local function CreateModule()
 			Camera = camera,
 		}
 		drag.Selection = table.clone(Apps.Explorer.Selection.List)
+		if handle.Id == "Free" and not Tools.EditingPivot then
+			local depth = (center - camera.CFrame.Position):Dot(camera.CFrame.LookVector)
+			local unitsPerPixel = 2 * depth * math.tan(math.rad(camera.FieldOfView) * 0.5) / camera.ViewportSize.Y
+			drag.SnapRadius = math.clamp(7 * unitsPerPixel, 0.01, 1)
+			drag.SnapFilter = snapFilter()
+		end
 		if handle.Kind == "Rotate" then
 			handle.DragStart = (start - center).Unit
 			handle.DragAngle = 0
@@ -399,21 +444,23 @@ local function CreateModule()
 				values[h.Axis] = 0
 				delta = current.Box:VectorToWorldSpace(Vector3.new(values[1], values[2], values[3]))
 			else
-				local cf = current.Camera.CFrame
-				local right = snapped((hit - current.Start):Dot(cf.RightVector), Tools.MoveSnap)
-				local up = snapped((hit - current.Start):Dot(cf.UpVector), Tools.MoveSnap)
-				delta = cf.RightVector * right + cf.UpVector * up
+				local cf, offset = current.Camera.CFrame, hit - current.Start
+				local surface
+				if current.SnapFilter and offset.Magnitude > 1e-5 then
+					surface = nearbySurface(current.Center + offset, current.SnapRadius, current.SnapFilter)
+				end
+				if surface then
+					delta = surface - current.Center
+				else
+					local right = snapped(offset:Dot(cf.RightVector), Tools.MoveSnap)
+					local up = snapped(offset:Dot(cf.UpVector), Tools.MoveSnap)
+					delta = cf.RightVector * right + cf.UpVector * up
+				end
 			end
 			checked(current.Session:Move(delta))
 			setReadout(string.format("%.3f", delta.Magnitude))
 		end
 		boundsDirty = true
-	end
-	local function pickWorld(position)
-		if overUI(position) then
-			return false
-		end
-		return Apps.Explorer.PickWorld(position)
 	end
 	function Tools.CapturesPointer(x, y)
 		if Apps.GuiTransformTools and Apps.GuiTransformTools.CapturesPointer(x, y) then
@@ -424,14 +471,14 @@ local function CreateModule()
 		end
 		return Tools.Dragging
 			or toolbarDrag ~= nil
-			or (Tools.Enabled and (Tools.Tool ~= "Select" or Tools.WorldSelection) and not overUI(Vector2.new(x, y)))
+			or (Tools.Enabled and (Tools.Tool ~= "Select" or Tools.WorldSelection or pickAnchor ~= nil) and not overUI(Vector2.new(x, y)))
 	end
 	local function clearHotspots()
 		if hotspotFolder then hotspotFolder:Destroy() end
 		hotspotFolder, hotspotBox, hotspotSize = nil, nil, nil
 	end
 	local function drawHotspots()
-		if not Tools.EditingPivot or not Tools.Snapping or Lib.IsShiftDown() then
+		if not Tools.EditingPivot or not snappingEnabled() then
 			if hotspotFolder then clearHotspots() end
 			return
 		end
@@ -483,7 +530,7 @@ local function CreateModule()
 			return
 		end
 		local pose = Tools.Tool == "Scale" and box or pivot or box
-		local tickDegrees = Tools.Snapping and not Lib.IsShiftDown() and Tools.RotateSnap or nil
+		local tickDegrees = Tools.Tool == "Rotate" and snappingEnabled() and Tools.RotateSnap or nil
 		local changed = pose ~= lastPivot
 			or size ~= lastSize
 			or camera.CFrame ~= lastCamera
@@ -733,7 +780,7 @@ local function CreateModule()
 		end
 	end
 	function Tools.SetSpace(space)
-		if gestureActive() or guiActive() then
+		if gestureActive() or guiActive() or Tools.Tool == "Scale" then
 			return
 		end
 		finish(true)
@@ -803,7 +850,9 @@ local function CreateModule()
 		if options then
 			local isGui = guiActive()
 			for _, key in ipairs({ "MoveSnap", "ScaleSnap", "RotateSnap" }) do
-				options[key].Text = tostring(isGui and Apps.GuiTransformTools[key] or Tools[key])
+				if input:GetFocusedTextBox() ~= options[key] then
+					options[key].Text = tostring(if isGui then Apps.GuiTransformTools[key] else Tools[key])
+				end
 				if key ~= "RotateSnap" then
 					options[key .. "Unit"].Text = isGui and "px" or "studs"
 				end
@@ -840,9 +889,14 @@ local function CreateModule()
 			planes[axis] = node("BoxHandleAdornment",{Parent=d.gui, Adornee=workspace.Terrain,
 				Color3=Color3.fromRGB(255,153,48),Transparency=0.68,AlwaysOnTop=true,ZIndex=1,Visible=false})
 		end
-		local function preview()
-			local _, basis, dest, low, high = Apps.TransformSession.AlignPlan(roots,config.Mode,config.Space,config.Relative,axesOn)
-			activeBox.Adornee = if basis and config.Relative == "Active Object" then roots[#roots] else nil
+		local anchor: Instance?
+		local function activeIndex(): number
+			return if anchor and config.Relative == "Active Object" then table.find(roots, anchor) or #roots else #roots
+		end
+		local function preview(): ()
+			local index = activeIndex()
+			local _, basis, dest, low, high = Apps.TransformSession.AlignPlan(roots,config.Mode,config.Space,config.Relative,axesOn,index)
+			activeBox.Adornee = if basis and config.Relative == "Active Object" then roots[index] else nil
 			for axis, plane in planes do
 				plane.Visible = basis ~= nil and axesOn[axis]
 				if not plane.Visible then continue end
@@ -852,17 +906,33 @@ local function CreateModule()
 				plane.CFrame = workspace.Terrain.CFrame:ToObjectSpace(basis*CFrame.new(center))
 			end
 		end
+		local function chooseAnchor(hit: Instance): boolean
+			for _, root in roots do
+				if hit == root or hit:IsDescendantOf(root) then
+					anchor = root
+					preview()
+					return true
+				end
+			end
+			return Tools.WorldSelection and Apps.Explorer.SelectObject(hit) or false
+		end
 		update = function()
+			pickAnchor = if config.Relative == "Active Object" and #roots >= 2 then chooseAnchor else nil
 			for _, paint in colors do paint() end
 			preview()
 			d.setPrimary("Align",if #roots >= 2 and (axesOn.X or axesOn.Y or axesOn.Z) then function()
-				Apps.TransformSession.ApplyAlign(roots,config.Mode,config.Space,config.Relative,axesOn)
+				Apps.TransformSession.ApplyAlign(roots,config.Mode,config.Space,config.Relative,axesOn,activeIndex())
 				boundsDirty = true
 				preview()
 			end else nil)
 		end
 		update()
-		local selected = Apps.Explorer.Selection.Changed:Connect(function() task.defer(function() if d.isOpen() then update() end end) end)
+		local selected = Apps.Explorer.Selection.Changed:Connect(function(): ()
+			anchor = nil
+			task.defer(function(): ()
+				if d.isOpen() then update() end
+			end)
+		end)
 		local clock = 0
 		local connection = service.RunService.Heartbeat:Connect(function(dt)
 			clock += dt
@@ -871,7 +941,51 @@ local function CreateModule()
 				preview()
 			end
 		end)
-		d.onClose = function() connection:Disconnect() selected:Disconnect() end
+		d.onClose = function(): ()
+			pickAnchor = nil
+			connection:Disconnect()
+			selected:Disconnect()
+		end
+	end
+	local toolKeys = table.freeze({
+		[Enum.KeyCode.One] = "Select",
+		[Enum.KeyCode.Two] = "Move",
+		[Enum.KeyCode.Three] = "Scale",
+		[Enum.KeyCode.Four] = "Rotate",
+	})
+	local function shortcutFor(key: Enum.KeyCode): string?
+		local ctrl, shift, alt = Lib.IsCtrlDown(), Lib.IsShiftDown(), altDown()
+		if not ctrl and not shift and not alt then return toolKeys[key] end
+		if guiActive() then return nil end
+		if shift and not ctrl and not alt and key == Enum.KeyCode.Two then
+			return if Tools.Tool == "Scale" then "ScaleSnap" else "MoveSnap"
+		elseif alt and not ctrl and not shift and key == Enum.KeyCode.R then
+			return "RotateSnap"
+		elseif ctrl and not shift and not alt then
+			if key == Enum.KeyCode.L and Tools.Tool ~= "Scale" then return "Space" end
+			if key == Enum.KeyCode.T then return "Tilt" end
+			if key == Enum.KeyCode.R then return "Turn" end
+		end
+		return nil
+	end
+	local function quarterTurn(axis: number): ()
+		local _, size, pivot = Apps.TransformSession.Bounds(roots, Tools.Space)
+		local session, problem = Apps.TransformSession.Begin(roots, "Rotate", pivot, size)
+		assert(session, problem)
+		checked(session:Rotate(worldAxis(pivot, axis), math.pi * 0.5))
+		checked(session:Commit())
+		boundsDirty = true
+	end
+	local function focusIncrement(key: string): ()
+		options.Visible = true
+		positionOptions()
+		task.defer(function(): ()
+			if destroyed or not bar.Visible or not options.Visible or guiActive() or input:GetFocusedTextBox() then return end
+			local box = options[key]
+			box:CaptureFocus()
+			box.CursorPosition = #box.Text + 1
+			box.SelectionStart = 1
+		end)
 	end
 	function Tools.Init()
 		if gui then
@@ -959,9 +1073,7 @@ local function CreateModule()
 			BackgroundColor3 = Settings.Theme.Outline2,
 		})
 		buttons.Space = makeButton(bar, "Space", "Local", 144, 52, function()
-			if Tools.Tool ~= "Scale" then
-				Tools.SetSpace(Tools.Space == "Local" and "World" or "Local")
-			end
+			Tools.SetSpace(Tools.Space == "Local" and "World" or "Local")
 		end)
 		Lib.StudioTooltip(buttons.Space, function()
 			if guiActive() then
@@ -969,7 +1081,7 @@ local function CreateModule()
 				return (caps and (caps.MoveReason or caps.ScaleReason))
 					or "Screen UI coordinates. Shift locks movement or aspect ratio. Ctrl resizes from the center; Ctrl+Shift does both."
 			end
-			return "Local / World (Ctrl+L)"
+			return if Tools.Tool == "Scale" then "Scale uses local axes" else "Local / World (Ctrl+L)"
 		end)
 		buttons.Snap = makeButton(bar, "Snap", "Snap", 202, 44, function()
 			if guiActive() then
@@ -981,7 +1093,7 @@ local function CreateModule()
 		end)
 		Lib.StudioTooltip(buttons.Snap, function()
 			return guiActive() and "Snap to UI edges, centers and pixel increments"
-				or "Snap to increments; hold Shift to temporarily disable snapping"
+				or "Hold Shift to temporarily toggle snapping"
 		end)
 		buttons.Options = makeButton(bar, "Options", "…", 250, 30, function()
 			if not gestureActive() then
@@ -1192,16 +1304,17 @@ local function CreateModule()
 				and (#roots > 0 or guiActive())
 				and (Main.GameInputLocked or Tools.WorldSelection or guiActive())
 			then
-				local shortcuts = {
-					[Enum.KeyCode.One] = "Select",
-					[Enum.KeyCode.Two] = "Move",
-					[Enum.KeyCode.Three] = "Scale",
-					[Enum.KeyCode.Four] = "Rotate",
-				}
-				if shortcuts[key] and not Lib.IsCtrlDown() then
-					Tools.SetTool(shortcuts[key])
-				elseif key == Enum.KeyCode.L and Lib.IsCtrlDown() then
-					Tools.SetSpace(Tools.Space == "Local" and "World" or "Local")
+				local command = shortcutFor(key)
+				if not command then return end
+				if command == "Space" then
+					Tools.SetSpace(if Tools.Space == "Local" then "World" else "Local")
+				elseif command == "Tilt" or command == "Turn" then
+					local ok, problem = pcall(quarterTurn, if command == "Tilt" then 1 else 2)
+					if not ok then report(problem) end
+				elseif command == "MoveSnap" or command == "ScaleSnap" or command == "RotateSnap" then
+					focusIncrement(command)
+				else
+					Tools.SetTool(command)
 				end
 			elseif
 				not guiActive()
@@ -1209,11 +1322,16 @@ local function CreateModule()
 				and not processed
 			then
 				local position = point(event.Position)
-				if not overUI(position) and (Tools.Tool ~= "Select" or Tools.WorldSelection) then
+				if not overUI(position) and (Tools.Tool ~= "Select" or Tools.WorldSelection or pickAnchor) then
+					local modified = Lib.IsShiftDown() or Lib.IsCtrlDown()
+					if pickAnchor and not modified then
+						Apps.Explorer.PickWorld(position, pickAnchor)
+						return
+					end
 					local handle = gizmo:HitTest(workspace.CurrentCamera, position)
 					if not beginDrag(handle, position) and Tools.WorldSelection then
-						local picked = pickWorld(position)
-						if picked and Tools.Tool == "Move" and not Lib.IsShiftDown() then
+						local picked = Apps.Explorer.PickWorld(position)
+						if picked and Tools.Tool == "Move" and not modified then
 							beginDrag({ Id = "CursorMove", Kind = "Free" }, position)
 						end
 					end
@@ -1235,6 +1353,7 @@ local function CreateModule()
 					state == Enum.UserInputState.Begin
 					and Tools.Enabled
 					and Tools.Tool ~= "Select"
+					and (not pickAnchor or Lib.IsShiftDown() or Lib.IsCtrlDown())
 					and not input:GetFocusedTextBox()
 				then
 					local position = point(event.Position)
@@ -1263,14 +1382,7 @@ local function CreateModule()
 					then
 						return Enum.ContextActionResult.Pass
 					end
-					local key = event.KeyCode
-					if key == Enum.KeyCode.L and not Lib.IsCtrlDown() then
-						return Enum.ContextActionResult.Pass
-					end
-					if key ~= Enum.KeyCode.L and Lib.IsCtrlDown() then
-						return Enum.ContextActionResult.Pass
-					end
-					return Enum.ContextActionResult.Sink
+					return if shortcutFor(event.KeyCode) then Enum.ContextActionResult.Sink else Enum.ContextActionResult.Pass
 				end,
 				false,
 				(Main.InputLockPriority or 10000000) + 1,
@@ -1278,6 +1390,8 @@ local function CreateModule()
 				Enum.KeyCode.Two,
 				Enum.KeyCode.Three,
 				Enum.KeyCode.Four,
+				Enum.KeyCode.T,
+				Enum.KeyCode.R,
 				Enum.KeyCode.L
 			)
 		end)

@@ -364,8 +364,12 @@ end
 local function exportComplete(path, details, format)
 	local d = Apps.StudioPopup.Open("Export Complete", if details then 218 else 180)
 	if d.sprite then d.sprite(d.panel,"Information",24,53,32,32,50) end
-	d.label(d.panel,(format or "glTF") .. " exported",if d.sprite then 66 else 24,48,410,24,15,true)
-	local file = d.label(d.panel,path,if d.sprite then 66 else 24,75,420,22,14)
+	local clean = not format and not details
+	local heading = if clean then "Export successful" elseif format then format .. " exported" else "Export completed with omissions"
+	local left = if d.sprite then 66 else 24
+	d.label(d.panel,heading,left,48,410,24,15,true)
+	if clean then d.label(d.panel,"You may safely close the exporter",left,75,420,22,14) end
+	local file = d.label(d.panel,path,left,if clean then 99 else 75,420,22,if clean then 12 else 14)
 	file.TextTruncate = Enum.TextTruncate.AtEnd
 	if details then
 		local note = d.label(d.panel,details,24,100,472,50,13)

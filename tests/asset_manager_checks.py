@@ -238,11 +238,83 @@ for _,row in ipairs(assets:GetChildren()) do
   else assert(not inspector.Volume.Visible and not inspector.RigPicker.Visible) end
  end
 end
+local menu, copied
+Apps.ContextMenu={new=function()
+ menu=Lib.ContextMenu.new()
+ menu.Destroy=menu.Hide
+ return menu
+end}
+env.setclipboard=function(value) copied=value end
+do
+ local header=browser.Columns
+ local input=services.UserInputService
+ local function pointer(kind,x) return {UserInputType=Enum.UserInputType[kind],Position=vector.create(x,10,0)} end
+ local before=first.Caption.Size.X.Scale
+ local mouse=pointer("MouseButton1",header.NameDivider.AbsolutePosition.X)
+ header.NameDivider.InputBegan:Fire(mouse)
+ input.InputChanged:Fire(pointer("Touch",mouse.Position.X+20))
+ assert(first.Caption.Size.X.Scale==before)
+ input.InputChanged:Fire(pointer("MouseMovement",mouse.Position.X+20))
+ local after=first.Caption.Size.X.Scale
+ assert(after>before and after==header:FindFirstChild("Name").Size.X.Scale)
+ assert(first.Meta.Position.X.Scale==header.ID.Position.X.Scale)
+ input.InputEnded:Fire(pointer("MouseButton1",mouse.Position.X))
+ input.InputChanged:Fire(pointer("MouseMovement",mouse.Position.X-20))
+ assert(first.Caption.Size.X.Scale==after)
+ header:FindFirstChild("Name").MouseButton2Click:Fire(50,60)
+ assert(menu.Shown and #menu.Items==3 and menu.Items[2].Name=="Asset ID")
+ menu.Items[2].OnClick()
+ assert(not first.Meta.Visible and first.Uses.Visible and first.Caption.Visible)
+ header.References.TouchLongPress:Fire({Vector2.new(10,12)},Enum.UserInputState.Begin)
+ assert(menu.Items[2].Checked==false)
+ menu.Items[2].OnClick()
+ assert(first.Meta.Visible and first.Meta.Position.X.Scale>first.Uses.Position.X.Scale,"restored columns append on the right")
+ local target=first.Meta.Text
+ first.MouseButton2Click:Fire(14,22)
+ assert(menu.Items[1].Name=="Copy Asset ID" and menu.X==14 and menu.Y==22)
+ menu.Items[1].OnClick()
+ assert(copied==target,"row actions apply to their bound record")
+ menu.Items[2].OnClick()
+ assert(copied=="https://www.roblox.com/library/"..target)
+ local previous=shown
+ first.InputBegan:Fire(pointer("Touch",7))
+ first.TouchLongPress:Fire({Vector2.new(9,13)},Enum.UserInputState.Begin)
+ assert(menu.X==9 and menu.Y==13)
+ first.Activated:Fire()
+ assert(shown==previous,"holding does not activate the preview on touch release")
+ print("PASS: list column resizing, visibility and order, contextual copy, long press without preview activation")
+end
 local scheduler=task.spawn
 task.spawn=function() error("view mode must not restart a full asset query") end
 for _,child in ipairs(root:FindFirstChild("Toolbar"):GetChildren()) do if child.ClassName=="TextButton" and child.Name=="ViewMode" then child.Activated:Fire() end end
-task.spawn=scheduler
 assert(first.Icon.Size.Y.Offset==96,"grid mode recycles existing rows as tiles")
+do
+ local slider=browser.TileSize.Slider
+ assert(browser.TileSize.Visible and not browser.Columns.Visible)
+ local x=slider.AbsolutePosition.X
+ local input=services.UserInputService
+ local touch={UserInputType=Enum.UserInputType.Touch,Position=vector.create(x,20,0)}
+ slider.InputBegan:Fire(touch)
+ assert(first.Icon.Size.Y.Offset==64 and not first.Uses.Visible,"slider shrinks grid tiles")
+ touch.Position=vector.create(x+slider.AbsoluteSize.X,20,0)
+ input.InputChanged:Fire(touch)
+ assert(first.Icon.Size.Y.Offset==192 and first.Size.Y.Offset==240,"touch owns grid slider")
+ input.WindowFocusReleased:Fire()
+ touch.Position=vector.create(x,20,0)
+ input.InputChanged:Fire(touch)
+ assert(first.Icon.Size.Y.Offset==192,"focus loss cancels sizing")
+ touch.Position=vector.create(x+slider.AbsoluteSize.X/4,20,0)
+ slider.InputBegan:Fire(touch)
+ input.InputEnded:Fire(touch)
+ assert(first.Icon.Size.Y.Offset==96)
+ first.MouseButton2Click:Fire(25,29)
+ menu.Items[1].OnClick()
+ assert(copied==first.Meta.Text:match("^%d+"),"grid rows use the current binding")
+ root.Toolbar.ViewMode.Activated:Fire()
+ assert(first.Uses.Visible and first.Meta.Position.X.Scale>first.Uses.Position.X.Scale)
+ root.Toolbar.ViewMode.Activated:Fire()
+end
+task.spawn=scheduler
 local animationRow
 for _,row in ipairs(assets:GetChildren()) do if row.ClassName=="TextButton" and row.Visible and row.Caption.Text==anim.Name then animationRow=row break end end
 assert(animationRow).Activated:Fire()
@@ -362,6 +434,15 @@ list:Set({12,13})
 assert(recycled.CanvasPosition.Y==0 and firstRow.Visible,"shrinking a scrolled list immediately shows the remaining items")
 firstRow.Activated:Fire() assert(picked==12,"clamped rows point to current items")
 list:SetGrid(true) assert(#recycled:GetChildren()<30)
+list:Set(many)
+recycled.CanvasPosition=Vector2.new(0,146*100)
+recycled:GetPropertyChangedSignal("CanvasPosition"):Fire()
+firstRow.Activated:Fire()
+assert(picked==301)
+list:SetTileSize(64)
+recycled:GetPropertyChangedSignal("CanvasPosition"):Fire()
+firstRow.Activated:Fire()
+assert(picked==301 and #recycled:GetChildren()<30,"grid zoom preserves first visible asset with a bounded row pool")
 list:Set({}) for _,row in ipairs(recycled:GetChildren()) do assert(not row.Visible) end
 print("PASS: asset deduplication, shared-object names, reference invalidation, cancellation, download formats/denials/host confinement and preview teardown")
 ''')

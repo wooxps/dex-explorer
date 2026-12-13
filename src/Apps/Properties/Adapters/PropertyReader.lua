@@ -27,6 +27,11 @@ end
 local function Main()
 	local PropertyReader = {}
 
+	function PropertyReader.Orientation(value: CFrame): Vector3
+		local x, y, z = value:ToOrientation()
+		return Vector3.new(math.deg(x), math.deg(y), math.deg(z))
+	end
+
 	function PropertyReader.Create(options)
 		local typeNames = options.TypeNames
 		local readProperty = options.ReadProperty or function(object, name)
@@ -73,6 +78,7 @@ local function Main()
 							return nil
 						end
 						local success, component = pcall(function()
+							if name == "Orientation" and typeof(value) == "CFrame" then return PropertyReader.Orientation(value) end
 							return value[name]
 						end)
 						if not success then

@@ -13,6 +13,9 @@ local function CreateModule()
 	local Widget = {}
 	function Widget.Attach(parent, callbacks)
 		local theme = Settings.Theme
+		local preferences = Settings.ScriptEditor or {}
+		local maxResults = Apps.EditorGlobalSearch.MaxResults
+		local savedLimit = tonumber(preferences.MaxResults)
 		local view = {
 			Height = 260,
 			Visible = false,
@@ -21,6 +24,7 @@ local function CreateModule()
 				WholeWord = false,
 				Regex = false,
 				Scope = "Game",
+				MaxResults = if savedLimit and savedLimit >= 1 then math.min(savedLimit // 1, maxResults) else maxResults,
 			},
 		}
 		local closed = false
@@ -48,6 +52,7 @@ local function CreateModule()
 		local inputAlpha = light and 0.92 or 0.88
 		local shift300 = light and Color3.fromRGB(27, 37, 75) or Color3.fromRGB(208, 217, 251)
 		local outline = light and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
+		local errorColor = if light then Color3.fromRGB(217, 28, 21) else Color3.fromRGB(240, 68, 51)
 		local outlineAlpha = light and 0.85 or 0.88
 		local function asset(name)
 			if not Main.GetStudioAsset then
@@ -153,17 +158,23 @@ local function CreateModule()
 				Thickness = 1,
 				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			})
-			field.Focused:Connect(function()
-				stroke.Color = primary
-				stroke.Transparency = 0
+			local focused, invalid = false, false
+			local function UpdateBorder(_error: boolean?): ()
+				if _error ~= nil then invalid = _error end
+				stroke.Color = if invalid then errorColor elseif focused then primary else outline
+				stroke.Transparency = if invalid or focused then 0 else outlineAlpha
+			end
+			field.Focused:Connect(function(): ()
+				focused = true
+				UpdateBorder()
 			end)
-			field.FocusLost:Connect(function()
-				stroke.Color = outline
-				stroke.Transparency = outlineAlpha
+			field.FocusLost:Connect(function(): ()
+				focused = false
+				UpdateBorder()
 			end)
-			return field
+			return field, UpdateBorder
 		end
-		local find = input("Find in Place")
+		local find, SetFindError = input("Find in Place")
 		local replacement = input("Replace")
 		local filter = input("Where")
 		filter.Visible = false
@@ -184,6 +195,21 @@ local function CreateModule()
 			find:CaptureFocus()
 		end)
 		local liveSearch = true
+		local limitLabel = label(root, "Maximum results", 8, 0, 148, 28)
+		local limit = input("1–20,000")
+		limit.Name = "MaximumResults"
+		limit.Text = tostring(view.Options.MaxResults)
+		limit.Visible, limitLabel.Visible = false, false
+		limit.FocusLost:Connect(function(): ()
+			local value = tonumber(limit.Text)
+			if value and value >= 1 and value <= maxResults and value % 1 == 0 and value ~= view.Options.MaxResults then
+				view.Options.MaxResults = value
+				preferences.MaxResults = value
+				if Main.SaveSettings then Main.SaveSettings() end
+				if view.Visible and not closed then search() end
+			end
+			limit.Text = tostring(view.Options.MaxResults)
+		end)
 		local settingsMenu
 		local settingsButton = button(root, "···", "Search settings", "native/find-all/ThreeDots", function()
 			local menu = settingsMenu or Apps.ContextMenu.new()
@@ -235,6 +261,17 @@ local function CreateModule()
 						search()
 					else
 						ticket += 1
+					end
+				end,
+			})
+			menu:Add({
+				Name = "Maximum results…",
+				OnClick = function(): ()
+					limit.Visible = not limit.Visible
+					layout()
+					if limit.Visible then
+						limit:CaptureFocus()
+						limit.SelectionStart, limit.CursorPosition = 1, #limit.Text + 1
 					end
 				end,
 			})
@@ -297,7 +334,7 @@ local function CreateModule()
 				state.Unavailable or 0
 			)
 			if state.Truncated then
-				detail ..= " · Result limit reached"
+				detail ..= "\n" .. (state.Limit or "Maximum results reached") .. ". Narrow the search to use Replace All."
 			end
 			if state.RuntimeLimited then
 				detail ..= " · Runtime limit reached"
@@ -346,6 +383,42 @@ local function CreateModule()
 			local offset = index - groupStarts[low]
 			return { Group = group, Match = group.Matches[offset], Index = index, Offset = offset }
 		end
+		local function SelectResult(row: any): ()
+			selected = row
+			local top = (row.Index - 1) * 24
+			local height = list.AbsoluteSize.Y
+			local scroll = list.CanvasPosition.Y
+			if top < scroll then
+				list.CanvasPosition = Vector2.new(0, top)
+			elseif top + 24 > scroll + height then
+				list.CanvasPosition = Vector2.new(0, math.max(0, top + 24 - height))
+			end
+			callbacks.OnNavigate(row.Group, row.Match)
+			layout()
+		end
+		local function ResumeAfterReplace(resume: any): ()
+			local wrap, following, targetIndex
+			for index, group in view.VisibleGroups do
+				if (group.Object or group.Document) == resume.Target then
+					targetIndex = index
+					for offset, match in group.Matches do
+						if match.Start >= resume.Position then
+							SelectResult(rowAt(groupStarts[index] + offset))
+							return
+						end
+						if not wrap and match.Start < resume.Start then wrap = groupStarts[index] + offset end
+					end
+				elseif #group.Matches > 0 then
+					if not wrap then wrap = groupStarts[index] + 1 end
+					if targetIndex or (not following and group.Path > resume.Path) then
+						following = groupStarts[index] + 1
+						if targetIndex then break end
+					end
+				end
+			end
+			local nextRow = following or wrap
+			if nextRow then SelectResult(rowAt(nextRow)) end
+		end
 		local function navigate(direction)
 			if not resultsCurrent() then
 				return
@@ -362,17 +435,7 @@ local function CreateModule()
 					row = rowAt(index)
 				end
 				if row.Match then
-					selected = row
-					local top = (index - 1) * 24
-					local height = list.AbsoluteSize.Y
-					local scroll = list.CanvasPosition.Y
-					if top < scroll then
-						list.CanvasPosition = Vector2.new(0, top)
-					elseif top + 24 > scroll + height then
-						list.CanvasPosition = Vector2.new(0, math.max(0, top + 24 - height))
-					end
-					callbacks.OnNavigate(row.Group, row.Match)
-					layout()
+					SelectResult(row)
 					return
 				end
 			end
@@ -446,6 +509,7 @@ local function CreateModule()
 			return tostring(s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;")
 		end
 		local mountedFirst, mountedCount, mountedSelection
+		local lastMatch, lastClick
 		paint = function(): ()
 			if closed or not view.Visible then
 				return
@@ -467,7 +531,10 @@ local function CreateModule()
 						end
 						if item.Match then
 							selected = item
-							callbacks.OnNavigate(item.Group, item.Match)
+							local now = os.clock()
+							local permanent = item.Match == lastMatch and now - lastClick < 0.4
+							lastMatch, lastClick = item.Match, now
+							callbacks.OnNavigate(item.Group, item.Match, permanent)
 							if view.Visible and not closed then
 								find:CaptureFocus()
 							end
@@ -582,6 +649,13 @@ local function CreateModule()
 			end
 			settingsButton.Position = UDim2.new(1, -36, 0, y)
 			y += 32
+			limitLabel.Visible = limit.Visible
+			if limit.Visible then
+				limitLabel.Position = UDim2.fromOffset(8, y)
+				limit.Position = UDim2.fromOffset(164, y)
+				limit.Size = UDim2.new(1, -172, 0, 28)
+				y += 32
+			end
 			filter.Visible = filtering
 			if filtering then
 				filter.Position = UDim2.fromOffset(8, y)
@@ -662,6 +736,7 @@ local function CreateModule()
 			end
 		end)
 		find:GetPropertyChangedSignal("Text"):Connect(function()
+			SetFindError(false)
 			confirm = false
 			layout()
 			ticket += 1
@@ -709,7 +784,8 @@ local function CreateModule()
 				table.clear(collapsed)
 				selected = nil
 				flatSignature = nil
-				list.CanvasPosition = Vector2.new(0, 0)
+				lastMatch = nil
+				if not value.Resume then list.CanvasPosition = Vector2.new(0, 0) end
 			end
 			state = value
 			local signature = tostring(#(value.Groups or {}))
@@ -768,6 +844,8 @@ local function CreateModule()
 					or "Searching…"
 			elseif value.Cancelled then
 				summary.Text = "Search cancelled"
+			elseif value.Truncated then
+				summary.Text = string.format("%d (limited)", view.VisibleMatchCount or 0)
 			elseif value.BytecodePaused then
 				summary.Text = "Bytecode paused"
 			else
@@ -776,9 +854,16 @@ local function CreateModule()
 					.. #(view.VisibleGroups or {})
 					.. " files"
 			end
-			summary.TextColor3 = value.Error and (light and Color3.fromRGB(217, 28, 21) or Color3.fromRGB(240, 68, 51))
-				or muted
+			summary.TextColor3 = if value.Error then errorColor else muted
+			SetFindError(value.InvalidPattern == true and resultsCurrent())
 			layout()
+			if value.Resume and not value.Searching then
+				local resume = value.Resume
+				value.Resume = nil
+				if self.Visible and not value.Cancelled and not value.Error and resultsCurrent() then
+					ResumeAfterReplace(resume)
+				end
+			end
 		end
 		function view:Open(showReplace, selection)
 			self.Visible = true
@@ -800,7 +885,7 @@ local function CreateModule()
 			self.Visible = false
 			root.Visible = false
 			local focused = service.UserInputService:GetFocusedTextBox()
-			if focused == find or focused == replacement or focused == filter then
+			if focused == find or focused == replacement or focused == filter or focused == limit then
 				focused:ReleaseFocus()
 			end
 			if callbacks.OnClose then
@@ -813,8 +898,14 @@ local function CreateModule()
 		function view:GetHeight()
 			return self.Visible and self.Height or 0
 		end
-		function view:Refresh()
-			search()
+		function view:Refresh(_resume: any?): ()
+			ticket += 1
+			confirm = false
+			if resultsCurrent() then
+				callbacks.OnSearch(find.Text, state.Options, _resume)
+			else
+				search()
+			end
 		end
 		function view:Next(backward)
 			navigate(backward and -1 or 1)

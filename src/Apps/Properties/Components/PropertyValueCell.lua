@@ -60,7 +60,7 @@ local function CreateModule()
 				colorButton.Visible = false
 				enumArrow.Visible = not prop.Tags.ReadOnly
 				endOffset = 22
-			elseif (gName == inputFullName and typeData.Category == "Class") or typeName == "NumberSequence" then
+			elseif (gName == inputFullName and typeData.Category == "Class") or typeName == "NumberSequence" or typeName == "Font" then
 				colorButton.Visible = false
 				enumArrow.Visible = false
 				endOffset = 26
@@ -73,7 +73,7 @@ local function CreateModule()
 			valueBox.Size = UDim2.new(1, -endOffset, 1, 0)
 
 			local pickingObject = inputFullName == gName and typeData.Category == "Class"
-			local sequence = typeName == "NumberSequence" or typeName == "ColorSequence"
+			local sequence = typeName == "NumberSequence" or typeName == "ColorSequence" or (typeName == "Font" and not tags.ReadOnly)
 			local native = guiElems.RightButtonNative
 			if not native or native.Parent ~= rightButton then
 				native = rightButton:FindFirstChild("Native")

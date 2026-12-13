@@ -294,7 +294,7 @@ local function CreateModule()
 			copyFrames[clone] = source.WorldCFrame
 		end
 	end
-	local instanceCopyText, copiedJson
+	local instanceCopyText, copiedJson, copiedAttributes
 	local function clipboardJsonText()
 		if type(env.getclipboard) == "function" then
 			local ok, value = pcall(env.getclipboard)
@@ -677,10 +677,12 @@ local function CreateModule()
 			})
 		end
 
-		local cacheKey = assetKey or className
+		local cacheKey = (Settings.Theme.IconTheme or "Dark") .. "/" .. (assetKey or className)
 		local data = Explorer.NativeClassIconCache[cacheKey]
 		if data == nil then
-			local asset = Main.GetStudioAsset and Main.GetStudioAsset(assetKey or "class/" .. className)
+			local asset = if not assetKey and Settings.Theme.IconTheme == "Light" and Main.GetStudioAsset
+				then Main.GetStudioAsset("class/Light/" .. className) else nil
+			asset = asset or (Main.GetStudioAsset and Main.GetStudioAsset(assetKey or "class/" .. className))
 			if not asset and assetKey then
 				asset = Main.GetStudioAsset and Main.GetStudioAsset("class/" .. className)
 			end
@@ -1329,7 +1331,17 @@ local function CreateModule()
 		end
 		return objects
 	end
-	Explorer.RestoreHistorySelection = function(objects)
+	Explorer.RestoreHistorySelection = function(objects: { Instance }, _rollback: boolean?): ()
+		if _rollback and #objects == #selection.List then
+			local unchanged = true
+			for index, obj in objects do
+				if selection.List[index] ~= nodes[obj] then
+					unchanged = false
+					break
+				end
+			end
+			if unchanged then return end
+		end
 		local selected = {}
 		for _, obj in ipairs(objects) do
 			Explorer.SyncHistoryObject(obj)
@@ -1910,12 +1922,13 @@ local function CreateModule()
 			previous
 			and previous.className == iconClass
 			and previous.assetKey == assetKey
+			and previous.theme == Settings.Theme.IconTheme
 			and previous.transparency == transparency
 			and previous.tint == tint
 		then
 			return false
 		end
-		if not previous or previous.className ~= iconClass or previous.assetKey ~= assetKey then
+		if not previous or previous.className ~= iconClass or previous.assetKey ~= assetKey or previous.theme ~= Settings.Theme.IconTheme then
 			Explorer.DisplayClassIcon(entry.Indent.Icon, iconClass, assetKey)
 		end
 		local originals = previous and previous.originals or setmetatable({}, { __mode = "k" })
@@ -1929,6 +1942,7 @@ local function CreateModule()
 			end
 		end
 		rowIcons[entry] = {
+			theme = Settings.Theme.IconTheme,
 			className = iconClass,
 			assetKey = assetKey,
 			transparency = transparency,
@@ -2540,7 +2554,7 @@ local function CreateModule()
 				return nil
 			end
 		end
-		return rows
+		return rows, if text == copiedJson then copiedAttributes else nil
 	end
 
 	local function canPasteOriginal()
@@ -2983,33 +2997,57 @@ local function CreateModule()
 			end,
 		})
 
+		local function CloneRoot(source: Instance): Instance
+			if source.Archivable ~= false then
+				return assert(source:Clone(), "Clone returned nil")
+			end
+			source.Archivable = true
+			local ok, copy = pcall(source.Clone, source)
+			source.Archivable = false
+			if not ok then error(copy, 0) end
+			return assert(copy, "Clone returned nil")
+		end
+
+		local function StageCopies(roots: { { Obj: Instance } }): { Instance }?
+			if #roots == 0 then return nil end
+			local copies = table.create(#roots)
+			for index, node in roots do
+				local ok, copy = pcall(CloneRoot, node.Obj)
+				if not ok then
+					for _, staged in copies do staged:Destroy() end
+					(warn or print)(`Could not copy {node.Obj.Name}: {copy}`)
+					return nil
+				end
+				Apps.SolidModeling.CopyOrigin(node.Obj, copy)
+				copies[index] = copy
+			end
+			return copies
+		end
+
+		local function CopySelection(cut: boolean): ()
+			local roots = Explorer.EditableRoots()
+			local copies = StageCopies(roots)
+			if not copies then return end
+			for index, node in roots do
+				rememberFrame(node.Obj, copies[index])
+			end
+			if cut then
+				for _, node in roots do
+					Apps.History.Set(node.Obj, "Parent", nil)
+				end
+				selection:Clear()
+			end
+			clipboard = copies
+			instanceCopyText = clipboardJsonText()
+		end
+
 		context:Register("CUT", {
 			Name = "Cut",
 			IconMap = Explorer.MiscIcons,
 			Icon = "Cut",
 			DisabledIcon = "Cut_Disabled",
 			Shortcut = "Ctrl+X",
-			OnClick = function()
-				local destroy, clone = game.Destroy, game.Clone
-				local sList, newClipboard = Explorer.EditableRoots(), {}
-				if #sList == 0 then
-					return
-				end
-				local count = 1
-				for i = 1, #sList do
-					local inst = sList[i].Obj
-					local s, cloned = pcall(clone, inst)
-					if s and cloned then
-						rememberFrame(inst, cloned)
-						newClipboard[count] = cloned
-						count = count + 1
-					end
-					pcall(Apps.History.Set, inst, "Parent", nil)
-				end
-				clipboard = newClipboard
-				instanceCopyText = clipboardJsonText()
-				selection:Clear()
-			end,
+			OnClick = function(): () CopySelection(true) end,
 		})
 
 		context:Register("COPY", {
@@ -3018,38 +3056,20 @@ local function CreateModule()
 			Icon = "Copy",
 			DisabledIcon = "Copy_Disabled",
 			Shortcut = "Ctrl+C",
-			OnClick = function()
-				local clone = game.Clone
-				local sList, newClipboard = Explorer.EditableRoots(), {}
-				if #sList == 0 then
-					return
-				end
-				local count = 1
-				for i = 1, #sList do
-					local inst = sList[i].Obj
-					local s, cloned = pcall(clone, inst)
-					if s and cloned then
-						rememberFrame(inst, cloned)
-						newClipboard[count] = cloned
-						count = count + 1
-					end
-				end
-				clipboard = newClipboard
-				instanceCopyText = clipboardJsonText()
-			end,
+			OnClick = function(): () CopySelection(false) end,
 		})
 
-		local function pasteJson(rows, sList, insert)
+		local function pasteJson(rows: { any }, sList: { any }, insert: boolean, _typed: { any }?): ()
 			local pasted = {}
 			for _, node in ipairs(sList) do
-				for _, row in ipairs(rows) do
+				for rowIndex, row in rows do
 					local target = node.Obj
 					local create = insert or #rows > 1 or (row.ClassName ~= nil and row.ClassName ~= target.ClassName)
 					if create then
 						assert(Apps.ReflectionService.CanCreate(row.ClassName), "Cannot create " .. row.ClassName)
 						target = Instance.new(row.ClassName)
 					end
-					Apps.ReflectionService.ApplyClipboard(target, row)
+					Apps.ReflectionService.ApplyClipboard(target, row, _typed and _typed[rowIndex])
 					if create then Apps.History.Set(target, "Parent", node.Obj) end
 					if nodes[target] then table.insert(pasted, nodes[target]) end
 				end
@@ -3072,6 +3092,7 @@ local function CreateModule()
 				for c = 1, #clipboard do
 					local cloned = clipboard[c]:Clone()
 					if cloned then
+						Apps.SolidModeling.CopyOrigin(clipboard[c], cloned)
 						cloned.Name = Explorer.GetInsertName(inst, cloned.Name)
 						local frame = original and copyFrames[clipboard[c]]
 						Apps.History.Set(cloned, "Parent", inst)
@@ -3103,9 +3124,9 @@ local function CreateModule()
 			OnClick = function()
 				local sList = table.clone(selection.List)
 				if #sList == 0 then return end
-				local rows = pastePayload()
+				local rows, typed = pastePayload()
 				if rows then
-					pasteJson(rows, sList)
+					pasteJson(rows, sList, false, typed)
 				elseif #clipboard > 0 then
 					pasteInstances(sList, false)
 				end
@@ -3117,12 +3138,23 @@ local function CreateModule()
 			Shortcut = "Ctrl+V",
 			OnClick = function()
 				local targets = { nodes[workspace] }
-				local rows = pastePayload()
+				local rows, typed = pastePayload()
 				if rows then
-					for _, row in ipairs(rows) do
-						if not row.ClassName then return end
+					local class = rows[1].ClassName
+					local matches = #rows == 1 and #selection.List > 0
+					if matches and class then
+						for _, node in selection.List do
+							if node.Obj.ClassName ~= class then
+								matches = false
+								break
+							end
+						end
 					end
-					pasteJson(rows, targets, true)
+					if matches then
+						pasteJson(rows, table.clone(selection.List), false, typed)
+					elseif class then
+						pasteJson(rows, targets, true, typed)
+					end
 				elseif #clipboard > 0 then
 					pasteInstances(targets, false)
 				end
@@ -3158,30 +3190,19 @@ local function CreateModule()
 			DisabledIcon = "Copy_Disabled",
 			Shortcut = "Ctrl+D",
 			OnClick = function()
-				local clone = game.Clone
-				local sList = Explorer.EditableRoots()
-				if #sList == 0 then
-					return
-				end
-				local newSelection = {}
-				local count = 1
-				for i = 1, #sList do
-					local node = sList[i]
-					local inst = node.Obj
-					local instPar = node.Parent and node.Parent.Obj
+				local roots = Explorer.EditableRoots()
+				local copies = StageCopies(roots)
+				if not copies then return end
+				local newSelection = table.create(#roots)
+				for index, node in roots do
+					local parent = node.Parent and node.Parent.Obj
+					local copy = copies[index]
 					Explorer.MakeNodeVisible(node)
-					local s, cloned = pcall(clone, inst)
-					if s and cloned then
-						if instPar then
-							cloned.Name = Explorer.GetInsertName(instPar, cloned.Name)
-						end
-						Apps.History.Set(cloned, "Parent", instPar)
-						local clonedNode = nodes[cloned]
-						if clonedNode then
-							newSelection[count] = clonedNode
-							count = count + 1
-						end
+					if parent then
+						copy.Name = Explorer.GetInsertName(parent, copy.Name)
 					end
+					Apps.History.Set(copy, "Parent", parent)
+					if nodes[copy] then table.insert(newSelection, nodes[copy]) end
 				end
 
 				selection:SetTable(newSelection)
@@ -3346,6 +3367,7 @@ local function CreateModule()
 			context:Register(key, {
 				Name = name,
 				Shortcut = shortcut,
+				Description = if name == "Separate" then "Separate a solid created in this Dex session. Other solids lack their original parts." else nil,
 				OnClick = function(): ()
 					if not Explorer.HasInferredSelection() then
 						Apps.SolidModeling.Run(name, selection.List)
@@ -3570,13 +3592,19 @@ local function CreateModule()
 			Name = "Copy as JSON",
 			OnClick = function()
 				if not env.setclipboard or #selection.List == 0 or Explorer.HasInferredSelection() then return end
-				local rows = table.create(#selection.List)
-				for index, node in ipairs(selection.List) do
-					rows[index] = Apps.ReflectionService.DescribeForClipboard(node.Obj)
+				local rows, typed = table.create(#selection.List), table.create(#selection.List)
+				local lossy = false
+				for index, node in selection.List do
+					typed[index] = {}
+					rows[index] = Apps.ReflectionService.DescribeForClipboard(node.Obj, typed[index])
+					if next(typed[index]) then lossy = true end
 				end
 				local json = service.HttpService:JSONEncode(if #rows == 1 then rows[1] else rows)
 				env.setclipboard(json)
-				copiedJson = json
+				copiedJson, copiedAttributes = json, if lossy then typed else nil
+				if lossy then
+					(warn or print)("Complex attributes are text in external JSON. This Dex session retains their original types.")
+				end
 				instanceCopyText = nil
 			end,
 		})
@@ -3647,6 +3675,7 @@ local function CreateModule()
 			Icon = "InsertObject",
 			OnClick = function()
 				local mouse = Main.Mouse
+				if #selection.List ~= 1 then return end
 				local x, y = Explorer.LastRightClickX or mouse.X, Explorer.LastRightClickY or mouse.Y
 				Explorer.InsertObjectContext:Show(x, y)
 			end,
@@ -4162,6 +4191,12 @@ local function CreateModule()
 			DefaultProperties = Explorer.DefaultProps,
 			GetName = Explorer.GetInsertName,
 			ClassIcons = Explorer.ClassIcons,
+			Select = function(object: Instance): ()
+				local node = nodes[object]
+				if not node then return end
+				selection:Set(node)
+				if Settings.Explorer.ExpandHierarchy ~= false then Explorer.ViewNode(node) end
+			end,
 			Reveal = function(node)
 				if Settings.Explorer.ExpandHierarchy ~= false then
 					Explorer.MakeNodeVisible(node, true)
@@ -5858,7 +5893,8 @@ return search]==]
 					selection.List,
 					distance,
 					Explorer.Query and Explorer.Query ~= "" and Explorer.Matches or nil,
-					visibleIndices
+					visibleIndices,
+					Explorer.Index
 				)
 				target = pageNode and visibleIndices[pageNode]
 			elseif key == Enum.KeyCode.Right and node then
@@ -5883,7 +5919,7 @@ return search]==]
 				end
 			elseif key == Enum.KeyCode.F2 and node and #selection.List == 1 and not objectPicker then
 				Explorer.SetRenamingNode(node)
-			elseif ctrl and key == Enum.KeyCode.I and node and not objectPicker then
+			elseif ctrl and key == Enum.KeyCode.I and node and #selection.List == 1 and not objectPicker then
 				Explorer.OpenInsert(node)
 			elseif ctrl and key == Enum.KeyCode.A then
 				if Explorer.Query and Explorer.Query ~= "" then
@@ -6321,7 +6357,7 @@ return search]==]
 		return processed
 	end
 
-	Explorer.SelectObject = function(object)
+	Explorer.SelectObject = function(object: Instance?, _toggle: boolean?): boolean
 		if not object then
 			return false
 		end
@@ -6332,12 +6368,20 @@ return search]==]
 		if not node then
 			return false
 		end
-		selection:Set(node)
+		if _toggle then
+			if selection.Map[node] then
+				selection:Remove(node)
+				return true
+			end
+			selection:Add(node)
+		else
+			selection:Set(node)
+		end
 		Explorer.ViewNode(node)
 		return true
 	end
 
-	Explorer.PickWorld = function(position)
+	Explorer.PickWorld = function(position: Vector2?, _onHit: ((Instance) -> boolean)?): boolean
 		local world = service.Workspace
 		local camera = world.CurrentCamera
 		if not camera then
@@ -6385,7 +6429,8 @@ return search]==]
 			local hidden = object:IsA("BasePart")
 				and (1 - (1 - object.Transparency) * (1 - object.LocalTransparencyModifier)) >= 1
 			if not hidden then
-				return Explorer.SelectObject(object)
+				if _onHit then return _onHit(object) end
+				return Explorer.SelectObject(object, Lib.IsShiftDown() or Lib.IsCtrlDown())
 			end
 			ignore[#ignore + 1] = object
 		end

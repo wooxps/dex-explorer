@@ -81,6 +81,7 @@ do
 	click("Save")
 	deferred()
 	assert(written[1]=="Renamed.gltf" and written[2]=="glTF fixture " .. prepared)
+	assert(find("Export successful") and find("You may safely close the exporter"))
 	assert(find("Export Complete") and find("Renamed.gltf") and not find("Cancel").Visible)
 	click("Done")
 	Apps.ExplorerFileActions.Open("LOAD_CSV",{node})

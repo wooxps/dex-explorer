@@ -89,13 +89,34 @@ local function Main()
 			end
 			return Ray.new(Vector3.new(values[1], values[2], values[3]), Vector3.new(values[4], values[5], values[6]))
 		end
+		if typeName == "Color3" then
+			local hex = string.match(text, "^%s*#?(%x+)%s*$")
+			if hex and (#hex == 3 or #hex == 6) then
+				if #hex == 3 then hex = string.gsub(hex, "%x", "%0%0") end
+				return Color3.fromRGB(tonumber(string.sub(hex, 1, 2), 16), tonumber(string.sub(hex, 3, 4), 16), tonumber(string.sub(hex, 5), 16))
+			end
+		end
 		local constructor = constructors[typeName]
 		if not constructor then
 			return nil
 		end
-		local values = parseNumbers(text, constructor[2], constructor[3])
+		local shorthand = typeName == "Vector3" or typeName == "Vector2" or typeName == "Color3" or typeName == "UDim2"
+		local values = parseNumbers(text, if shorthand then 1 else constructor[2], constructor[3])
 		if not values then
 			return nil
+		end
+		if #values < constructor[2] then
+			if typeName == "UDim2" and #values <= 2 then
+				local x, y = values[1], values[2] or values[1]
+				return UDim2.new(
+					if math.abs(x) <= 1 then x else 0, if math.abs(x) > 1 then x else 0,
+					if math.abs(y) <= 1 then y else 0, if math.abs(y) > 1 then y else 0
+				)
+			end
+			if #values ~= 1 then return nil end
+			local scalar = values[1]
+			if typeName == "Color3" and scalar >= 0 and scalar <= 1 then scalar = (scalar * 255) // 1 end
+			values = table.create(constructor[2], scalar)
 		end
 		local success, value = pcall(constructor[1], table.unpack(values))
 		return if success then value else nil

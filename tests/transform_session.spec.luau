@@ -176,3 +176,47 @@ do
 		part:Destroy()
 	end
 end
+
+do
+	local solid = Apps.SolidModeling
+	local parent = Instance.new("Folder", workspace)
+	local left, right = newPart(parent, vec(-1, 0, 0)), newPart(parent, vec(1, 0, 0))
+	local result = newPart(nil, vec(), vec(4, 2, 2))
+	local selectedParts
+	Apps.Explorer.RestoreHistorySelection = function(parts: { Instance }): ()
+		selectedParts = parts
+	end
+	local previousGetService = game.GetService
+	game.GetService = function(_: DataModel, name: string)
+		assert(name == "GeometryService")
+		return { UnionAsync = function(): { BasePart } return { result } end }
+	end
+	solid.Run("Union", { { Obj = left }, { Obj = right } })
+	assert(left.Parent == nil and right.Parent == nil and result.Parent == parent)
+	local clipboard = result:Clone()
+	solid.CopyOrigin(result, clipboard)
+	local copy = clipboard:Clone()
+	copy.Parent = parent
+	copy.CFrame = CFrame.new(10, 0, 0)
+	local function canSeparate(part: BasePart): boolean
+		local _, _, _, enabled = solid.Availability({ { Obj = part } })
+		return enabled
+	end
+	assert(not canSeparate(copy), "an imported solid has no original parts")
+	solid.CopyOrigin(clipboard, copy)
+	assert(canSeparate(copy))
+	solid.Run("Separate", { { Obj = copy } })
+	local first, second = selectedParts[1], selectedParts[2]
+	assert(copy.Parent == nil and result.Parent == parent and first.Parent == parent and second.Parent == parent)
+	assert(first ~= left and second ~= right and left.Parent == nil and right.Parent == nil)
+	assert(first.CFrame.Position == vec(9, 0, 0) and second.CFrame.Position == vec(11, 0, 0))
+	assert(H.Undo() and copy.Parent == parent and first.Parent == nil and second.Parent == nil)
+	assert(H.Redo() and copy.Parent == nil and first.Parent == parent and second.Parent == parent)
+	solid.Run("Separate", { { Obj = result } })
+	assert(left.Parent == parent and right.Parent == parent and first.Parent == parent and second.Parent == parent)
+	assert(left.CFrame.Position == vec(-1, 0, 0) and right.CFrame.Position == vec(1, 0, 0))
+	game.GetService, Apps.Explorer.RestoreHistorySelection = previousGetService, nil
+	parent:Destroy()
+	clipboard:Destroy()
+	print("PASS: copied solid sources, independent separation, offsets and history")
+end

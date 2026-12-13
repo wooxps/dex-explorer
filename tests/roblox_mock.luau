@@ -195,6 +195,7 @@ function methods:ReleaseFocus()
 	self.FocusLost:Fire(false)
 end
 function methods:Clone()
+	if self.Archivable == false then return nil end
 	local n = Instance.new(self.ClassName)
 	for k, v in pairs(self._props) do
 		if k ~= "Parent" then
@@ -202,7 +203,8 @@ function methods:Clone()
 		end
 	end
 	for _, c in ipairs(self._children) do
-		c:Clone().Parent = n
+		local child = c:Clone()
+		if child then child.Parent = n end
 	end
 	return n
 end
@@ -291,6 +293,7 @@ Instance = {
 		local t = setmetatable({
 			_props = {
 				ClassName = c,
+				Archivable = true,
 				Name = c,
 				ZIndex = 1,
 				Visible = true,

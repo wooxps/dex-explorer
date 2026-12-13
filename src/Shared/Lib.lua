@@ -540,6 +540,8 @@ local function CreateModule()
 	Lib.IsCtrlDown = function()
 		return service.UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
 			or service.UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
+			or service.UserInputService:IsKeyDown(Enum.KeyCode.LeftMeta)
+			or service.UserInputService:IsKeyDown(Enum.KeyCode.RightMeta)
 	end
 
 	Lib.CreateArrow = function(size, num, dir)
@@ -6850,7 +6852,7 @@ local function CreateModule()
 						self:ResetSelection(true)
 						self:JumpToCursor()
 					end)
-				elseif service.UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+				elseif Lib.IsCtrlDown() then
 					if keycode == keycodes.A then
 						self.SelectionRange = { { 0, 0 }, { #self.Lines[#self.Lines], #self.Lines - 1 } }
 						self:SetCopyableSelection()
@@ -9938,7 +9940,7 @@ local function CreateModule()
 				b.TextSize = 12
 				return b
 			end
-			local pickScreen = action("PickScreen", "Pick Screen Color", 12, 183, 224)
+			local pickScreen = action("PickScreen", "Pick Part Color", 12, 183, 224)
 			local addCustom = action("AddCustom", "Add to Custom Colors", 12, 327, 224)
 			okButton.Position = UDim2.fromOffset(355, 364)
 			okButton.Size = UDim2.fromOffset(75, 25)
@@ -10345,20 +10347,30 @@ local function CreateModule()
 				if picking then
 					picking:Disconnect()
 					picking = nil
+					pickScreen.Text = "Pick Part Color"
 					return
 				end
-				pickScreen.Text = "Click an object · Esc to cancel"
+				pickScreen.Text = "Pick a part · Esc to cancel"
 				picking = user.InputBegan:Connect(function(input)
 					if
 						input.KeyCode == Enum.KeyCode.Escape
 						or input.UserInputType == Enum.UserInputType.MouseButton1
+						or input.UserInputType == Enum.UserInputType.Touch
 					then
-						if input.KeyCode ~= Enum.KeyCode.Escape and mouse.Target then
-							newMt:SetColor(mouse.Target.Color)
+						local target = mouse.Target
+						if input.UserInputType == Enum.UserInputType.Touch then
+							local camera = workspace.CurrentCamera
+							if not camera then return end
+							local ray = camera:ScreenPointToRay(input.Position.X, input.Position.Y)
+							local hit = workspace:Raycast(ray.Origin, ray.Direction * 10000)
+							target = hit and hit.Instance
+						end
+						if input.KeyCode ~= Enum.KeyCode.Escape and target and target:IsA("BasePart") then
+							newMt:SetColor(target.Color)
 						end
 						picking:Disconnect()
 						picking = nil
-						pickScreen.Text = "Pick Screen Color"
+						pickScreen.Text = "Pick Part Color"
 					end
 				end)
 			end)
@@ -10367,7 +10379,7 @@ local function CreateModule()
 					picking:Disconnect()
 					picking = nil
 				end
-				pickScreen.Text = "Pick Screen Color"
+				pickScreen.Text = "Pick Part Color"
 			end)
 
 			okButton.MouseButton1Click:Connect(function()

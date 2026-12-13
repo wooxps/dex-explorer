@@ -369,6 +369,14 @@ do
 	context.Registered.COPY_AS_JSON.OnClick()
 	assert(#payload == 2 and payload[1].Name == child.Name and payload[2].Name == outside.Name)
 	Explorer.Selection:Set(nodes[outside])
+	local original = vector.create(1, 2, 3)
+	local typed = {}
+	local source = {ClassName="Folder", Name="Folder", GetAttributes=function() return {Offset=original} end, GetTags=function() return {} end}
+	local record = Apps.ReflectionService.DescribeForClipboard(source, typed)
+	Apps.History.Run("Paste typed attribute", Apps.ReflectionService.ApplyClipboard, outside, record, typed)
+	assert(outside:GetAttribute("Offset") == original)
+	Apps.History.Run("Paste external text", Apps.ReflectionService.ApplyClipboard, outside, record)
+	assert(outside:GetAttribute("Offset") == original and Apps.History.Undo())
 	local previousReader = deps.env.getclipboard
 	local jsonText = '{"ClassName":"Folder","Name":"Renamed"}'
 	local decoded = { ClassName = "Folder", Name = "Renamed" }
@@ -381,12 +389,25 @@ do
 	assert(child.Name == "Renamed" and outside.Name == "Renamed", "paste updates both selected folders")
 	assert(Apps.History.Undo() and child.Name == "ContextChild" and outside.Name == "ContextOutside")
 	Explorer.Selection:Set(nodes[outside])
+	Explorer.Selection:SetTable({ nodes[child], nodes[outside] })
+	local count = #workspace:GetChildren()
+	context.Registered.PASTE_WORKSPACE.OnClick()
+	assert(child.Name == "Renamed" and outside.Name == "Renamed" and #workspace:GetChildren() == count)
+	assert(Apps.History.Undo() and child.Name == "ContextChild" and outside.Name == "ContextOutside")
+	decoded, jsonText = { ["$Enabled"] = false }, '{"$Enabled":false}'
+	context.Registered.PASTE_WORKSPACE.OnClick()
+	assert(child:GetAttribute("Enabled") == false and outside:GetAttribute("Enabled") == false)
+	assert(Apps.History.Undo() and child:GetAttribute("Enabled") == nil)
+	Explorer.Selection:Set(nodes[outside])
 	local classTags = folderClass.Tags
 	folderClass.Tags = {}
 	jsonText = '[{"ClassName":"Folder"},{"ClassName":"Folder"}]'
 	decoded = { { ClassName = "Folder" }, { ClassName = "Folder" } }
 	context.Registered.PASTE.OnClick()
 	assert(#Explorer.Selection.List == 2 and Explorer.Selection.List[1].Obj.Parent == outside, "array creates children")
+	assert(Apps.History.Undo())
+	context.Registered.PASTE_WORKSPACE.OnClick()
+	assert(#workspace:GetChildren() == count + 2 and #Explorer.Selection.List == 2)
 	assert(Apps.History.Undo())
 	context.Registered.COPY.OnClick()
 	assert(pcall(context.Registered.PASTE.OnClick), "ordinary Copy takes priority over earlier clipboard JSON")

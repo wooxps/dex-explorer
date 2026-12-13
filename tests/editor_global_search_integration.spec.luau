@@ -142,6 +142,86 @@ do
 	assert(viewer.CodeFrame:GetText():find("globalSearchNeedle", 1, true), "old path results cannot be replaced")
 	widget.Filter.Text = ""
 	session:Start("globalSearchNeedle", { Scope = "Open" })
+	do
+		local replace
+		for _, item in widget.Frame:GetChildren() do
+			if item:IsA("TextButton") and item.Text == "Replace" then replace = item end
+		end
+		assert(replace)
+		local other = viewer.OpenDocument({}, "GlobalSearchNext", "globalSearchNeedle")
+		viewer.SelectDocument(doc)
+		session:Start("globalSearchNeedle", { Scope = "Open", MatchCase = true })
+		widget:Next(false)
+		widget.Replace.Text = "globalSearchNeedleAdded"
+		replace.MouseButton1Click:Fire()
+		assert(viewer.ActiveDocument == doc and viewer.CodeFrame.SearchActiveIndex == 2 and replace.Interactable,
+			"Replace skips the newly inserted occurrence inside the replacement")
+		replace.MouseButton1Click:Fire()
+		assert(viewer.ActiveDocument == other and viewer.CodeFrame.SearchActiveIndex == 1 and replace.Interactable,
+			"Replace continues into the next document")
+		viewer.SelectDocument(doc)
+		viewer.Undo(false)
+		viewer.Undo(false)
+		viewer.CloseDocument(other)
+		session:Start("globalSearchNeedle", { Scope = "Open" })
+		local limit = widget.Frame:FindFirstChild("MaximumResults")
+		limit.Text = "1"
+		limit.FocusLost:Fire(true)
+		assert(session.State.Truncated and session.State.MatchCount == 1 and not replaceAll.Interactable,
+			"Maximum results caps the visible search and protects Replace All")
+		limit.Text = "20001"
+		limit.FocusLost:Fire(true)
+		assert(limit.Text == "1", "a custom result limit cannot exceed the ceiling")
+		limit.Text = "20000"
+		limit.FocusLost:Fire(true)
+		local stroke = widget.Find:FindFirstChildOfClass("UIStroke")
+		widget.Find.Text = "["
+		session:Start("[", { Scope = "Open", Regex = true })
+		assert(session.State.Error and stroke.Transparency == 0 and stroke.Color.R > stroke.Color.B,
+			"invalid regex marks the search field")
+		widget.Find.FocusLost:Fire(false)
+		assert(stroke.Transparency == 0 and stroke.Color.R > stroke.Color.B)
+		widget.Find.Text = "globalSearchNeedle"
+		widget.Find:GetPropertyChangedSignal("Text"):Fire()
+		assert(stroke.Transparency > 0, "correcting the regex clears the error before debounce")
+		session:Start("globalSearchNeedle", { Scope = "Open" })
+	end
+	do
+		local groups = {}
+		for i = 1, 4 do
+			local object = Instance.new("ModuleScript", workspace)
+			object.Name = "Preview" .. i
+			groups[i] = { Name = object.Name, Path = object.Name, Object = object, Source = "globalSearchNeedle",
+				Matches = { { Start = 1, Finish = 19, Line = 1, SnippetColumn = 1, Text = "globalSearchNeedle" } } }
+		end
+		local count = #viewer.Documents
+		widget:Update({ Groups = groups, Query = widget.Find.Text, MatchCount = #groups })
+		widget:Next(false)
+		local first = viewer.ActiveDocument
+		widget:Next(false)
+		assert(first.id == groups[1].Object and not table.find(viewer.Documents, first)
+			and #viewer.Documents == count + 1 and viewer.ActiveDocument.preview, "one shared search preview")
+		local edited = viewer.ActiveDocument
+		viewer.CodeFrame:SetText("preserve me")
+		widget:Next(false)
+		assert(not edited.preview and edited.dirty and edited.text == "preserve me" and table.find(viewer.Documents, edited))
+		local pin = viewer.ActiveDocument
+		local row
+		for _, child in widget.List:GetChildren() do
+			if child:IsA("TextButton") and child.Visible and child.Position.Y.Offset == 5 * 24 then row = child end
+		end
+		assert(row)
+		row.MouseButton1Click:Fire()
+		row.MouseButton1Click:Fire()
+		widget:Next(false)
+		assert(not pin.preview and table.find(viewer.Documents, pin) and #viewer.Documents == count + 3,
+			"double-click pins the preview before changing results")
+		local last = viewer.ActiveDocument
+		viewer.SelectDocument(doc)
+		for _, item in { edited, pin, last } do viewer.CloseDocument(item) end
+		for _, item in groups do item.Object:Destroy() end
+		widget:Update(session.State)
+	end
 	local many = {}
 	for i = 1, 20000 do
 		many[i] =

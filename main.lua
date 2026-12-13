@@ -69,6 +69,8 @@ DefaultSettings = (function()
 			IndentGuides = true,
 			AutoUpdateSearch = true,
 			IncrementNames = false,
+			SelectOnInsertion = false,
+			RecommendedOnly = false,
 			ExpandHierarchy = true,
 			AutoUpdateMode = 0,
 			HighlightFields = { _Recurse = true, Name = true, Class = true, Position = false, Size = false, Material = false },
@@ -78,6 +80,13 @@ DefaultSettings = (function()
 			ShowNilInstances = false,
 			ShowHiddenInsertClasses = false,
 			ShowDeprecatedInsertClasses = false,
+		},
+		ScriptEditor = {
+			_Recurse = true,
+			TabWidth = 4,
+			InsertSpaces = true,
+			FormatOnPaste = true,
+			MaxResults = 20000,
 		},
 		Properties = {
 			_Recurse = true,
@@ -3455,7 +3464,10 @@ Main = (function()
 		if not data then
 			return nil
 		end
-		local filename = (StudioAssetData.version .. "_" .. key):gsub("[^%w%._%-]", "_") .. ".png"
+		local version = if key == "class/UIFlexItem" or key == "class/AnimationConstraint"
+			or key == "native/explorer/indent_guide" or key == "native/explorer/unchecked" or key == "explorer/loadingSpinner"
+			then "studio-750" else StudioAssetData.version
+		local filename = (version .. "_" .. key):gsub("[^%w%._%-]", "_") .. ".png"
 		local path = "dex-explorer/assets/studio/" .. filename
 		local ok, asset = pcall(function()
 			if not env.isfile or not env.isfile(path) then
@@ -3510,6 +3522,14 @@ Main = (function()
 		Main.SetupFilesystem()
 		Main.LoadSettings()
 		Main.SetupStudioAssets()
+		if Settings.Theme.IconTheme == "Light" and StudioAssetData then
+			local ok, icons = pcall(Main.LoadModule, "LightClassIcons")
+			if ok then
+				for key, data in icons do StudioAssetData.files[key] = data end
+			else
+				warn("[Dex Explorer] Light icons unavailable. " .. tostring(icons))
+			end
+		end
 		finishPhase("environment")
 
 		local intro = Main.CreateIntro("Loading src/Shared/Lib.lua")

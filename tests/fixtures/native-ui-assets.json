@@ -3,15 +3,17 @@
   "assets": {
     "explorer/loadingSpinner": {
       "path": "Lua/Explorer/Light/Standard/loadingSpinner.png",
-      "sha256": "fc62bdf0de672a607798064273164498c91b15d5e35cd6d4a50e054b5a439787",
+      "sha256": "a95897c891960d9a725eda20811d2b62e4532f39edfa76a3c55295e7e51c6a5a",
       "width": 16,
-      "height": 16
+      "height": 16,
+      "source": "Installed Studio"
     },
     "native/explorer/indent_guide": {
       "path": "Lua/Explorer/Light/Standard/indentGuide.png",
-      "sha256": "403863820c3420db260ffc58d8ae822cfaac2e004248df2925e2a7406b66c531",
+      "sha256": "aee9860914537423756436347b501f324177329ae53509e22da34fa8a6bf993b",
       "width": 16,
-      "height": 1
+      "height": 1,
+      "source": "Installed Studio"
     },
     "native/status/package/Dark/AutoupdateOff_Old": {
       "path": "Shared/Packages/Dark/Standard/PackageStatus_AutoupdateOff_Old.png",
@@ -171,9 +173,10 @@
     },
     "native/explorer/unchecked": {
       "path": "Lua/Explorer/Dark/Standard/checkBox_unchecked.png",
-      "sha256": "4d4852e073d3689bc2b304f3d58c381a0cb32967290a4cd0df5d9256754436d5",
+      "sha256": "0adceb606821f7b68e4dc1111cf74a29a05b2f1f4f0987e686093ddf2e9b5a74",
       "width": 16,
-      "height": 16
+      "height": 16,
+      "source": "Installed Studio"
     },
     "native/sidebar/left": {
       "path": "Lua/SystemArrows/Dark/Standard/DoubleChevronLeft.png",

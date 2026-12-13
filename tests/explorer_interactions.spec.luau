@@ -85,6 +85,9 @@ do
 		policy.PageStep(order, { rootA }, 2, { [childB] = true }) == childB,
 		"page navigation skips nonmatching search context"
 	)
+	assert(policy.PageStep(order, { childA }, 3, nil, nil, 0) == rootB)
+	assert(policy.PageStep(order, { rootB }, -3, nil, nil, 2) == childA)
+	assert(policy.PageStep(order, { childA }, 3, { [childB] = true }, nil, 0) == childB)
 	assert(policy.PageStep(order, order, 2) == nil, "page stepping with every row selected keeps selection unchanged")
 	local node, mode, parent = policy.DropTarget(order, 3, 0, 50, { [childA] = true }, 12)
 	assert(

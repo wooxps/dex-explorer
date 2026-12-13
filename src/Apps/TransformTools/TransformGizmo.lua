@@ -159,7 +159,7 @@ local function Main()
 			if self.Destroyed then
 				return
 			end
-			local _, _, depth = project(camera, pivot.Position)
+			local pivotX, pivotY, depth = project(camera, pivot.Position)
 			if depth <= 0.01 or camera.ViewportSize.Y <= 0 or tool == "Select" then
 				self:Hide()
 				return
@@ -189,6 +189,7 @@ local function Main()
 			self.FOV = camera.FieldOfView
 			self.Viewport = camera.ViewportSize
 			self.Pivot = pivot
+			self.PivotX, self.PivotY = pivotX, pivotY
 			self.Size = size
 			self.Tool = tool
 			self.Hover = hover
@@ -384,6 +385,9 @@ local function Main()
 		function view:HitTest(camera, screenPoint)
 			if not self.Visible or self.Destroyed or camera ~= self.Camera then
 				return nil
+			end
+			if self.Tool == "Move" and (self.PivotX - screenPoint.X)^2 + (self.PivotY - screenPoint.Y)^2 <= 64 then
+				return free
 			end
 			local ray, direction
 			local best, bestScore = nil, math.huge

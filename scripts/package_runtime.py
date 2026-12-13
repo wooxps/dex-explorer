@@ -43,6 +43,8 @@ def package():
     groups = [[] for _ in range(4)]
     sizes = [0]*4
     for path in sorted(files, key=lambda name: files[name]['bytes'], reverse=True):
+        if path == modules.get("LightClassIcons"):
+            continue
         group = min(range(4), key=lambda index: sizes[index])
         groups[group].append(path)
         sizes[group] += files[path]['bytes']

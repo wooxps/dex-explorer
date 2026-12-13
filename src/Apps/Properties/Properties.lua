@@ -125,18 +125,10 @@ local function CreateModule()
 			"Position.X",
 			"Position.Y",
 			"Position.Z",
-			"RightVector",
-			"RightVector.X",
-			"RightVector.Y",
-			"RightVector.Z",
-			"UpVector",
-			"UpVector.X",
-			"UpVector.Y",
-			"UpVector.Z",
-			"LookVector",
-			"LookVector.X",
-			"LookVector.Y",
-			"LookVector.Z",
+			"Orientation",
+			"Orientation.X",
+			"Orientation.Y",
+			"Orientation.Z",
 		},
 		["Rect"] = { "Min.X", "Min.Y", "Max.X", "Max.Y" },
 		["PhysicalProperties"] = { "Density", "Elasticity", "ElasticityWeight", "Friction", "FrictionWeight" },
@@ -154,6 +146,13 @@ local function CreateModule()
 		["Faces"] = { "Back", "Bottom", "Front", "Left", "Right", "Top" },
 		["Axes"] = { "X", "Y", "Z" },
 	}
+
+	Properties.SupportsAcoustics = pcall(function(): ()
+		assert(PhysicalProperties.new(1, 0, 0, 1, 1, 0.5).AcousticAbsorption == 0.5)
+	end)
+	if Properties.SupportsAcoustics then
+		table.insert(Properties.ConflictSubProps.PhysicalProperties, "AcousticAbsorption")
+	end
 
 	Properties.ConflictIgnore = {
 		["BasePart"] = {
@@ -255,9 +254,9 @@ local function CreateModule()
 		local sList = Explorer.Selection.List
 		local classLists = Properties.ClassLists
 		local stringSplit = string.split
-		local t_clear = table.clear
 		local conflictIgnore = Properties.ConflictIgnore
-		local conflictMap = {}
+		local pending = Properties.PendingConflicts or {}
+		Properties.PendingConflicts = pending
 		local propList = p and { p } or props
 		local function ReadProperty(object: any, name: string): any
 			return object[name]
@@ -265,12 +264,14 @@ local function CreateModule()
 
 		if p then
 			local gName = p.Class .. "." .. p.Name
+			pending[gName] = nil
 			autoUpdateObjs[gName] = nil
 			local subProps = Properties.ConflictSubProps[(p.RootType or p.ValueType).Name] or {}
 			for i = 1, #subProps do
 				autoUpdateObjs[gName .. "." .. subProps[i]] = nil
 			end
 		else
+			table.clear(pending)
 			table.clear(autoUpdateObjs)
 		end
 
@@ -293,7 +294,7 @@ local function CreateModule()
 				local isAttribute = prop.IsAttribute
 				local isMultiType = prop.MultiType
 
-				t_clear(conflictMap)
+				local conflictMap = {}
 
 				if not isMultiType then
 					local firstVal, firstObj
@@ -301,64 +302,77 @@ local function CreateModule()
 					local limit = if maxConflictCheck > 0 then math.min(#classList, maxConflictCheck) else #classList
 					local read = if isAttribute then getAttribute else ReadProperty
 					local name = if isAttribute then attributeName else propName
-					for c = 1, limit do
-						local obj = classList[c]
-						local ok, propVal = pcall(read, obj, name)
-						if not ok or (isAttribute and propVal == nil) then
-							continue
-						end
-						if not firstObj then
-							firstVal, firstObj = propVal, obj
-							if ignored then
-								break
+					local cursor = 1
+					local function Scan(last: number): boolean
+						for c = cursor, last do
+							local obj = classList[c]
+							local ok, propVal = pcall(read, obj, name)
+							if not ok or (isAttribute and propVal == nil) then
+								continue
 							end
-							continue
-						end
-						if firstVal == propVal then
-							continue
-						end
-						if not conflictMap[1] and (not truthyCheck or (firstVal ~= nil) ~= (propVal ~= nil)) then
-							conflictMap[1] = true
-							conflictsFound += 1
-						end
-
-						for sPropInd = 1, subPropCount do
-							local mapInd = sPropInd + 1
-							if conflictMap[mapInd] then continue end
-							local indexes = indexNames[sPropInd]
-							if not indexes then
-								indexes = stringSplit(subProps[sPropInd], ".")
-								indexNames[sPropInd] = indexes
-								local component = firstVal
-								for _, key in indexes do
-									if not component then break end
-									component = component[key]
+							if not firstObj then
+								firstVal, firstObj = propVal, obj
+								if ignored then
+									break
 								end
-								firstComponents[sPropInd] = component
+								continue
 							end
-
-							local component = propVal
-							for _, key in indexes do
-								if not component then break end
-								component = component[key]
+							if firstVal == propVal then
+								continue
 							end
-							if firstComponents[sPropInd] ~= component then
-								conflictMap[mapInd] = true
+							if not conflictMap[1] and (not truthyCheck or (firstVal ~= nil) ~= (propVal ~= nil)) then
+								conflictMap[1] = true
 								conflictsFound += 1
 							end
+
+							for sPropInd = 1, subPropCount do
+								local mapInd = sPropInd + 1
+								if conflictMap[mapInd] then continue end
+								local indexes = indexNames[sPropInd]
+								if not indexes then
+									indexes = stringSplit(subProps[sPropInd], ".")
+									indexNames[sPropInd] = indexes
+									local component = firstVal
+									for _, key in indexes do
+										if not component then break end
+										component = if key == "Orientation" and typeName == "CFrame" then Apps.PropertyReader.Orientation(component) else component[key]
+									end
+									firstComponents[sPropInd] = component
+								end
+
+								local component = propVal
+								for _, key in indexes do
+									if not component then break end
+									component = if key == "Orientation" and typeName == "CFrame" then Apps.PropertyReader.Orientation(component) else component[key]
+								end
+								if firstComponents[sPropInd] ~= component then
+									conflictMap[mapInd] = true
+									conflictsFound += 1
+								end
+							end
+
+							if conflictsFound == toCheck then
+								break
+							end
 						end
 
-						if conflictsFound == toCheck then
-							break
+						cursor = last + 1
+						if cursor <= #classList and conflictsFound < toCheck and not ignored then
+							return false
 						end
+						if not conflictMap[1] then
+							autoUpdateObjs[gName] = firstObj
+						end
+						for sPropInd = 1, subPropCount do
+							if not conflictMap[sPropInd + 1] then
+								autoUpdateObjs[gName .. "." .. subProps[sPropInd]] = firstObj
+							end
+						end
+						return true
 					end
-
-					if not conflictMap[1] then
-						autoUpdateObjs[gName] = firstObj
-					end
-					for sPropInd = 1, subPropCount do
-						if not conflictMap[sPropInd + 1] then
-							autoUpdateObjs[gName .. "." .. subProps[sPropInd]] = firstObj
+					if not Scan(limit) then
+						pending[gName] = function(): boolean
+							return Scan(math.min(cursor + 255, #classList))
 						end
 					end
 				end
@@ -368,6 +382,42 @@ local function CreateModule()
 		if p then
 			Properties.Refresh()
 		end
+	end
+
+	Properties.CheckVisibleConflicts = function(first: number, last: number): ()
+		local pending = Properties.PendingConflicts
+		if not pending or not next(pending) then return end
+		Properties.ConflictFirst, Properties.ConflictLast = first, last
+		if Properties.ConflictScheduled then return end
+		local lists = Properties.ClassLists
+		local function Step(): ()
+			Properties.ConflictScheduled = false
+			if lists ~= Properties.ClassLists or (window and not window:IsContentVisible()) then return end
+			local deadline = os.clock() + 0.0015
+			local changed = false
+			for i = Properties.ConflictFirst, Properties.ConflictLast do
+				local prop = viewList[i]
+				if not prop or not prop.Class or prop.SpecialRow then continue end
+				local key = prop.Class .. "." .. prop.Name
+				local scan = pending[key]
+				if not scan then continue end
+				repeat
+					if scan() then
+						pending[key] = nil
+						changed = true
+						break
+					end
+				until os.clock() >= deadline
+				if os.clock() >= deadline then
+					Properties.ConflictScheduled = true
+					task.delay(0, Step)
+					break
+				end
+			end
+			if changed then Properties.Refresh(true) end
+		end
+		Properties.ConflictScheduled = true
+		task.defer(Step)
 	end
 
 	local pluginRows = {}
@@ -567,9 +617,8 @@ local function CreateModule()
 		local Classes = API.Classes
 		local classLists = {}
 		local getAttributes = game.GetAttributes
-		local maxAttrs = Settings.Properties.MaxAttributes
-		local showingAttrs = Settings.Properties.ShowAttributes
-		local noAttributes, warming = prepareAttributeCache(sList, showingAttrs and maxAttrs > 0)
+		local showingAttrs = Settings.Properties.ShowAttributes and Settings.Properties.MaxAttributes ~= 0
+		local noAttributes, warming = prepareAttributeCache(sList, showingAttrs)
 		local foundAttrs = {}
 		local collection = service.CollectionService
 		local getTags = collection.GetTags
@@ -602,7 +651,7 @@ local function CreateModule()
 			indexedTags = nil
 		end
 		local lastParent, parentInGame
-		local attrCount, mixedCount = 0, 0
+		local attrCount = 0
 		local typeof = typeof
 		local typeNameConvert = Properties.TypeNameConvert
 
@@ -685,13 +734,12 @@ local function CreateModule()
 			end
 
 			local empty = noAttributes and noAttributes[node]
-			if showingAttrs and mixedCount < maxAttrs and not (empty and (parentInGame or empty.Connected)) then
+			if showingAttrs and not (empty and (parentInGame or empty.Connected)) then
 				local attrs = getAttributes(obj)
 				if warming and not next(attrs) then warming[#warming + 1] = node end
 				for name, val in attrs do
 					local found = foundAttrs[name]
 					if not found then
-						if attrCount >= maxAttrs then continue end
 						local typ = typeof(val)
 						local category = (typ == "Instance" and "Class") or (typ == "EnumItem" and "Enum") or "Other"
 						local valType = { Name = typeNameConvert[typ] or typ, Category = category }
@@ -710,7 +758,6 @@ local function CreateModule()
 						attrCount = attrCount + 1
 						foundAttrs[name] = { Type = typ, Prop = attrProp }
 					elseif not found.Prop.MultiType and found.Type ~= typeof(val) then
-						mixedCount += 1
 						found.Prop.MultiType = true
 						found.Prop.Tags.ReadOnly = true
 						found.Prop.ValueType = { Name = "string" }
@@ -776,12 +823,13 @@ local function CreateModule()
 		end)
 
 		Properties.ClassLists = classLists
+		Properties.ConflictScheduled = false
 		if not showHidden then visibility.Bind(props, classLists, showDeprecated) end
 		if Properties.PreviewSound then
 			soundPreview.Select(Properties.FindFirstObjWhichIsA("Sound"))
 		end
 		Properties.ComputeConflicts()
-		if showingAttrs and maxAttrs > 0 and #sList > 0 and attrCount == 0 then
+		if showingAttrs and #sList > 0 and attrCount == 0 then
 			props[#props + 1] =
 				{ Category = "Attributes", Class = "", Name = "", SpecialRow = "EmptyAttributes", Tags = {} }
 		end
@@ -886,9 +934,7 @@ local function CreateModule()
 			result[3] = makeSubProp(prop, ".Z", { Name = "float" })
 		elseif typeName == "CFrame" then
 			result[1] = makeSubProp(prop, ".Position", { Name = "Vector3" })
-			result[2] = makeSubProp(prop, ".RightVector", { Name = "Vector3" })
-			result[3] = makeSubProp(prop, ".UpVector", { Name = "Vector3" })
-			result[4] = makeSubProp(prop, ".LookVector", { Name = "Vector3" })
+			result[2] = makeSubProp(prop, ".Orientation", { Name = "Vector3" })
 		elseif typeName == "UDim" then
 			result[1] = makeSubProp(prop, ".Scale", { Name = "float" })
 			result[2] = makeSubProp(prop, ".Offset", { Name = "int" })
@@ -906,6 +952,9 @@ local function CreateModule()
 			result[3] = makeSubProp(prop, ".ElasticityWeight", { Name = "float" })
 			result[4] = makeSubProp(prop, ".Friction", { Name = "float" })
 			result[5] = makeSubProp(prop, ".FrictionWeight", { Name = "float" })
+			if Properties.SupportsAcoustics then
+				result[6] = makeSubProp(prop, ".AcousticAbsorption", { Name = "float" })
+			end
 		elseif typeName == "Ray" then
 			result[1] = makeSubProp(prop, ".Origin", { Name = "Vector3" })
 			result[2] = makeSubProp(prop, ".Direction", { Name = "Vector3" })
@@ -978,7 +1027,10 @@ local function CreateModule()
 
 				local visible
 				if searchText and depth == 1 then
-					if find(lower(propName), searchText, 1, true) then
+					if find(lower(propName), searchText, 1, true)
+						or (prop.ValueType and prop.ValueType.Name == "CFrame"
+							and (find("orientation", searchText, 1, true) or find("position", searchText, 1, true)))
+					then
 						visible = true
 					end
 				else
@@ -1036,6 +1088,9 @@ local function CreateModule()
 					count = count + 1
 
 					local fullName = prop.Class .. "." .. prop.Name .. (prop.SubName or "")
+					if expanded[fullName] == nil and prop.ValueType and prop.ValueType.Name == "CFrame" then
+						expanded[fullName] = true
+					end
 					if not prop.SpecialRow and expanded[fullName] then
 						local nextDepth = depth + 1
 						local expandedProps = Properties.GetExpandedProps(prop)
@@ -1178,15 +1233,22 @@ local function CreateModule()
 				end)
 				return
 			end
-			Properties.CancelAttributeRename()
 			if name == prop.AttributeName then
+				Properties.CancelAttributeRename()
 				return
 			end
 			local renamed = table.clone(prop)
 			renamed.Name = "ATTR_" .. name
 			renamed.AttributeName = name
 			renamed.DisplayName = name
-			Properties.SetProp(renamed, Properties.DefaultPropValue[prop.ValueType.Name], true, prop)
+			local ok, problem = pcall(Properties.SetProp, renamed, Properties.DefaultPropValue[prop.ValueType.Name], true, prop)
+			if not ok then
+				(warn or print)(problem)
+				box.TextColor3 = Color3.fromRGB(255, 155, 145)
+				if Properties.AttributeRename == state then box:CaptureFocus() end
+				return
+			end
+			Properties.CancelAttributeRename()
 			Properties.ShowExplorerProps()
 		end)
 		box:CaptureFocus()
@@ -1291,8 +1353,8 @@ local function CreateModule()
 			local valType = if editAttr then editAttr.ValueType else {Name=Properties.TypeNameConvert[typ] or typ,Category="DataType"}
 			local prop = {IsAttribute=true,Name="ATTR_" .. name,AttributeName=name,DisplayName=name,
 				Class="Instance",ValueType=valType,Category="Attributes",Tags={}}
-			Settings.Properties.ShowAttributes = true
 			Properties.SetProp(prop,Properties.DefaultPropValue[valType.Name],true,editAttr)
+			Settings.Properties.ShowAttributes = true
 			Properties.ShowExplorerProps()
 		end)
 		box:CaptureFocus()
@@ -1405,6 +1467,7 @@ local function CreateModule()
 		end
 		local first, last, offset =
 			Properties.ViewLayout:Visible(Properties.ScrollOffset, viewportHeight or math.max(0, propsFrame.AbsoluteSize.Y))
+		if Properties.CheckVisibleConflicts then Properties.CheckVisibleConflicts(first, last) end
 		Properties.Index = first - 1
 		Properties.ScrollOffset = offset
 		local rename = Properties.AttributeRename
@@ -1635,7 +1698,7 @@ local function CreateModule()
 									offset = offset + 22
 								end
 
-								if typeName == "NumberSequence" or typeName == "ColorSequence" then
+								if typeName == "NumberSequence" or typeName == "ColorSequence" or typeName == "Font" then
 									endOffset = 20
 								end
 
@@ -1713,7 +1776,7 @@ local function CreateModule()
 				local obj = node.Obj
 
 				if isa(obj, propClass) then
-					pcall(function()
+					local ok, problem = pcall(function(): ()
 						local setVal = val
 						local root
 						if prop.IsAttribute then
@@ -1763,33 +1826,22 @@ local function CreateModule()
 									)
 								setVal = UDim2.new(X_UDim, Y_UDim)
 							elseif rootTypeName == "CFrame" then
-								local rootPos, rootRight, rootUp, rootLook =
-									root.Position, root.RightVector, root.UpVector, root.LookVector
-								local pos = (subName == ".Position" and setVal)
-									or Vector3.new(
-										(subName == ".Position.X" and setVal) or rootPos.X,
-										(subName == ".Position.Y" and setVal) or rootPos.Y,
-										(subName == ".Position.Z" and setVal) or rootPos.Z
+								local rotating = string.sub(subName, 1, 12) == ".Orientation"
+								local component = if rotating then Apps.PropertyReader.Orientation(root) else root.Position
+								local axis = string.match(subName, "%.([XYZ])$")
+								local vector = if axis then Vector3.new(
+									if axis == "X" then setVal else component.X,
+									if axis == "Y" then setVal else component.Y,
+									if axis == "Z" then setVal else component.Z
+								) else setVal
+								if vector == component then return end
+								if rotating then
+									setVal = CFrame.new(root.Position) * CFrame.fromOrientation(
+										math.rad(vector.X), math.rad(vector.Y), math.rad(vector.Z)
 									)
-								local rightV = (subName == ".RightVector" and setVal)
-									or Vector3.new(
-										(subName == ".RightVector.X" and setVal) or rootRight.X,
-										(subName == ".RightVector.Y" and setVal) or rootRight.Y,
-										(subName == ".RightVector.Z" and setVal) or rootRight.Z
-									)
-								local upV = (subName == ".UpVector" and setVal)
-									or Vector3.new(
-										(subName == ".UpVector.X" and setVal) or rootUp.X,
-										(subName == ".UpVector.Y" and setVal) or rootUp.Y,
-										(subName == ".UpVector.Z" and setVal) or rootUp.Z
-									)
-								local lookV = (subName == ".LookVector" and setVal)
-									or Vector3.new(
-										(subName == ".LookVector.X" and setVal) or rootLook.X,
-										(subName == ".LookVector.Y" and setVal) or rootLook.Y,
-										(subName == ".LookVector.Z" and setVal) or rootLook.Z
-									)
-								setVal = CFrame.fromMatrix(pos, rightV, upV, -lookV)
+								else
+									setVal = CFrame.new(vector) * root.Rotation
+								end
 							elseif rootTypeName == "Rect" then
 								local rootMin, rootMax = root.Min, root.Max
 								local min = Vector2.new(
@@ -1802,29 +1854,18 @@ local function CreateModule()
 								)
 								setVal = Rect.new(min, max)
 							elseif rootTypeName == "PhysicalProperties" then
-								local rootProps = PhysicalProperties.new(obj.Material)
-								local density = (subName == ".Density" and setVal)
-									or (root and root.Density)
-									or rootProps.Density
-								local friction = (subName == ".Friction" and setVal)
-									or (root and root.Friction)
-									or rootProps.Friction
-								local elasticity = (subName == ".Elasticity" and setVal)
-									or (root and root.Elasticity)
-									or rootProps.Elasticity
-								local frictionWeight = (subName == ".FrictionWeight" and setVal)
-									or (root and root.FrictionWeight)
-									or rootProps.FrictionWeight
-								local elasticityWeight = (subName == ".ElasticityWeight" and setVal)
-									or (root and root.ElasticityWeight)
-									or rootProps.ElasticityWeight
-								setVal = PhysicalProperties.new(
-									density,
-									friction,
-									elasticity,
-									frictionWeight,
-									elasticityWeight
-								)
+								local current = root or PhysicalProperties.new(obj.Material)
+								local density = if subName == ".Density" then setVal else current.Density
+								local friction = if subName == ".Friction" then setVal else current.Friction
+								local elasticity = if subName == ".Elasticity" then setVal else current.Elasticity
+								local frictionWeight = if subName == ".FrictionWeight" then setVal else current.FrictionWeight
+								local elasticityWeight = if subName == ".ElasticityWeight" then setVal else current.ElasticityWeight
+								if Properties.SupportsAcoustics then
+									local absorption = if subName == ".AcousticAbsorption" then setVal else current.AcousticAbsorption
+									setVal = PhysicalProperties.new(density, friction, elasticity, frictionWeight, elasticityWeight, absorption)
+								else
+									setVal = PhysicalProperties.new(density, friction, elasticity, frictionWeight, elasticityWeight)
+								end
 							elseif rootTypeName == "Ray" then
 								local rootOrigin, rootDirection = root.Origin, root.Direction
 								local origin = (subName == ".Origin" and setVal)
@@ -1891,6 +1932,9 @@ local function CreateModule()
 							Apps.History.Set(obj, propName, setVal)
 						end
 					end)
+					if not ok and prop.IsAttribute then
+						error(string.format("%s on %s failed. %s", attributeName, obj.Name, tostring(problem)), 0)
+					end
 				end
 			end
 
@@ -1950,7 +1994,19 @@ local function CreateModule()
 		})
 		inputBox.Parent = Properties.Window.GuiElems.Content.List
 
-		inputTextBox.FocusLost:Connect(function()
+		inputTextBox.InputBegan:Connect(function(input: InputObject): ()
+			if input.KeyCode == Enum.KeyCode.Escape then
+				inputProp, inputSelection = nil, nil
+				inputTextBox:ReleaseFocus()
+				Properties.Refresh()
+			end
+		end)
+		inputTextBox.FocusLost:Connect(function(_enter: boolean, _input: InputObject?)
+			if _input and _input.KeyCode == Enum.KeyCode.Escape then
+				inputProp, inputSelection = nil, nil
+				Properties.Refresh()
+				return
+			end
 			if not inputProp then
 				return
 			end
@@ -2005,7 +2061,10 @@ local function CreateModule()
 					Properties.DisplayColorSequenceEditor(prop, propVal)
 				end
 			elseif special == "right" then
-				if typeName == "NumberSequence" then
+				if typeName == "Font" then
+					valueEditors.ShowFont(prop, entryIndex, propVal)
+					inputProp = nil
+				elseif typeName == "NumberSequence" then
 					inputTextBox.Text = propVal and Properties.ValueToString(prop, propVal) or ""
 					Properties.DisplayNumberSequenceEditor(prop, propVal)
 				elseif typeName == "ColorSequence" then
@@ -2138,8 +2197,35 @@ local function CreateModule()
 			ZIndex = dropdown.ZIndex + 1,
 		})
 		Lib.PanelButtonHover(dropdown)
-		dropdown.Activated:Connect(function()
-			searchBox:CaptureFocus()
+		local recent = {}
+		local history
+		searchBox.FocusLost:Connect(function(): ()
+			local query = string.match(searchBox.Text, "^%s*(.-)%s*$")
+			if not query or query == "" then return end
+			local existing = table.find(recent, query)
+			if existing then table.remove(recent, existing) end
+			table.insert(recent, 1, query)
+			if #recent > 10 then table.remove(recent) end
+		end)
+		dropdown.Activated:Connect(function(): ()
+			if #recent == 0 then
+				searchBox:CaptureFocus()
+				return
+			end
+			history = history or Lib.ContextMenu.new()
+			history:Clear()
+			history.Iconless = true
+			history.Width = field.AbsoluteSize.X
+			for _, query in recent do
+				history:Add({ Name = query, OnClick = function(): ()
+					searchBox.Text = query
+					searchBox:CaptureFocus()
+				end })
+			end
+			history:Show(field.AbsolutePosition.X, field.AbsolutePosition.Y + field.AbsoluteSize.Y)
+		end)
+		window.OnDeactivate:Connect(function(): ()
+			if history then history:Hide() end
 		end)
 		Properties.GuiElems.FilterDropdown = dropdown
 

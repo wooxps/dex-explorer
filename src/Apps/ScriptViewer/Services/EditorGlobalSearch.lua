@@ -270,12 +270,15 @@ local function CreateModule()
 			runtimeCoverage = coverage
 			state.RuntimeIndexed = count
 		end
-		function session:Start(query, options)
+		function session:Start(query, options, _resume: any?)
 			self:Cancel()
 			generation += 1
 			local ticket = generation
 			options = table.clone(options or {})
+			local limit = tonumber(options.MaxResults)
+			options.MaxResults = if limit and limit >= 1 then math.min(limit // 1, Search.MaxResults) else Search.MaxResults
 			local state = {
+				Resume = _resume,
 				Groups = {},
 				MatchCount = 0,
 				Scanned = 0,
@@ -316,6 +319,7 @@ local function CreateModule()
 						{ Regex = options.Regex, MatchCase = options.MatchCase, WorkLimit = 100000 }
 					)
 					if validation.Error then
+						state.InvalidPattern = options.Regex == true
 						state.Error = validation.Error
 						return
 					end
@@ -614,6 +618,10 @@ local function CreateModule()
 										end
 									end
 									if match then
+										if state.MatchCount >= options.MaxResults then
+											state.Truncated = true
+											break
+										end
 										match = table.clone(match)
 										local first = math.max(1, match.Start - 80)
 										while continuation(literal, first) do
@@ -643,10 +651,7 @@ local function CreateModule()
 									end
 								end
 								state.Scanned += 1
-								if state.MatchCount >= Search.MaxResults then
-									state.Truncated = true
-									break
-								end
+								if state.Truncated then break end
 								continue
 							elseif evidence.Unavailable then
 								source = nil
@@ -672,7 +677,7 @@ local function CreateModule()
 							continue
 						end
 						state.SourceChecked = (state.SourceChecked or 0) + 1
-						local remaining = Search.MaxResults - state.MatchCount
+						local remaining = options.MaxResults - state.MatchCount
 						local result = Apps.EditorFindModel.Search(source, query, {
 							Regex = options.Regex,
 							MatchCase = options.MatchCase,
@@ -737,7 +742,6 @@ local function CreateModule()
 						end
 						if result.Truncated then
 							state.Truncated = true
-							state.Limit = "20,000 results"
 							break
 						end
 					end
@@ -831,7 +835,18 @@ local function CreateModule()
 				edit.Group.Replaced = true
 				applied += edit.Count
 			end
-			return { Count = total, Scripts = #edits }
+			local resume
+			if single then
+				local group = groups[1]
+				local position = single.Finish + #edits[1].Text - #group.Source
+				resume = {
+					Target = group.Object or group.Document,
+					Path = group.Path,
+					Start = single.Start,
+					Position = if single.Start == single.Finish then position + 1 else position,
+				}
+			end
+			return { Count = total, Scripts = #edits, Resume = resume }
 		end
 		function session:Replace(group, match, replacement)
 			if not group or not match then

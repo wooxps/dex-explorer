@@ -69,6 +69,48 @@ assert(a:GetAttribute("Visible") == nil)
 assert(H.Undo() and a:GetAttribute("Visible") == false, "undo actual attribute deletion restores false")
 assert(H.Redo() and a:GetAttribute("Visible") == nil, "redo attribute deletion")
 
+do
+	local fields = { "Density", "Friction", "Elasticity", "FrictionWeight", "ElasticityWeight", "AcousticAbsorption" }
+	local function Create(...: number): { [string]: number }
+		local result = {}
+		for i, v in { ... } do result[fields[i]] = v end
+		return result
+	end
+	local previous = PhysicalProperties
+	PhysicalProperties = { new = Create }
+	Properties.SupportsAcoustics = true
+	for _, object in { a, b } do
+		object.CustomPhysicalProperties = Create(1, 0.4, 0.25, 1, 1, if object == a then 0.75 else 0)
+	end
+	for _, key in fields do
+		local before = a.CustomPhysicalProperties
+		Properties.SetProp({ Name = "CustomPhysicalProperties", Class = "BasePart", SubName = "." .. key,
+			RootType = { Name = "PhysicalProperties" }, ValueType = { Name = "float" } }, 0.8)
+		assert(a.CustomPhysicalProperties[key] == 0.8)
+		if key ~= "AcousticAbsorption" then
+			assert(a.CustomPhysicalProperties.AcousticAbsorption == 0.75 and b.CustomPhysicalProperties.AcousticAbsorption == 0)
+		end
+		assert(H.Undo() and a.CustomPhysicalProperties == before)
+	end
+	PhysicalProperties = previous
+	local original = methods.SetAttribute
+	local selected = Explorer.Selection.List
+	local index = H.Index
+	for _, rename in { false, true } do
+		a:SetAttribute("Enabled", false)
+		b:SetAttribute("Enabled", true)
+		methods.SetAttribute = function(self: any, key: string, value: any): ()
+			if self == b and key == (if rename then "Enabled" else "Visible") then error("rejected") end
+			original(self, key, value)
+		end
+		local ok, result = pcall(Properties.SetProp, renamed, true, true, if rename then attr else nil)
+		methods.SetAttribute = original
+		assert(not ok and string.find(result, b.Name, 1, true))
+		assert(H.Index == index and Explorer.Selection.List == selected)
+		assert(a:GetAttribute("Enabled") == false and b:GetAttribute("Enabled") == true)
+		assert(a:GetAttribute("Visible") == nil and b:GetAttribute("Visible") == nil)
+	end
+end
 b:SetAttribute("Mixed", "second value")
 a:SetAttribute("Mixed", false)
 local untouched = Instance.new("Part", workspace)

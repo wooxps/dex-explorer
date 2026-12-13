@@ -353,7 +353,17 @@ local function CreateModule()
 			codeFrame.Frame.Size = UDim2.new(1, 0, 1, -top - (if compactKeyboard then 0 else skin.FooterHeight))
 		end
 		layout()
-		local documents, closed = {}, {}
+		local documents, closed, recent = {}, {}, {}
+		local preview, cycle
+		local function ForgetDocument(doc: any): ()
+			local index = table.find(recent, doc)
+			if index then table.remove(recent, index) end
+			if doc == preview then
+				doc.preview = nil
+				preview = nil
+			end
+			cycle = nil
+		end
 		local active, restoring, sequence = nil, false, 0
 		local initializing = true
 		local renderTabs, tabStrip
@@ -421,7 +431,15 @@ local function CreateModule()
 			codeFrame:SetCopyableSelection()
 			restoring = false
 		end
-		ScriptViewer.SelectDocument = function(doc)
+		ScriptViewer.KeepDocument = function(doc: any): ()
+			if preview == doc and doc then
+				doc.preview = nil
+				preview = nil
+				renderTabs()
+			end
+		end
+		ScriptViewer.SelectDocument = function(doc, _cycling: boolean?)
+			if not _cycling then cycle = nil end
 			if active == doc then
 				return
 			end
@@ -441,6 +459,9 @@ local function CreateModule()
 			end
 			CancelEditorTouch()
 			active = doc
+			local prior = table.find(recent, doc)
+			if prior then table.remove(recent, prior) end
+			table.insert(recent, 1, doc)
 			PreviousScr = doc.script
 			ScriptViewer.ActiveScript = doc.script
 			ScriptViewer.ActiveDocument = doc
@@ -493,9 +514,10 @@ local function CreateModule()
 			end
 			return true
 		end
-		ScriptViewer.OpenDocument = function(id, title, text, scriptObject, recovery)
+		ScriptViewer.OpenDocument = function(id, title, text, scriptObject, recovery, _preview: boolean?)
 			for _, doc in ipairs(documents) do
 				if doc.id == id then
+					if not _preview then ScriptViewer.KeepDocument(doc) end
 					ScriptViewer.SelectDocument(doc)
 					if not initializing then
 						window:Show()
@@ -519,7 +541,17 @@ local function CreateModule()
 			end
 			doc.undoStack = Apps.EditorUndoStack.new(doc)
 			historyAliases(doc)
-			documents[#documents + 1] = doc
+			local slot = #documents + 1
+			if _preview and not doc.dirty then
+				if preview and not preview.dirty then
+					slot = table.find(documents, preview) or slot
+					ForgetDocument(preview)
+				elseif preview then
+					ScriptViewer.KeepDocument(preview)
+				end
+				doc.preview, preview = true, doc
+			end
+			documents[slot] = doc
 			if recovery and recovery.deferSelection then
 				return doc
 			end
@@ -563,6 +595,7 @@ local function CreateModule()
 				doc.folds = Apps.CodeViewport.GetCollapsedFolds(codeFrame)
 			end
 			boundary()
+			ForgetDocument(doc)
 			table.remove(documents, index)
 			closed[#closed + 1] = doc
 			if #closed > 10 then
@@ -603,6 +636,7 @@ local function CreateModule()
 			return ScriptViewer.OpenDocument(object, object.Name, "", object)
 		end)
 		tabStrip = Apps.EditorTabs.Create(tabs, window, {
+			Keep = ScriptViewer.KeepDocument,
 			Select = function(doc)
 				ScriptViewer.SelectDocument(doc)
 			end,
@@ -629,7 +663,11 @@ local function CreateModule()
 			mutationRecorded = true
 			if not active.dirty then
 				active.dirty = true
-				renderTabs()
+				if active == preview then
+					ScriptViewer.KeepDocument(active)
+				else
+					renderTabs()
+				end
 			end
 			remember(state)
 			if ScriptViewer.RefreshFind and findBar.Visible then
@@ -702,10 +740,28 @@ local function CreateModule()
 			end
 			return active.undoStack:canUndo()
 		end
-		ScriptViewer.SelectRelativeDocument = function(direction)
-			local index = table.find(documents, active) or 1
-			ScriptViewer.SelectDocument(documents[(index - 1 + direction) % #documents + 1])
+		ScriptViewer.SelectRelativeDocument = function(direction: number): ()
+			if #documents < 2 then return end
+			if not cycle then
+				cycle = table.clone(recent)
+				if #cycle < #documents then
+					for _, doc in documents do
+						if not table.find(cycle, doc) then table.insert(cycle, doc) end
+					end
+				end
+			end
+			local index = table.find(cycle, active) or 1
+			ScriptViewer.SelectDocument(cycle[(index - 1 + direction) % #cycle + 1], true)
+			if not Lib.IsCtrlDown() then cycle = nil end
 		end
+		Main.TrackSignal(service.UserInputService.InputEnded, function(input: InputObject): ()
+			local key = input.KeyCode
+			if key == Enum.KeyCode.LeftControl or key == Enum.KeyCode.RightControl
+				or key == Enum.KeyCode.LeftMeta or key == Enum.KeyCode.RightMeta then
+				cycle = nil
+			end
+		end)
+		Main.TrackSignal(window.OnDeactivate, function(): () cycle = nil end)
 		local findView
 		local findModel = Apps.EditorFindModel
 		local findDocument = Apps.EditorDocument.Create("")
@@ -1019,14 +1075,15 @@ local function CreateModule()
 			message(matchIndex .. " of " .. #matches .. " matches")
 			return true
 		end
-		local function globalDocument(group, open)
+		local function globalDocument(group, open, _temporary: boolean?)
 			for _, doc in ipairs(documents) do
 				if doc == group.Document or group.Object and (doc.script == group.Object or doc.id == group.Object) then
+					if open and not _temporary then ScriptViewer.KeepDocument(doc) end
 					return doc
 				end
 			end
 			if open then
-				return ScriptViewer.OpenDocument(group.Object or {}, group.Name or "Script", group.Source, group.Object)
+				return ScriptViewer.OpenDocument(group.Object or {}, group.Name or "Script", group.Source, group.Object, nil, _temporary)
 			end
 		end
 		globalSearchSession = Apps.EditorGlobalSearch.Create({
@@ -1071,7 +1128,7 @@ local function CreateModule()
 				message(result.Error, true)
 			else
 				message("Replaced " .. result.Count .. " matches in editor buffers")
-				globalSearchView:Refresh()
+				globalSearchView:Refresh(result.Resume)
 			end
 		end
 		local searchWindow = Lib.Window.new()
@@ -1084,8 +1141,8 @@ local function CreateModule()
 		end
 		ScriptViewer.FindInPlaceWindow = searchWindow
 		globalSearchView = Apps.EditorGlobalSearchWidget.Attach(searchWindow.GuiElems.Content, {
-			OnSearch = function(query, options)
-				globalSearchSession:Start(query, options)
+			OnSearch = function(query, options, resume)
+				globalSearchSession:Start(query, options, resume)
 			end,
 			OnCancel = function()
 				globalSearchSession:Cancel()
@@ -1099,11 +1156,13 @@ local function CreateModule()
 				end
 			end,
 			OnLayout = layout,
-			OnNavigate = function(group, match)
+			OnNavigate = function(group, match, permanent)
 				local hits = group.Matches
 				if group.Compiled then
 					local state = globalSearchSession.State
-					ScriptViewer.ViewScript(group.Object)
+					ScriptViewer.ViewScript(group.Object, function(): boolean
+						return globalSearchSession.State == state and globalSearchView.Visible
+					end, not permanent)
 					if not active or active.id ~= group.Object or globalSearchSession.State ~= state then
 						return
 					end
@@ -1119,9 +1178,10 @@ local function CreateModule()
 							WholeWord = options.WholeWord,
 							Regex = options.Regex,
 							Scope = { Start = headerEnd and headerEnd + 2 or 1 },
-							MaxMatches = math.max(1, 20000 - state.MatchCount + #group.Matches),
+							MaxMatches = math.max(1, options.MaxResults - state.MatchCount + #group.Matches),
 							WorkLimit = 1000000,
 						})
+						if result.Truncated then state.Truncated = true end
 						hits = result.Matches
 						match = hits[1]
 						if not match then
@@ -1159,7 +1219,7 @@ local function CreateModule()
 						globalSearchView:Update(state)
 					end
 				else
-					local doc = globalDocument(group, true)
+					local doc = globalDocument(group, true, not permanent)
 					window:Show()
 					ScriptViewer.SelectDocument(doc)
 					if codeFrame:GetText() ~= group.Source then
@@ -1442,11 +1502,7 @@ local function CreateModule()
 		end)
 		diagnostic.Name = "GoToError"
 		Lib.StudioTooltip(diagnostic, "Go to the last reported syntax error")
-		local commandMenu
-		local menuButton = button(tabs, "...", 0, 26, function()
-			local menu = commandMenu or Apps.ContextMenu.new()
-			commandMenu = menu
-			menu:Clear()
+		function ScriptViewer.AddCommands(menu: any): ()
 			for _, item in ipairs(toolbarCommands) do
 				local command = item
 				menu:Add({
@@ -1467,7 +1523,31 @@ local function CreateModule()
 					ScriptViewer.GoToDeclaration()
 				end,
 			})
-			menu:Add({ Text = "Open Scripts", Shortcut = "Ctrl+P", OnClick = ScriptViewer.OpenScriptPicker })
+			menu:Add({ Text = "Quick Open", Shortcut = "Ctrl+P", OnClick = ScriptViewer.OpenScriptPicker })
+			local preferences = ScriptViewer.EditorPreferences
+			local options, widths = {}, {}
+			for width = 1, 8 do
+				table.insert(widths, {
+					Name = (if Apps.CodeViewport.TabWidth == width then "✓  " else "") .. width,
+					OnClick = function(): ()
+						Apps.CodeViewport.SetTabWidth(codeFrame, width)
+						preferences.TabWidth = width
+						if Main.SaveSettings then Main.SaveSettings() end
+					end,
+				})
+			end
+			table.insert(options, { Name = "Tab width", Submenu = widths })
+			for _, setting in { { "InsertSpaces", "Indent using spaces" }, { "FormatOnPaste", "Format on paste" } } do
+				local key = setting[1]
+				table.insert(options, {
+					Name = (if preferences[key] ~= false then "✓  " else "") .. setting[2],
+					OnClick = function(): ()
+						preferences[key] = preferences[key] == false
+						if Main.SaveSettings then Main.SaveSettings() end
+					end,
+				})
+			end
+			menu:Add({ Name = "Script Editor Settings", Submenu = options })
 			menu:Add({
 				Text = "Find All",
 				Shortcut = "Ctrl+Shift+F",
@@ -1508,6 +1588,13 @@ local function CreateModule()
 					end
 				end)
 			end
+		end
+		local commandMenu
+		local menuButton = button(tabs, "...", 0, 26, function()
+			local menu = commandMenu or Apps.ContextMenu.new()
+			commandMenu = menu
+			menu:Clear()
+			ScriptViewer.AddCommands(menu)
 			menu:Show(Main.Mouse.X, Main.Mouse.Y)
 		end)
 		menuButton.Name = "DocumentCommands"
@@ -1633,7 +1720,7 @@ local function CreateModule()
 		end,
 	})
 
-	ScriptViewer.ViewScript = function(scr, shouldOpen)
+	ScriptViewer.ViewScript = function(scr, shouldOpen, _preview: boolean?)
 		if ensureEditor then
 			ensureEditor()
 		end
@@ -1643,6 +1730,7 @@ local function CreateModule()
 		local generated = Apps.ModuleReconstruction and Apps.ModuleReconstruction.GetSource(scr)
 		for _, doc in ipairs(ScriptViewer.Documents) do
 			if doc.id == scr then
+				if not _preview and ScriptViewer.KeepDocument then ScriptViewer.KeepDocument(doc) end
 				if generated and ScriptViewer.RefreshGeneratedDocument then
 					ScriptViewer.RefreshGeneratedDocument(doc, generated)
 				end
@@ -1652,7 +1740,7 @@ local function CreateModule()
 			end
 		end
 		if generated then
-			local doc = ScriptViewer.OpenDocument(scr, scr.Name, generated, nil)
+			local doc = ScriptViewer.OpenDocument(scr, scr.Name, generated, nil, nil, _preview)
 			if doc then
 				doc.GeneratedSource = generated
 			end
@@ -1671,7 +1759,7 @@ local function CreateModule()
 				return scr.Source
 			end)
 			if readable and type(rawSource) == "string" and (rawSource ~= "" or executorName == "Studio") then
-				return ScriptViewer.OpenDocument(scr, scr.Name, rawSource, scr)
+				return ScriptViewer.OpenDocument(scr, scr.Name, rawSource, scr, nil, _preview)
 			end
 			PreviousScr = nil
 			dumpbtn.TextColor3 = Color3.new(0.5, 0.5, 0.5)
@@ -1708,7 +1796,7 @@ local function CreateModule()
 			source = source .. decompiled
 		end
 
-		return ScriptViewer.OpenDocument(scr, scr.Name, source, PreviousScr)
+		return ScriptViewer.OpenDocument(scr, scr.Name, source, PreviousScr, nil, _preview)
 	end
 
 	return ScriptViewer

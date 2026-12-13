@@ -324,6 +324,69 @@ tools.Toolbar.Options.MouseButton1Click:Fire()
 assert(tools.Toolbar.Snapping.Position.Y.Offset == 44, "snapping popover opens below a toolbar moved to the top edge")
 tools.Toolbar.Options.MouseButton1Click:Fire()
 tools.Toolbar.Position = originalToolbarPosition
+do
+	local function press(key: Enum.KeyCode): ()
+		service.UserInputService.InputBegan:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = key })
+	end
+	local function bound(key: Enum.KeyCode): boolean
+		return keyAction(nil, Enum.UserInputState.Begin, { KeyCode = key }) == Enum.ContextActionResult.Sink
+	end
+	local panel = tools.Toolbar.Snapping
+	local userInput = service.UserInputService
+	tools.SetTool("Rotate")
+	modifiers[Enum.KeyCode.LeftShift] = true
+	assert(bound(Enum.KeyCode.Two) and not bound(Enum.KeyCode.One))
+	press(Enum.KeyCode.Two)
+	flushTasks()
+	assert(panel.Visible and userInput:GetFocusedTextBox() == panel.MoveSnap and tools.Tool == "Rotate")
+	panel.MoveSnap.Text = "0.25"
+	panel.MoveSnap:ReleaseFocus()
+	assert(tools.MoveSnap == 0.25)
+	tools.MoveSnap = 1
+	tools.SetTool("Scale")
+	press(Enum.KeyCode.Two)
+	flushTasks()
+	assert(userInput:GetFocusedTextBox() == panel.ScaleSnap and tools.Tool == "Scale")
+	panel.ScaleSnap:ReleaseFocus()
+	modifiers[Enum.KeyCode.LeftShift] = false
+	modifiers[Enum.KeyCode.LeftAlt] = true
+	assert(bound(Enum.KeyCode.R) and not bound(Enum.KeyCode.T))
+	press(Enum.KeyCode.R)
+	flushTasks()
+	assert(userInput:GetFocusedTextBox() == panel.RotateSnap and tools.Tool == "Scale")
+	modifiers[Enum.KeyCode.LeftAlt] = false
+	modifiers[Enum.KeyCode.LeftControl] = true
+	assert(not bound(Enum.KeyCode.R))
+	press(Enum.KeyCode.R)
+	assert(selected.CFrame == CFrame.new() and Apps.History.Index == 0, "typing cannot rotate a selection")
+	panel.RotateSnap:ReleaseFocus()
+	tools.Toolbar.Options.MouseButton1Click:Fire()
+	press(Enum.KeyCode.L)
+	assert(tools.Space == "Local" and tools.Toolbar.Space.Text == "Local", "Scale never mutates the next tool's space")
+	tools.SetTool("Move")
+	assert(bound(Enum.KeyCode.L) and bound(Enum.KeyCode.T) and bound(Enum.KeyCode.R))
+	press(Enum.KeyCode.L)
+	assert(tools.Space == "World" and tools.Toolbar.Space.Text == "World")
+	press(Enum.KeyCode.L)
+	selected.PivotOffset = CFrame.new(0, 1, 0)
+	press(Enum.KeyCode.T)
+	assert(selected.CFrame.UpVector == vec(0, 0, 1) and selected:GetPivot().Position == vec(0, 1, 0))
+	assert(Apps.History.Index == 1 and Apps.History.Undo() and selected.CFrame == CFrame.new())
+	selected.PivotOffset = CFrame.new()
+	local second = newPart(workspace, vec(4, 0, 0))
+	Apps.Explorer.Selection:SetTable({ { Obj = selected }, { Obj = second } })
+	press(Enum.KeyCode.R)
+	assert(selected.CFrame.Position == vec(2, 0, 2) and second.CFrame.Position == vec(2, 0, -2))
+	assert(Apps.History.Index == 1 and Apps.History.Undo())
+	assert(selected.CFrame.Position == vec() and second.CFrame.Position == vec(4, 0, 0))
+	assert(Apps.History.Redo() and second.CFrame.Position == vec(2, 0, -2))
+	assert(Apps.History.Undo())
+	Apps.Explorer.Selection:SetTable({ { Obj = selected } })
+	second:Destroy()
+	modifiers[Enum.KeyCode.LeftControl] = false
+	assert(not bound(Enum.KeyCode.T) and not bound(Enum.KeyCode.R))
+	Apps.History.Entries = {}
+end
 assert(
 	keyAction(nil, Enum.UserInputState.Begin, { KeyCode = Enum.KeyCode.Two }) == Enum.ContextActionResult.Sink,
 	"active tool shortcuts do not also equip gameplay tools"
@@ -409,6 +472,49 @@ local denied = action(
 	{ UserInputType = Enum.UserInputType.MouseButton1, Position = vec(950, 400, 0) }
 )
 assert(denied == Enum.ContextActionResult.Pass and not tools.Dragging, "Dex windows block gizmo input")
+do
+	local previousPick, previousPopup = Apps.Explorer.PickWorld, Apps.StudioPopup
+	local handlers = {}
+	local dialog = { gui = Instance.new("ScreenGui"), panel = Instance.new("Frame") }
+	function dialog.label(): () end
+	function dialog.button(_: Frame, text: string, _x: number, _y: number, _w: number, _h: number, _color: Color3, activate: () -> ()): (nil, (Color3) -> ())
+		handlers[text] = activate
+		return nil, function(): () end
+	end
+	function dialog.setPrimary(text: string, run: () -> ()): ()
+		handlers[text] = run
+	end
+	Apps.StudioPopup = { Open = function() return dialog end }
+	service.RunService.Heartbeat = signal()
+	workspace.Terrain.CFrame = CFrame.new()
+	local selection = Apps.Explorer.Selection
+	selection:SetTable({ { Obj = parentModel }, { Obj = selected } })
+	local originalList = selection.List
+	tools.SetTool("Select")
+	tools.SetWorldSelection(false)
+	tools.OpenAlign()
+	handlers["Active Object"]()
+	local outline = dialog.gui:GetChildren()[1]
+	assert(outline.Adornee == selected, "the last selected root starts as the active object")
+	Apps.Explorer.PickWorld = function(_position: Vector2, onHit: (Instance) -> boolean): boolean
+		return onHit(childPart)
+	end
+	service.UserInputService.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = vec(10, 100, 0) })
+	assert(outline.Adornee == parentModel and selection.List == originalList and not tools.Dragging)
+	local index = Apps.History.Index
+	handlers.Align()
+	assert(childPart.CFrame.Position == vec(8, 0, 0) and selected.CFrame.Position == vec(8, 0, 0))
+	assert(Apps.History.Index == index + 1 and Apps.History.Undo())
+	assert(childPart.CFrame.Position == vec(8, 0, 0) and selected.CFrame.Position == vec())
+	assert(selection.List == originalList, "changing the alignment anchor and undo preserve selection order")
+	dialog.onClose()
+	assert(not tools.CapturesPointer(10, 100), "closing alignment releases exclusive anchor picks")
+	dialog.gui:Destroy()
+	dialog.panel:Destroy()
+	selection:SetTable({ { Obj = selected } })
+	Apps.Explorer.PickWorld, Apps.StudioPopup = previousPick, previousPopup
+	tools.SetTool("Move")
+end
 local geometryCalls = 0
 local boundsOriginal = Apps.TransformSession.Bounds
 Apps.TransformSession.Bounds = function(...)
@@ -440,6 +546,58 @@ do
 	service.RunService.RenderStepped:Fire()
 	assert(gizmo.Visible, "restoring the same camera restores handles without pointer movement")
 end
+do
+	local previousOverlap, previousQuery = OverlapParams, workspace.GetPartBoundsInRadius
+	local target = newPart(workspace, vec(4, 0, 0), vec(2, 2, 2))
+	target.Shape, target.Transparency, target.LocalTransparencyModifier = Enum.PartType.Block, 0, 0
+	local queries = 0
+	OverlapParams = { new = function() return {} end }
+	workspace.GetPartBoundsInRadius = function(_: Workspace, _point: Vector3, radius: number, params: OverlapParams): { BasePart }
+		queries += 1
+		assert(radius > 0 and params.MaxParts > 0)
+		assert(table.find(params.FilterDescendantsInstances, selected), "snap queries exclude the dragged selection")
+		return if _point.X >= 3 - radius then { target } else {}
+	end
+	selected.PivotOffset = CFrame.new(1, 0, 0)
+	Apps.Explorer.Selection.Changed:Fire()
+	service.RunService.RenderStepped:Fire()
+	local touch = { UserInputType = Enum.UserInputType.Touch, Position = camera:WorldToScreenPoint(selected:GetPivot().Position) }
+	service.UserInputService.InputBegan:Fire(touch)
+	service.RunService.RenderStepped:Fire()
+	assert(tools.Dragging and queries == 0 and selected.CFrame == CFrame.new(), "pressing a pivot never jumps")
+	local function movePivot(x: number, y: number): ()
+		touch.Position = camera:WorldToScreenPoint(vec(x, y, 0))
+		service.UserInputService.InputChanged:Fire(touch)
+		service.RunService.RenderStepped:Fire()
+	end
+	movePivot(2.9, 0.5)
+	assert(selected:GetPivot().Position == vec(3, 0.5, 0), "pivot snaps to a nearby surface")
+	movePivot(3.1, 0.94)
+	assert(selected:GetPivot().Position == vec(3, 1, 0), "pivot snaps to nearby edges from inside the part")
+	for _ = 1, 50 do service.RunService.RenderStepped:Fire() end
+	assert(queries == 2, "a stationary pivot never repeats proximity work")
+	movePivot(2, 0.94)
+	assert(selected:GetPivot().Position == vec(2, 0.94, 0), "leaving the tolerance releases the pivot")
+	target.Transparency = 1
+	movePivot(2.9, 0.5)
+	assert(selected:GetPivot().Position == vec(2.9, 0.5, 0), "invisible parts do not attract the pivot")
+	target.Transparency = 0
+	target.CFrame = CFrame.new(4, 0, 0) * CFrame.fromAxisAngle(vec(0, 0, 1), math.pi / 4)
+	movePivot(4 - math.sqrt(2) - 0.05, 0)
+	assert(selected:GetPivot().Position == vec(4 - math.sqrt(2) - 0.05, 0))
+	target.CFrame = CFrame.new(4, 0, 0)
+	movePivot(2.9, 0.94)
+	service.UserInputService.InputEnded:Fire(touch)
+	assert(not tools.Dragging and selected:GetPivot().Position == vec(3, 1, 0))
+	assert(Apps.History.Undo() and selected.CFrame == CFrame.new())
+	selected.PivotOffset = CFrame.new()
+	Apps.Explorer.Selection.Changed:Fire()
+	local count = queries
+	for _ = 1, 50 do service.RunService.RenderStepped:Fire() end
+	assert(queries == count, "idle tools never query nearby parts")
+	OverlapParams, workspace.GetPartBoundsInRadius = previousOverlap, previousQuery
+	target:Destroy()
+end
 tools.Snapping = true
 tools.MoveSnap = 1
 service.RunService.RenderStepped:Fire()
@@ -457,8 +615,26 @@ assert(
 	math.abs(selected.CFrame.Position.X - 0.64) < 1e-6,
 	"Shift temporarily disables snapping without another pointer event"
 )
-tools.Cancel()
 modifiers[Enum.KeyCode.LeftShift] = false
+service.RunService.RenderStepped:Fire()
+assert(math.abs(selected.CFrame.Position.X - 1) < 1e-6 and tools.Snapping)
+tools.Cancel()
+tools.Snapping = false
+service.RunService.RenderStepped:Fire()
+origin = camera:WorldToScreenPoint(move.Start + (move.Finish - move.Start) * 0.5)
+action(nil, Enum.UserInputState.Begin, { UserInputType = Enum.UserInputType.MouseButton1, Position = origin })
+service.UserInputService.InputChanged:Fire({
+	UserInputType = Enum.UserInputType.MouseMovement,
+	Position = vec(origin.X + 16, origin.Y, 0),
+})
+modifiers[Enum.KeyCode.LeftShift] = true
+service.RunService.RenderStepped:Fire()
+assert(math.abs(selected.CFrame.Position.X - 1) < 1e-6 and not tools.Snapping, "Shift temporarily enables snapping")
+modifiers[Enum.KeyCode.LeftShift] = false
+service.RunService.RenderStepped:Fire()
+assert(math.abs(selected.CFrame.Position.X - 0.64) < 1e-6 and not tools.Snapping)
+tools.Cancel()
+tools.Snapping = true
 tools.SetTool("Rotate")
 service.RunService.RenderStepped:Fire()
 local rotating

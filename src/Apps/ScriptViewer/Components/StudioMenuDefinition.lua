@@ -24,7 +24,7 @@ local function Main()
 				Icon = "native/editor/format",
 				Width = 224,
 				Submenu = {
-					{ Id = "FORMATSEL", Name = "Format Selection" },
+					{ Id = "FORMATSEL", Name = "Format Selection", Shortcut = "Alt+Shift+F" },
 					{ Id = "FORMATALL", Name = "Format Document" },
 					{ Id = "INDENT", Name = "Indent", Shortcut = "Ctrl+]" },
 					{ Id = "UNINDENT", Name = "Unindent", Shortcut = "Ctrl+[" },

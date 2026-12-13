@@ -1,5 +1,7 @@
 --!strict
 
+type AlignAxes = { X: boolean, Y: boolean, Z: boolean }
+
 local Apps, Main
 
 ------------------------------ Initialization ------------------------------
@@ -196,9 +198,11 @@ local function CreateModule()
 		return session
 	end
 
-	function Transform.AlignPlan(roots, mode, space, relative, axes)
-		if #roots < 2 then return end
-		local active = roots[#roots]
+	function Transform.AlignPlan(roots: { PVInstance }, mode: string, space: string, relative: string, axes: AlignAxes,
+		_activeIndex: number?): ({ Vector3 }?, CFrame?, Vector3?, Vector3?, Vector3?)
+		if #roots < 2 then return nil, nil, nil, nil, nil end
+		local activeIndex = _activeIndex or #roots
+		local active = roots[activeIndex]
 		local basis = if space == "Local" then active:GetPivot().Rotation else CFrame.new()
 		local inverse = basis:Inverse()
 		local boxes = {}
@@ -213,7 +217,7 @@ local function CreateModule()
 		local function anchor(a,b)
 			return if mode == "Min" then a elseif mode == "Max" then b else (a+b)*0.5
 		end
-		local dest = if relative == "Active Object" then anchor(table.unpack(boxes[#roots])) else anchor(low,high)
+		local dest = if relative == "Active Object" then anchor(table.unpack(boxes[activeIndex])) else anchor(low,high)
 		local moves = table.create(#roots)
 		for i, box in boxes do
 			local delta = dest - anchor(box[1],box[2])
@@ -222,8 +226,9 @@ local function CreateModule()
 		end
 		return moves, basis, dest, low, high
 	end
-	function Transform.ApplyAlign(roots, mode, space, relative, axes)
-		local moves = Transform.AlignPlan(roots, mode, space, relative, axes)
+	function Transform.ApplyAlign(roots: { PVInstance }, mode: string, space: string, relative: string, axes: AlignAxes,
+		_activeIndex: number?): ()
+		local moves = Transform.AlignPlan(roots, mode, space, relative, axes, _activeIndex)
 		if not moves then return end
 		Apps.History.Run("Align", function()
 			for i, root in roots do

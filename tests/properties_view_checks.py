@@ -865,6 +865,33 @@ for class, objects in Properties.ClassLists do
  end
  assert(matched==#objects)
 end
+do
+ local original, oldView=Properties.ClassLists.Part,viewList[1]
+ local row={Class="Part",Name="Setting",ValueType={Name="number"}}
+ local objects=table.create(700)
+ for n=1,700 do objects[n]={Setting=0} end
+ viewList[1]=row
+ Properties.ClassLists.Part=objects
+ for _,n in {51,700} do
+  objects[n].Setting=1
+  Properties.ComputeConflicts(row)
+  assert(not autoUpdateObjs["Part.Setting"],"unexamined rows are indeterminate")
+  Properties.CheckVisibleConflicts(1,1)
+  flushTasks()
+  assert(not autoUpdateObjs["Part.Setting"] and not next(Properties.PendingConflicts),"late conflict found")
+  objects[n].Setting=0
+ end
+ Properties.ComputeConflicts(row)
+ Properties.CheckVisibleConflicts(1,1)
+ flushTasks()
+ assert(autoUpdateObjs["Part.Setting"]==objects[1],"uniform value restored after full comparison")
+ Properties.ComputeConflicts(row)
+ Properties.CheckVisibleConflicts(1,1)
+ viewList[1]=oldView
+ Properties.ClassLists.Part=original
+ Properties.ShowExplorerProps()
+ flushTasks()
+end
 assert(autoUpdateObjs["Part.Setting"]==list[1].Obj and not autoUpdateObjs["BasePart.Setting"])
 do
  local prop={Class="Part",Name="Position",ValueType={Name="Vector3"}}
@@ -910,18 +937,17 @@ do
 end
 do
  local saved=Settings.Properties.MaxAttributes
- Settings.Properties.MaxAttributes=1
- list[2].Obj.Attributes.Extra=true
+ Settings.Properties.MaxAttributes=50
+ for i=1,70 do list[2].Obj.Attributes["Extra"..i]=i end
  Properties.ShowExplorerProps()
  local count=0
  for _,prop in props do
-  if prop.IsAttribute then
-   count+=1
-   assert(prop.AttributeName=="Level" and prop.MultiType and prop.Tags.ReadOnly,"the row cap must not hide a later type conflict")
-  end
+  if not prop.IsAttribute then continue end
+  count+=1
+  if prop.AttributeName=="Level" then assert(prop.MultiType and prop.Tags.ReadOnly) end
  end
- assert(count==1 and not autoUpdateObjs["Instance.ATTR_Level"])
- list[2].Obj.Attributes.Extra=nil
+ assert(count==71 and not autoUpdateObjs["Instance.ATTR_Level"])
+ for i=1,70 do list[2].Obj.Attributes["Extra"..i]=nil end
  Settings.Properties.MaxAttributes=saved
 end
 local remove = Properties.RegisterPluginRow("a", "count", "Count", function(selection)

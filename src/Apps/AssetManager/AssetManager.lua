@@ -255,9 +255,10 @@ local function CreateModule()
 		})
 		search = box(toolbar, "Search assets", UDim2.fromOffset(44, 6), UDim2.new(1, -204, 0, 28))
 		button(toolbar, "Refresh", UDim2.new(1, -152, 0, 6), UDim2.fromOffset(68, 28), Manager.Refresh)
+		local updateView
 		local view = button(toolbar, "", UDim2.new(1, -76, 0, 6), UDim2.fromOffset(28, 28), function()
 			grid = not grid
-			assetList:SetGrid(grid)
+			updateView()
 		end)
 		view.Name = "ViewMode"
 		Lib.StudioTooltip(view, "List / Grid")
@@ -269,7 +270,7 @@ local function CreateModule()
 			Size = UDim2.fromOffset(16, 16),
 		})
 		view.TextXAlignment = Enum.TextXAlignment.Right
-		local sortMenu
+		local sortMenu, columnMenu, rowMenu
 		local sort = button(toolbar, "", UDim2.new(1, -40, 0, 6), UDim2.fromOffset(28, 28), function()
 			sortMenu = sortMenu or Apps.ContextMenu.new()
 			sortMenu:Clear()
@@ -300,9 +301,9 @@ local function CreateModule()
 			Size = UDim2.fromOffset(16, 16),
 		})
 		Main.AddCleanup(function()
-			if sortMenu then
-				sortMenu:Destroy()
-			end
+			if sortMenu then sortMenu:Destroy() end
+			if columnMenu then columnMenu:Destroy() end
+			if rowMenu then rowMenu:Destroy() end
 		end)
 		local sidebar = node("Frame", {
 			Name = "Sidebar",
@@ -377,34 +378,191 @@ local function CreateModule()
 			end
 		end
 		local heading = node("Frame", {
+			Name = "Columns",
 			Parent = browser,
-			Size = UDim2.new(1, 0, 0, 26),
+			Size = UDim2.new(1, -8, 0, 26),
 			BackgroundColor3 = theme.Main2 or theme.Menu,
 			BorderSizePixel = 0,
 		})
-		local nameHeading = button(heading, "Name", UDim2.fromOffset(0, 0), UDim2.new(0.57, -3, 1, 0), function()
-			if sortKey == "Name" then
-				descending = not descending
+		local columns = {
+			{ Key = "Name", Label = "Name", Field = "Caption", Weight = 0.57 },
+			{ Key = "ID", Label = "Asset ID", Field = "Meta", Weight = 0.28 },
+			{ Key = "References", Label = "Uses", Field = "Uses", Weight = 0.15 },
+		}
+		local visible = table.clone(columns)
+		local resizeInput, resizeColumn
+		local function CancelResize(): ()
+			resizeInput, resizeColumn = nil, nil
+		end
+		local function LayoutColumns(): ()
+			local total, left = 0, 0
+			for _, column in columns do
+				column.Button.Visible = false
+				column.Grip.Visible = false
 			end
-			sortKey = "Name"
-			refreshList()
-		end)
-		local idHeading = button(
-			heading,
-			"Asset ID / Uses",
-			UDim2.new(0.57, 3, 0, 0),
-			UDim2.new(0.43, -3, 1, 0),
-			function()
-				if sortKey == "ID" then
-					descending = not descending
+			for _, column in visible do total += column.Weight end
+			for index, column in visible do
+				local width = column.Weight / total
+				column.Button.Visible = true
+				column.Button.Position = UDim2.fromScale(left, 0)
+				column.Button.Size = UDim2.new(width, 0, 1, 0)
+				left += width
+				column.Grip.Position = UDim2.new(left, -5, 0, 0)
+				column.Grip.Visible = index < #visible
+			end
+			if assetList then assetList.ResizeColumns() end
+		end
+		local function LayoutRow(row: any): ()
+			for _, column in columns do
+				local header, field = column.Button, row[column.Field]
+				local inset = if column.Key == "Name" then 32 else 8
+				field.Visible = header.Visible
+				field.Position = UDim2.new(header.Position.X.Scale, inset, 0, 0)
+				field.Size = UDim2.new(header.Size.X.Scale, -inset - 6, 1, 0)
+			end
+			row.Icon.Visible = row.Caption.Visible
+			row.Icon.Position = UDim2.new(row.Caption.Position.X.Scale, 8, 0, 7)
+			row.Icon.Size = UDim2.fromOffset(16, 16)
+		end
+		local function ShowColumns(x: number, y: number): ()
+			columnMenu = columnMenu or Apps.ContextMenu.new()
+			columnMenu:Clear()
+			columnMenu.Width = 170
+			for _, column in columns do
+				local index = table.find(visible, column)
+				columnMenu:Add({
+					Name = column.Label,
+					Checked = index ~= nil,
+					Disabled = index ~= nil and #visible == 1,
+					OnClick = function(): ()
+						CancelResize()
+						if index then
+							if #visible == 1 then return end
+							table.remove(visible, index)
+						else
+							table.insert(visible, column)
+						end
+						LayoutColumns()
+					end,
+				})
+			end
+			columnMenu:Show(x, y)
+		end
+		for _, column in columns do
+			local held = false
+			local header = button(heading, column.Label, UDim2.new(), UDim2.new(), function(): ()
+				if held then
+					held = false
+					return
 				end
-				sortKey = "ID"
+				if sortKey == column.Key then descending = not descending end
+				sortKey = column.Key
 				refreshList()
+			end)
+			column.Button = header
+			header.Name = column.Key
+			header.TextXAlignment = Enum.TextXAlignment.Left
+			header.TextTruncate = Enum.TextTruncate.AtEnd
+			node("UIPadding", { Parent = header, PaddingLeft = UDim.new(0, if column.Key == "Name" then 32 else 8) })
+			header.MouseButton2Click:Connect(ShowColumns)
+			header.InputBegan:Connect(function(): () held = false end)
+			header.TouchLongPress:Connect(function(points: {Vector2}, state: Enum.UserInputState): ()
+				if state == Enum.UserInputState.Begin and #points == 1 then
+					held = true
+					ShowColumns(points[1].X, points[1].Y)
+				end
+			end)
+			local grip = node("TextButton", {
+				Name = column.Key .. "Divider", Parent = heading, ZIndex = 2, Text = "",
+				BackgroundTransparency = 1, Size = UDim2.new(0, 10, 1, 0),
+			})
+			column.Grip = grip
+			local line = node("Frame", {
+				Parent = grip, ZIndex = 2, BorderSizePixel = 0, BackgroundColor3 = theme.Outline2,
+				Position = UDim2.fromOffset(5, 3), Size = UDim2.new(0, 1, 1, -6),
+			})
+			grip.MouseEnter:Connect(function(): () line.BackgroundColor3 = theme.Focus end)
+			grip.MouseLeave:Connect(function(): () line.BackgroundColor3 = theme.Outline2 end)
+			grip.MouseButton2Click:Connect(ShowColumns)
+			grip.InputBegan:Connect(function(input: InputObject): ()
+				if resizeInput or grid or not grip.Visible then return end
+				if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+					resizeInput, resizeColumn = input, table.find(visible, column)
+				end
+			end)
+		end
+		LayoutColumns()
+		local sizing = node("Frame", {
+			Name = "TileSize", Parent = browser, Visible = false, BackgroundTransparency = 1,
+			Size = UDim2.new(1, -8, 0, 26),
+		})
+		label(sizing, "Tile size", UDim2.fromOffset(8, 0), UDim2.fromOffset(56, 26))
+		local slider = node("TextButton", {
+			Name = "Slider", Parent = sizing, Text = "", BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(74, 0), Size = UDim2.new(1, -90, 1, 0),
+		})
+		local track = node("Frame", {
+			Parent = slider, BackgroundColor3 = theme.Outline2, BorderSizePixel = 0,
+			Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 3),
+		})
+		local fill = node("Frame", {
+			Parent = track, BackgroundColor3 = theme.Focus, BorderSizePixel = 0, Size = UDim2.fromScale(0.25, 1),
+		})
+		local thumb = node("Frame", {
+			Parent = fill, BackgroundColor3 = theme.Text, BorderSizePixel = 0,
+			Position = UDim2.new(1, -6, 0, -5), Size = UDim2.fromOffset(12, 12),
+		})
+		node("UICorner", { Parent = thumb, CornerRadius = UDim.new(0.5, 0) })
+		local function ResizeAt(x: number): ()
+			if grid then
+				local fraction = math.clamp((x - slider.AbsolutePosition.X) / math.max(1, slider.AbsoluteSize.X), 0, 1)
+				local step = math.round(fraction * 32)
+				fill.Size = UDim2.fromScale(step / 32, 1)
+				assetList:SetTileSize(64 + step * 4)
+			elseif resizeColumn then
+				local left, right = visible[resizeColumn], visible[resizeColumn + 1]
+				if not left or not right then return end
+				local width = left.Button.AbsoluteSize.X + right.Button.AbsoluteSize.X
+				if width <= 0 then return end
+				local minimum = math.min(56, width / 2)
+				local offset = math.clamp(x - left.Button.AbsolutePosition.X, minimum, width - minimum)
+				local total = left.Weight + right.Weight
+				left.Weight = total * offset / width
+				right.Weight = total - left.Weight
+				LayoutColumns()
 			end
-		)
-		nameHeading.TextXAlignment = Enum.TextXAlignment.Left
-		idHeading.TextXAlignment = Enum.TextXAlignment.Left
-		node("UIPadding", { Parent = nameHeading, PaddingLeft = UDim.new(0, 32) })
+		end
+		slider.InputBegan:Connect(function(input: InputObject): ()
+			if resizeInput or not grid then return end
+			if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+				resizeInput = input
+				ResizeAt(input.Position.X)
+			end
+		end)
+		Main.TrackSignal(service.UserInputService.InputChanged, function(input: InputObject): ()
+			if not resizeInput then return end
+			if resizeInput.UserInputType == Enum.UserInputType.Touch then
+				if input ~= resizeInput then return end
+			elseif input.UserInputType ~= Enum.UserInputType.MouseMovement then
+				return
+			end
+			if input.UserInputState == Enum.UserInputState.Cancel then CancelResize() return end
+			ResizeAt(input.Position.X)
+		end)
+		Main.TrackSignal(service.UserInputService.InputEnded, function(input: InputObject): ()
+			if not resizeInput then return end
+			if input == resizeInput or (resizeInput.UserInputType == Enum.UserInputType.MouseButton1
+				and input.UserInputType == Enum.UserInputType.MouseButton1) then
+				CancelResize()
+			end
+		end)
+		Main.TrackSignal(service.UserInputService.WindowFocusReleased, CancelResize)
+		updateView = function(): ()
+			CancelResize()
+			if columnMenu then columnMenu:Hide() end
+			heading.Visible, sizing.Visible = not grid, grid
+			assetList:SetGrid(grid)
+		end
 		results = scroller(browser, UDim2.fromOffset(0, 28), UDim2.new(1, 0, 1, -28))
 		results.Name = "Assets"
 		local empty = label(browser, "No assets found", UDim2.fromOffset(12, 42), UDim2.new(1, -24, 0, 50))
@@ -647,6 +805,57 @@ local function CreateModule()
 			SyncMediaClock()
 			assetList.Paint()
 		end
+		local function CopyID(record: any): ()
+			if env.setclipboard then
+				env.setclipboard(record.Id or record.URI)
+				report("Copied.")
+			end
+		end
+		local function CopyLink(record: any): ()
+			if env.setclipboard then
+				env.setclipboard(if record.Id then "https://www.roblox.com/library/" .. record.Id else record.URI)
+				report("Link copied.")
+			end
+		end
+		local download
+		local function Download(record: any): ()
+			if downloading then return end
+			downloading = true
+			download.Text = "Saving..."
+			report("Downloading " .. (record.Id or record.URI) .. "...")
+			task.spawn(function()
+				local ok, result = pcall(Apps.AssetDownload.Save, record)
+				downloading = false
+				if Main.Alive ~= false then
+					download.Text = "Download"
+					report(ok and "Saved: " .. result or tostring(result))
+				end
+			end)
+		end
+		local function ShowActions(record: any, x: number, y: number): ()
+			rowMenu = rowMenu or Apps.ContextMenu.new()
+			rowMenu:Clear()
+			rowMenu.Width = 180
+			local canCopy = type(env.setclipboard) == "function"
+			rowMenu:Add({
+				Name = if record.Id then "Copy Asset ID" else "Copy URI",
+				Disabled = not canCopy,
+				OnClick = function(): () CopyID(record) end,
+			})
+			if record.Id then
+				rowMenu:Add({
+					Name = "Copy Link", Disabled = not canCopy,
+					OnClick = function(): () CopyLink(record) end,
+				})
+				rowMenu:AddDivider()
+				rowMenu:Add({
+					Name = "Download",
+					Disabled = downloading or type(env.request) ~= "function" or type(env.writefile) ~= "function",
+					OnClick = function(): () Download(record) end,
+				})
+			end
+			rowMenu:Show(x, y)
+		end
 		assetList = Apps.AssetRows.Create(results, choose, function(b, record, isGrid)
 			if not record then
 				return
@@ -654,7 +863,9 @@ local function CreateModule()
 			b.BackgroundColor3 = theme.Focus
 			b.BackgroundTransparency = selected == record and 0.2 or 1
 			b.Caption.Text = record.Name
-			b.Meta.Text = (record.Id or record.URI) .. "  ·  " .. #record.Uses
+			local id = record.Id or record.URI
+			b.Meta.Text = if isGrid then id .. "  ·  " .. #record.Uses else id
+			if not isGrid then b.Uses.Text = tostring(#record.Uses) end
 			if isGrid and record.Kind == "Images" then
 				b.Icon.Image = record.URI
 			elseif isGrid and record.Id and record.Kind ~= "Sounds" then
@@ -665,11 +876,12 @@ local function CreateModule()
 						.. ({ Images = "Decal", Sounds = "Sound", Meshes = "MeshPart", Animations = "Animation" })[record.Kind]
 				) or ""
 			end
-		end)
+		end, { Layout = LayoutRow, Context = ShowActions })
 		refreshList = function(preserveScroll)
+			if rowMenu then rowMenu:Hide() end
 			filtering += 1
 			local token = filtering
-			local query = search.Text:lower()
+			local query = search.Text
 			task.spawn(function()
 				local deadline = os.clock() + 0.002
 				local nextItems = queryIndex.Filter(records, category, query, sortKey, descending, function()
@@ -695,35 +907,14 @@ local function CreateModule()
 			end)
 		end
 		search:GetPropertyChangedSignal("Text"):Connect(refreshList)
-		assetActions[1] = button(content, "Copy ID", UDim2.new(1, -270, 1, -36), UDim2.fromOffset(76, 26), function()
-			if selected and env.setclipboard then
-				env.setclipboard(selected.Id or selected.URI)
-				report("Copied.")
-			end
+		assetActions[1] = button(content, "Copy ID", UDim2.new(1, -270, 1, -36), UDim2.fromOffset(76, 26), function(): ()
+			if selected then CopyID(selected) end
 		end)
-		assetActions[2] = button(content, "Copy link", UDim2.new(1, -188, 1, -36), UDim2.fromOffset(78, 26), function()
-			if selected and env.setclipboard then
-				env.setclipboard(selected.Id and "https://www.roblox.com/library/" .. selected.Id or selected.URI)
-				report("Link copied.")
-			end
+		assetActions[2] = button(content, "Copy link", UDim2.new(1, -188, 1, -36), UDim2.fromOffset(78, 26), function(): ()
+			if selected then CopyLink(selected) end
 		end)
-		local download
-		download = button(content, "Download", UDim2.new(1, -104, 1, -36), UDim2.fromOffset(78, 26), function()
-			if downloading or not selected then
-				return
-			end
-			local record = selected
-			downloading = true
-			download.Text = "Saving..."
-			report("Downloading " .. (record.Id or record.URI) .. "...")
-			task.spawn(function()
-				local ok, result = pcall(Apps.AssetDownload.Save, record)
-				downloading = false
-				if Main.Alive ~= false then
-					download.Text = "Download"
-					report(ok and "Saved: " .. result or tostring(result))
-				end
-			end)
+		download = button(content, "Download", UDim2.new(1, -104, 1, -36), UDim2.fromOffset(78, 26), function(): ()
+			if selected then Download(selected) end
 		end)
 		Main.TrackSignal(content:GetPropertyChangedSignal("AbsoluteSize"), applySidebar)
 		content.ClipsDescendants = true
@@ -748,6 +939,10 @@ local function CreateModule()
 			filtering += 1
 			running = false
 			CancelDrag()
+			CancelResize()
+			if columnMenu then columnMenu:Hide() end
+			if rowMenu then rowMenu:Hide() end
+			if sortMenu then sortMenu:Hide() end
 			preview:Stop()
 			if rigMenu then
 				rigMenu:Hide()
@@ -755,6 +950,7 @@ local function CreateModule()
 		end
 		Main.TrackSignal(window.OnDeactivate, function()
 			CancelDrag()
+			CancelResize()
 			if window.Closed or not window:IsVisible() then
 				stop()
 			end
