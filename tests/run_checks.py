@@ -106,8 +106,10 @@ local menuFuncs = funcs
 local funcs, static, visibleWindows = {}, {}, {}
 local leftSide, rightSide = { Windows = {} }, { Windows = {} }
 local sidesGui = Instance.new("ScreenGui")
-local function updateWindows() end
-""", lib[lib.index('\t\tfuncs.SetMinimized ='):lib.index('\t\tfuncs.Resize =',lib.index('\t\tfuncs.SetMinimized ='))],
+local displayOrderStart, rebuilds = 20, 0
+local function updateWindows() rebuilds += 1 end
+""", lib[lib.index('\t\tlocal function moveToTop('):lib.index('\t\tlocal function measureSide(')],
+     lib[lib.index('\t\tfuncs.SetMinimized ='):lib.index('\t\tfuncs.SetSize =',lib.index('\t\tfuncs.SetMinimized ='))],
      lib[lib.index('\t\tlocal function CloseWindow('):lib.index('\t\tstatic.ToggleSide =')],
      (root/'tests/widget_lifecycle.spec.luau').read_text(encoding='utf-8'), 'end\n']
 parts.append('local plr=service.Players.LocalPlayer\n' + lib[lib.index('\tLib.ScrollBar = (function()'):lib.index('\n\tLib.Window = (function()')])
@@ -149,6 +151,7 @@ parts += [(root / 'tests/context_menu.spec.luau').read_text(encoding='utf-8')]
 parts += [(root / 'tests/explorer_file_actions.spec.luau').read_text(encoding='utf-8')]
 parts += ['do local env=deps.env\n' + lib[lib.index('\tLib.SaveAsPrompt ='):lib.index('\tLib.Signal =')] + '\nend']
 parts += [(root / 'tests/explorer_file_dialogs.spec.luau').read_text(encoding='utf-8')]
+parts += [(root / 'tests/popup_gestures.spec.luau').read_text(encoding='utf-8')]
 parts += [(root / 'tests/explorer_presentation.spec.luau').read_text(encoding='utf-8')]
 contracts=json.loads((root/'tests/fixtures/studio-ui-contracts.json').read_text(encoding='utf-8'))['values']
 parts += ['local sourceUIContracts={'+','.join('['+json.dumps(k)+']='+str(v) for k,v in contracts.items())+'}\n',

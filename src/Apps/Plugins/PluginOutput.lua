@@ -16,6 +16,7 @@ local function CreateModule()
 	}
 	local linkColor = Color3.fromRGB(119, 162, 255)
 	local activeId, window, render
+	local dirty = false
 
 	local function openSource(id, entry)
 		local plugin = runtime.Get(id)
@@ -210,6 +211,7 @@ local function CreateModule()
 		end
 
 		render = function()
+			dirty = false
 			local plugin = runtime.Get(activeId)
 			local entries = if plugin then runtime.GetOutput(activeId) else {}
 			local newHeight = #entries * rowHeight
@@ -252,17 +254,23 @@ local function CreateModule()
 
 		local queued = false
 		local connection = runtime.OutputChanged:Connect(function(id)
-			if id == activeId and not queued and window:IsContentVisible() then
+			if id ~= activeId then return end
+			dirty = true
+			if not queued and window:IsContentVisible() then
 				queued = true
 				task.defer(function()
 					queued = false
-					if Main.Alive and window:IsContentVisible() then
+					if dirty and Main.Alive and window:IsContentVisible() then
 						render()
 					end
 				end)
 			end
 		end)
-		window.OnRestore:Connect(render)
+		local function refreshVisible(): ()
+			if dirty and Main.Alive and window:IsContentVisible() then render() end
+		end
+		window.OnActivate:Connect(refreshVisible)
+		window.OnRestore:Connect(refreshVisible)
 		Main.AddCleanup(function()
 			connection:Disconnect()
 			ui:Destroy()
@@ -279,6 +287,7 @@ local function CreateModule()
 			buildWindow()
 		end
 		activeId = id
+		dirty = false
 		window:SetTitle(plugin.Name .. " - Plugin Output")
 		window:Show()
 		window:Focus()

@@ -32,6 +32,7 @@ local function CreateModule()
 				or not finite(panel.Y, -100000, 100000)
 				or not finite(panel.Width, 1, 100000)
 				or not finite(panel.Height, 1, 100000)
+				or (panel.Placed ~= nil and type(panel.Placed) ~= "boolean")
 				or type(panel.Closed) ~= "boolean"
 				or type(panel.Minimized) ~= "boolean"
 				or (panel.Dock ~= nil and panel.Dock ~= "left" and panel.Dock ~= "right")
@@ -77,6 +78,7 @@ local function CreateModule()
 				Width = window.SizeX,
 				Height = window.SizeY,
 				Closed = window.Closed,
+				Placed = window.Placed,
 				Minimized = window.Minimized,
 			}
 			local dock = window.Side or window.ClosedSide
@@ -108,20 +110,24 @@ local function CreateModule()
 					window:SetAligned(false)
 				end
 				window.ClosedSide = nil
+				local placed = not panel.Closed or panel.Placed or panel.Dock ~= nil or panel.X ~= 0 or panel.Y ~= 0
 				if panel.Closed then
 					if not window.Closed then
-						window:Close()
+						window:Close(true)
 					end
 					window.ClosedSide = panel.Dock and sides[panel.Dock] or nil
 					window.SidePos = panel.Order or 1
-				else
-					if window.Closed then
-						window:Show({ Align = false, Silent = true })
-					end
+				elseif window.Closed then
+					window:Show({ Align = false, Silent = true })
 					window:StopTweens()
-					window:Resize(math.max(window.MinX, panel.Width), math.max(window.MinY, panel.Height))
+				end
+				window:Resize(math.max(window.MinX, panel.Width), math.max(window.MinY, panel.Height))
+				window.Placed = placed
+				if placed then
 					window.PosX, window.PosY = math.max(0, panel.X), math.max(0, panel.Y)
 					window:MoveInBoundary()
+				end
+				if not panel.Closed then
 					window:SetMinimized(panel.Minimized, 3)
 				end
 			end

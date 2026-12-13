@@ -193,7 +193,11 @@ Lib.Window.new=function()
  return w
 end
 local stopped,shown,timeReads=0,0,0
-Apps.AssetPreview={Create=function() return {Stop=function() stopped+=1 end,Show=function() shown+=1 end,Time=function() timeReads+=1 return 0,0 end} end}
+local orbits={}
+Apps.AssetPreview={Create=function() return {
+ Stop=function() stopped+=1 end,Show=function() shown+=1 end,Time=function() timeReads+=1 return 0,0 end,
+ Orbit=function(_,dx,dy) orbits[#orbits+1]={dx,dy} end,
+} end}
 Apps.Explorer={GetNodes=function() return objects end,DisplayClassIcon=function() end,Selection={List={}}}
 task={spawn=function(fn) fn() end,wait=function() end}
 modules.AssetManager.Open() assert(modules.AssetManager.Window)
@@ -239,8 +243,65 @@ task.spawn=function() error("view mode must not restart a full asset query") end
 for _,child in ipairs(root:FindFirstChild("Toolbar"):GetChildren()) do if child.ClassName=="TextButton" and child.Name=="ViewMode" then child.Activated:Fire() end end
 task.spawn=scheduler
 assert(first.Icon.Size.Y.Offset==96,"grid mode recycles existing rows as tiles")
-for _,row in ipairs(assets:GetChildren()) do if row.ClassName=="TextButton" and row.Visible and row.Caption.Text==anim.Name then row.Activated:Fire() break end end
+local animationRow
+for _,row in ipairs(assets:GetChildren()) do if row.ClassName=="TextButton" and row.Visible and row.Caption.Text==anim.Name then animationRow=row break end end
+assert(animationRow).Activated:Fire()
 local mediaWindow=modules.AssetManager.Window
+do
+ local stage,input=inspector.PreviewStage,services.UserInputService
+ local function pointer(kind,x,y) return {UserInputType=Enum.UserInputType[kind],Position=vector.create(x,y,0)} end
+ local function move(event,x,y)
+  event.Position=vector.create(x,y,0)
+  input.InputChanged:Fire(event)
+ end
+ local touch=pointer("Touch",10,20)
+ local other=pointer("Touch",50,60)
+ local mouse=pointer("MouseButton1",100,80)
+ local movement=pointer("MouseMovement",100,80)
+ stage.InputBegan:Fire(touch)
+ move(movement,91,72)
+ assert(#orbits==0,"mouse movement must not orbit during touch")
+ stage.InputBegan:Fire(other)
+ move(other,55,65)
+ input.InputEnded:Fire(other)
+ input.InputEnded:Fire(mouse)
+ move(touch,18,12)
+ assert(#orbits==1 and orbits[1][1]==8 and orbits[1][2]==-8,"only the first touch controls the preview")
+ modules.AssetManager.Refresh()
+ move(touch,19,14)
+ assert(#orbits==2 and orbits[2][1]==1 and orbits[2][2]==2,"same-asset refresh preserves an active gesture")
+ input.InputEnded:Fire(touch)
+ move(touch,20,15)
+ stage.InputBegan:Fire(mouse)
+ stage.InputBegan:Fire(other)
+ move(other,56,66)
+ input.InputEnded:Fire(other)
+ move(movement,97,86)
+ assert(#orbits==3 and orbits[3][1]==-3 and orbits[3][2]==6,"touch cannot replace or end a mouse drag")
+ input.InputEnded:Fire(pointer("MouseButton1",97,86))
+ move(movement,98,87)
+ assert(#orbits==3,"mouse release ends orbit even when the release event is a different object")
+ stage.InputBegan:Fire(touch)
+ touch.UserInputState=Enum.UserInputState.Cancel
+ move(touch,51,33)
+ touch.UserInputState=Enum.UserInputState.Change
+ move(touch,55,40)
+ assert(#orbits==3,"cancelled touch events end the drag without moving the camera")
+ for _,cancel in ipairs({
+  function() input.WindowFocusReleased:Fire() end,
+  function() mediaWindow.OnDeactivate:Fire() end,
+  function() first.Activated:Fire() animationRow.Activated:Fire() end,
+  function() mediaWindow.OnMinimize:Fire() mediaWindow.OnRestore:Fire() end,
+ }) do
+  local before=#orbits
+  stage.InputBegan:Fire(mouse)
+  move(movement,101,82)
+  cancel()
+  move(movement,120,90)
+  assert(#orbits==before+1,"a drag cannot survive focus loss, preview replacement or suspension")
+ end
+ print("PASS: preview drag ownership, release, cancellation, focus loss and asset changes")
+end
 local function expectTicks(count)
  local initial=timeReads
  for _=1,10 do services.RunService.Heartbeat:Fire(0.21) end

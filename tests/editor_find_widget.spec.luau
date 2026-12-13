@@ -191,6 +191,15 @@ do
 		editor.Replace(false) and cf:GetText() == "cat cat dog",
 		"Replace Next follows the caret after leaving a previously selected match"
 	)
+	editor.OpenDocument("find-zero-width", "Zero width", "猫猫")
+	editor.OpenFind(true)
+	editor.SetRegex(true)
+	view.Find.Text = "(?=猫)"
+	view.Replace.Text = "!"
+	editor.RefreshFind(true)
+	assert(editor.Replace(false) and cf:GetText() == "!猫猫")
+	assert(editor.Replace(false) and cf:GetText() == "!猫!猫", "zero-width Replace Next advances past the original match")
+	editor.SetRegex(false)
 	editor.OpenDocument("find-horizontal", "Horizontal matches", string.rep("x", 180) .. " target")
 	editor.OpenFind(false)
 	view.Find.Text = "target"

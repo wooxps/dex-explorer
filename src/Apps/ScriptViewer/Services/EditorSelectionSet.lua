@@ -54,10 +54,10 @@ local function Main()
 			or command == "MoveLinesDown"
 	end
 	local function applyLines(text, ordered, command, options)
-		local original = Apps.EditorDocument.Create(text)
+		local document = Apps.EditorDocument.Create(text)
 		local blocks, points = {}, {}
 		for _, range in ipairs(ordered) do
-			local first, last = original:SelectedLines(range.Anchor, range.Caret)
+			local first, last = document:SelectedLines(range.Anchor, range.Caret)
 			if command == "Indent" and not (options and options.WholeLines) and range.Anchor == range.Caret then
 				points[#points + 1] = { First = first, Last = last, Members = { range.Id }, Point = range.Anchor }
 			else
@@ -95,8 +95,8 @@ local function Main()
 			end
 		end
 		table.sort(merged, function(a, b)
-			local first = a.Point or original:LineColumnToPosition(a.First, 1)
-			local second = b.Point or original:LineColumnToPosition(b.First, 1)
+			local first = a.Point or document.Starts[a.First]
+			local second = b.Point or document.Starts[b.First]
 			return first < second
 		end)
 		local result = {}
@@ -106,9 +106,9 @@ local function Main()
 		local current = text
 		for index = #merged, 1, -1 do
 			local block = merged[index]
-			local first = block.Point or original:LineColumnToPosition(block.First, 1)
-			local last = block.Point or original:LineColumnToPosition(block.Last, #original:GetLine(block.Last) + 1)
-			local transaction = Apps.EditorDocument.Apply(current, first, last, command, options or { Indent = "    " })
+			local first = block.Point or document.Starts[block.First]
+			local last = block.Point or document.Ends[block.Last] + 1
+			local transaction = document:Apply(command, first, last, options or { Indent = "    " }, block)
 			local members = {}
 			for _, id in ipairs(block.Members) do
 				members[id] = true

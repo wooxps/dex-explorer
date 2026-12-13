@@ -2,12 +2,13 @@
 local Popup = {}
 local Main, Lib, Apps, service
 local current
-local function close()
-	if current then
-		if current.onClose then current.onClose() end
-		current.gui:Destroy()
-		current = nil
-	end
+local function close(): ()
+	local dialog = current
+	if not dialog then return end
+	current = nil
+	dialog.stopDrag()
+	if dialog.onClose then dialog.onClose() end
+	dialog.gui:Destroy()
 end
 
 local rgb = Color3.fromRGB
@@ -19,6 +20,8 @@ function Popup.Open(title, height, compact)
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	local d = {gui=gui, busy=false}
 	current = d
+	function d.isOpen(): boolean return current == d end
+	function d.close(): () if current == d then close() end end
 	local function make(class, parent, props)
 		local obj = Instance.new(class)
 		for key, value in pairs(props) do obj[key] = value end
@@ -52,9 +55,16 @@ function Popup.Open(title, height, compact)
 	make("UIStroke",panel,{Name="WindowBorder",Thickness=1,Color=rgb(120,120,120),Transparency=.5,
 		ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
 	local scale = make("UIScale", holder, {})
-	local function resize()
+	local limitX, limitY = 0, 0
+	local function position(x: number, y: number): ()
+		holder.Position = UDim2.new(.5, math.clamp(x, -limitX, limitX), .5, math.clamp(y, -limitY, limitY))
+	end
+	local function resize(): ()
 		local size = layout.AbsoluteSize
 		scale.Scale = math.clamp(math.min((size.X-12)/panelWidth,(size.Y-12)/height),.2,1)
+		limitX = math.max(0, math.floor((size.X - panelWidth * scale.Scale) / 2))
+		limitY = math.max(0, math.floor((size.Y - height * scale.Scale) / 2))
+		position(holder.Position.X.Offset, holder.Position.Y.Offset)
 	end
 	layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 	local white, pale = rgb(247,247,248), rgb(213,215,222)
@@ -100,22 +110,42 @@ function Popup.Open(title, height, compact)
 	local titlebar = frame(panel,0,0,panelWidth,30,rgb(243,243,243))
 	round(titlebar,8)
 	frame(titlebar,0,20,panelWidth,10,titlebar.BackgroundColor3)
-	local dragStart, panelStart, pointer
+	local user = service.UserInputService
+	local moving, released, unfocused
+	function d.stopDrag(): ()
+		if not moving then return end
+		moving:Disconnect()
+		released:Disconnect()
+		unfocused:Disconnect()
+		moving, released, unfocused = nil, nil, nil
+	end
 	titlebar.Active = true
-	titlebar.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragStart, panelStart, pointer = input.Position, holder.Position, input
-		end
+	titlebar.InputBegan:Connect(function(pointer: InputObject): ()
+		if moving or current ~= d then return end
+		local mouse = pointer.UserInputType == Enum.UserInputType.MouseButton1
+		if not mouse and pointer.UserInputType ~= Enum.UserInputType.Touch then return end
+		local start, offset = pointer.Position, holder.Position
+		moving = user.InputChanged:Connect(function(input: InputObject): ()
+			if mouse then
+				if input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+			elseif input ~= pointer then
+				return
+			end
+			if input.UserInputState == Enum.UserInputState.Cancel then
+				d.stopDrag()
+				return
+			end
+			local delta = input.Position - start
+			position(offset.X.Offset + delta.X, offset.Y.Offset + delta.Y)
+		end)
+		released = user.InputEnded:Connect(function(input: InputObject): ()
+			if input == pointer or (mouse and input.UserInputType == Enum.UserInputType.MouseButton1) then
+				d.stopDrag()
+			end
+		end)
+		unfocused = user.WindowFocusReleased:Connect(d.stopDrag)
 	end)
-	local moving = service.UserInputService.InputChanged:Connect(function(input)
-		if not pointer or (input ~= pointer and input.UserInputType ~= Enum.UserInputType.MouseMovement) then return end
-		local delta = input.Position-dragStart
-		holder.Position = UDim2.new(panelStart.X.Scale,panelStart.X.Offset+delta.X,panelStart.Y.Scale,panelStart.Y.Offset+delta.Y)
-	end)
-	local released = service.UserInputService.InputEnded:Connect(function(input)
-		if input == pointer then pointer = nil end
-	end)
-	gui.Destroying:Connect(function() moving:Disconnect(); released:Disconnect() end)
+	gui.Destroying:Connect(d.stopDrag)
 	local logo = frame(titlebar,8,7,16,16,rgb(21,22,26))
 	round(logo,3)
 	local brand = Main.GetStudioAsset("branding/dex/caption-12-v1")
@@ -161,7 +191,7 @@ function Popup.Open(title, height, compact)
 	x.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then down=false; paintClose() end
 	end)
-	x.Activated:Connect(close)
+	x.Activated:Connect(d.close)
 	paintClose()
 	local status = label(panel,"",20,height-57,312,46,13,false,rgb(255,180,172))
 	status.TextWrapped = true
@@ -169,10 +199,10 @@ function Popup.Open(title, height, compact)
 		status.Position, status.Size = UDim2.fromOffset(12,height-67), UDim2.fromOffset(panelWidth-24,25)
 		status.TextSize = 12
 	end
-	local cancel = button(panel,"Cancel",0,height-52,57,32,if compact then rgb(53,55,65) else rgb(59,62,72),close)
+	local cancel = button(panel,"Cancel",0,height-52,57,32,if compact then rgb(53,55,65) else rgb(59,62,72),d.close)
 	local submit
 	local primary, setPrimaryColor = button(panel,"",0,height-52,53,32,rgb(51,95,255),function()
-		if not d.busy and submit then submit() end
+		if current == d and not d.busy and submit then submit() end
 	end)
 	local function buttons(text, width, busy)
 		if compact then
@@ -194,8 +224,6 @@ function Popup.Open(title, height, compact)
 		buttons(text,89,callback == nil)
 	end
 	d.sprite = if atlas then sprite else nil
-		function d.isOpen() return current == d end
-	function d.close() if current == d then close() end end
 	function d.hideCancel() cancel.Visible = false end
 	function d.formAction(text, enabled, callback)
 		submit = if enabled then callback else nil
@@ -247,7 +275,7 @@ function Popup.Open(title, height, compact)
 				elseif message then
 					status.Text, status.TextColor3 = message, pale
 					buttons("Done",53,false)
-					submit = close
+					submit = d.close
 				else
 					close()
 				end

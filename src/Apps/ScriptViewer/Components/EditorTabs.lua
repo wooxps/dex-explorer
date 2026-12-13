@@ -197,20 +197,27 @@ local function CreateModule()
 				Position = UDim2.new(1, -1, 0, 0),
 				Size = UDim2.new(0, 1, 1, 0),
 			})
-			select.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.Touch then suppressClick = nil end
-			end)
-			select.MouseButton1Click:Connect(function()
+			local function beginPress(input: InputObject): ()
+				if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+					suppressClick = nil
+				end
+			end
+			local function consumePress(): boolean
 				if suppressClick == doc then
 					suppressClick = nil
-					return
+					return true
 				end
-				if self.Active ~= doc then
+				return false
+			end
+			select.InputBegan:Connect(beginPress)
+			close.InputBegan:Connect(beginPress)
+			select.MouseButton1Click:Connect(function()
+				if not consumePress() and self.Active ~= doc then
 					callbacks.Select(doc)
 				end
 			end)
 			close.MouseButton1Click:Connect(function()
-				callbacks.Close(doc)
+				if not consumePress() then callbacks.Close(doc) end
 			end)
 			select.MouseEnter:Connect(function()
 				if self.Active ~= doc then

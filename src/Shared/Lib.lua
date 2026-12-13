@@ -3576,12 +3576,15 @@ local function CreateModule()
 
 		local updateWindows
 
-		local function moveToTop(window)
+		local function moveToTop(window: any): ()
+			if window.Closed or window.Aligned or visibleWindows[1] == window then return end
 			local found = table.find(visibleWindows, window)
-			if found then
-				table.remove(visibleWindows, found)
-				table.insert(visibleWindows, 1, window)
-				updateWindows()
+			if not found then return end
+			table.remove(visibleWindows, found)
+			table.insert(visibleWindows, 1, window)
+			local top = displayOrderStart + #visibleWindows
+			for index = 1, found do
+				visibleWindows[index].Gui.DisplayOrder = top - index
 			end
 		end
 
@@ -4162,10 +4165,7 @@ local function CreateModule()
 			end)
 
 			guiMain.InputBegan:Connect(function(input)
-				if
-					input.UserInputType == Enum.UserInputType.MouseButton1
-					or input.UserInputType == Enum.UserInputType.Touch and not self.Aligned and not self.Closed
-				then
+				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 					moveToTop(self)
 				end
 			end)
@@ -4670,10 +4670,11 @@ local function CreateModule()
 			end
 		end
 
-		funcs.Resize = function(self, sizeX, sizeY)
+		funcs.Resize = function(self: any, sizeX: number?, sizeY: number?): ()
 			self.SizeX = sizeX or self.SizeX
 			self.SizeY = sizeY or self.SizeY
-			self.GuiElems.Main.Size = UDim2.new(0, self.SizeX, 0, self.SizeY)
+			local height = if self.Minimized then self.TitleBarHeight or 28 else self.SizeY
+			self.GuiElems.Main.Size = UDim2.fromOffset(self.SizeX, height)
 		end
 
 		funcs.SetSize = funcs.Resize
@@ -4855,8 +4856,10 @@ local function CreateModule()
 		end
 
 		local function CloseWindow(self: any, instant: boolean?, destroy: boolean): ()
+			if self.CloseToken and not destroy and not instant then return end
 			local token = {}
 			self.CloseToken = token
+			if not self.Closed then self.Placed = true end
 			self.Closed = true
 			self:StopTweens()
 			self:SetResizableInternal(false)
@@ -4867,7 +4870,7 @@ local function CreateModule()
 
 			self.MinimizeAnim.Disable()
 			self.CloseAnim.Disable()
-			self.ClosedSide = self.Side
+			self.ClosedSide = self.Side or self.ClosedSide
 			self.Side = nil
 			self.OnDeactivate:Fire()
 			if self.CloseToken ~= token then return end

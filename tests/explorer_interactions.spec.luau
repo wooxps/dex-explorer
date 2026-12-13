@@ -525,3 +525,69 @@ do
 		"PASS: anchored Shift selection, root/search endpoints, boundary drop/reorder/history, search focus, bounded arrow hold, single rename, subtree copy, live edge controller and GUI brightness policy"
 	)
 end
+
+do
+	local savedSelection = table.clone(Explorer.Selection.List)
+	Explorer.ClearSearch()
+	local host = Instance.new("Folder", workspace)
+	host.Name = "KeyboardSearchAudit"
+	for i = 1, 3 do
+		local branch = Instance.new("Folder", host)
+		branch.Name = "Branch" .. i
+		local hit = Instance.new("Part", branch)
+		hit.Name = "KeyboardAuditMatch" .. i
+	end
+	Explorer.SyncHistoryObject(host)
+	Explorer.GuiElems.SearchBar.Text = "KeyboardAuditMatch"
+	assert(Explorer.DoSearch("KeyboardAuditMatch") and #Explorer.MatchList == 3)
+	local first, middle, last = Explorer.MatchList[1], Explorer.MatchList[2], Explorer.MatchList[3]
+	local input = service.UserInputService
+	assert(Explorer.FocusFirstFromSearch())
+	local function Arrow(key: Enum.KeyCode, shift: boolean): ()
+		keys.LeftShift = shift
+		local event = { UserInputType = Enum.UserInputType.Keyboard, KeyCode = key }
+		input.InputBegan:Fire(event, false)
+		input.InputEnded:Fire(event)
+		keys.LeftShift = false
+	end
+	local updates = 0
+	local update = Explorer.Update
+	Explorer.Update = function(...)
+		updates += 1
+		return update(...)
+	end
+	local selection = Explorer.Selection
+	selection:Set(last)
+	Arrow(Enum.KeyCode.Down, true)
+	Arrow(Enum.KeyCode.Up, true)
+	assert(#selection.List == 2 and selection.List[2] == middle, "a blocked Shift step must not consume the reverse step")
+	selection:Set(first)
+	Arrow(Enum.KeyCode.Down, true)
+	assert(#selection.List == 2 and selection.List[2] == middle, "Shift+Down skips the next result's parent")
+	Arrow(Enum.KeyCode.Down, true)
+	assert(#selection.List == 3 and selection.List[3] == last, "Shift+Down extends to the last matching object")
+	Arrow(Enum.KeyCode.Up, true)
+	assert(#selection.List == 2 and selection.List[2] == middle, "Shift+Up contracts to the previous match")
+	Arrow(Enum.KeyCode.Down, false)
+	assert(#selection.List == 1 and selection.List[1] == last, "ordinary arrows still skip context rows")
+	Explorer.Update = update
+	assert(updates == 0, "navigating visible matches should reuse the current tree")
+	Explorer.SetExpanded(last.Parent, false)
+	Explorer.Update()
+	selection:Clear()
+	Arrow(Enum.KeyCode.Up, false)
+	assert(selection.List[1] == middle, "Up from an empty selection skips a collapsed branch at the end")
+	local expand = Settings.Explorer.ExpandHierarchy
+	Settings.Explorer.ExpandHierarchy = true
+	Explorer.StepMatch(1, false)
+	assert(selection.List[1] == last and Explorer.IsNodeVisible(last), "stepping to a hidden result reveals it")
+	Settings.Explorer.ExpandHierarchy = expand
+	Explorer.ClearSearch()
+	selection:SetTable(savedSelection)
+	Explorer.KeyboardFocusNode = nil
+	host:Destroy()
+	Explorer.SyncHistoryObject(host)
+	Explorer.ForceUpdate()
+	flushTasks()
+end
+print("PASS: Shift navigation skips search context, reverses at boundaries and reuses visible rows")

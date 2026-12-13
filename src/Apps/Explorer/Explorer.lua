@@ -5549,6 +5549,11 @@ return search]==]
 		Explorer.Refresh()
 	end
 
+	local function FocusNavigationNode(node: any): ()
+		Explorer.KeyboardFocusNode = node
+		Explorer.ViewNode(node, nil, not updateDebounce and not searchNeedsRefresh())
+	end
+
 	Explorer.StepMatch = function(direction, additive)
 		local matches = Explorer.MatchList
 		if #matches == 0 or direction == 0 then
@@ -5579,8 +5584,7 @@ return search]==]
 					selection:Set(node)
 				end
 				selection.Piviot = node
-				Explorer.KeyboardFocusNode = node
-				Explorer.ViewNode(node)
+				FocusNavigationNode(node)
 				return
 			end
 		end
@@ -5655,8 +5659,7 @@ return search]==]
 			Explorer.GuiElems.SearchBar:ReleaseFocus()
 			selection:Set(node)
 			selection.Piviot = node
-			Explorer.KeyboardFocusNode = node
-			Explorer.ViewNode(node)
+			FocusNavigationNode(node)
 			return true
 		end
 		Main.TrackSignal(inputService.InputEnded, function(input)
@@ -5826,8 +5829,7 @@ return search]==]
 			if shift and (key == Enum.KeyCode.Up or key == Enum.KeyCode.Down) then
 				local nextNode = Explorer.ShiftArrow(key == Enum.KeyCode.Down and 1 or -1)
 				if nextNode then
-					Explorer.KeyboardFocusNode = nextNode
-					Explorer.ViewNode(nextNode)
+					FocusNavigationNode(nextNode)
 				end
 				return
 			end
@@ -5897,7 +5899,8 @@ return search]==]
 			if target and #tree > 0 then
 				local nextNode = tree[math.clamp(target, 1, #tree)]
 				if Explorer.Query and Explorer.Query ~= "" and not Explorer.Matches[nextNode] then
-					nextNode = Policy.Navigate(tree, node, target < index and -1 or 1, Explorer.Matches)
+					local backwards = key == Enum.KeyCode.Up or target < index
+					nextNode = Policy.Navigate(tree, node, backwards and -1 or 1, Explorer.Matches)
 				end
 				if not nextNode then
 					return
@@ -5924,8 +5927,7 @@ return search]==]
 					selection:Set(nextNode)
 					selection.Piviot = nextNode
 				end
-				Explorer.KeyboardFocusNode = nextNode
-				Explorer.ViewNode(nextNode)
+				FocusNavigationNode(nextNode)
 			end
 		end
 		Main.TrackSignal(inputService.InputBegan, processInput)
@@ -5984,11 +5986,7 @@ return search]==]
 		end
 		Explorer.ShiftArrow = function(direction)
 			local state = arrowRange
-			if not state then
-				state = { base = table.clone(selection.List), direction = direction, added = {} }
-				arrowRange = state
-			end
-			if direction ~= state.direction then
+			if state and direction ~= state.direction then
 				table.remove(state.added)
 				local previous = state.added[#state.added]
 				if not previous then
@@ -6012,9 +6010,14 @@ return search]==]
 			if not index then
 				return nil
 			end
+			local matches = expanded == Explorer.SearchExpanded and Explorer.Matches
 			for nextIndex = index + direction, direction > 0 and #tree or 1, direction do
 				local node = tree[nextIndex]
-				if not selection.Map[node] then
+				if not node.Del and not selection.Map[node] and (not matches or matches[node]) then
+					if not state then
+						state = { base = table.clone(selection.List), direction = direction, added = {} }
+						arrowRange = state
+					end
 					Explorer.ShiftClick(node)
 					state.added[#state.added + 1] = node
 					return node
@@ -6171,6 +6174,7 @@ return search]==]
 			if button == 1 then
 				if shift then
 					selection.ShiftSet = {}
+					arrowRange = nil
 					Explorer.ShiftClick(node)
 				elseif ctrl then
 					selection.ShiftSet = {}

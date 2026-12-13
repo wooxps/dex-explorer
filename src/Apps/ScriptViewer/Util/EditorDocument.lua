@@ -575,12 +575,17 @@ local function Main()
 		end
 		return position + delta
 	end
-	function Document:Apply(command, anchor, caret, options)
+	function Document:Apply(command, anchor, caret, options, _lines: { First: number, Last: number }?)
 		options = options or {}
 		anchor, caret = clampPosition(self.Text, anchor), clampPosition(self.Text, caret)
 		local original, edits = self.Text, {}
 		local first, last = math.min(anchor, caret), math.max(anchor, caret)
-		local firstLine, lastLine = self:SelectedLines(anchor, caret)
+		local firstLine, lastLine
+		if _lines then
+			firstLine, lastLine = _lines.First, _lines.Last
+		else
+			firstLine, lastLine = self:SelectedLines(anchor, caret)
+		end
 		local indent = options.Indent or "\t"
 		assert(
 			type(indent) == "string" and #indent > 0 and not indent:find("[^ \t]"),

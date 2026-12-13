@@ -98,16 +98,39 @@ local w = setmetatable({
 }, { __index = funcs })
 w:Show({ Size = 310 })
 assert(w.GuiElems.Main.Size == UDim2.fromOffset(320, 310))
+local behind = { Gui = { DisplayOrder = 20 } }
+local middle = { Gui = { DisplayOrder = 21 } }
+w.Gui.DisplayOrder = 22
+table.insert(visibleWindows, middle)
+table.insert(visibleWindows, behind)
+local beforeFocus = rebuilds
+for _ = 1, 100 do w:Focus() end
+moveToTop(behind)
+moveToTop({})
+assert(visibleWindows[1] == behind and visibleWindows[2] == w and visibleWindows[3] == middle)
+assert(rebuilds == beforeFocus, "focusing floating windows must not rebuild the docks")
+assert(behind.Gui.DisplayOrder == 22 and w.Gui.DisplayOrder == 21 and middle.Gui.DisplayOrder == 20)
+w:Focus()
+assert(behind.Gui.DisplayOrder == 21 and w.Gui.DisplayOrder == 22 and middle.Gui.DisplayOrder == 20)
 w:SetMinimized(true, 2)
 assert(#w.Tweens == 1 and w.GuiElems.Main.Position.Y.Offset == 386 and w.GuiElems.Main.Size.Y.Offset == 24)
 w.PosY = 386
 w:SetMinimized(false, 2)
 assert(w.GuiElems.Main.Position.Y.Offset == 100 and w.GuiElems.Main.Size.Y.Offset == 310)
 w:SetMinimized(true)
+w:Resize(410, 350)
+assert(w.GuiElems.Main.Size == UDim2.fromOffset(410, 24) and w.SizeY == 350,
+	"viewport changes must keep the minimized title bar collapsed")
+w:Resize(320, 310)
 w:SetMinimized(false, 3)
 assert(#w.Tweens == 0 and w.GuiElems.Main.Size.Y.Offset == 310)
+local deactivations = 0
+w.OnDeactivate:Connect(function() deactivations += 1 end)
 local close = coroutine.wrap(function() w:Close() end)
 close()
+local closing = w.CloseToken
+coroutine.wrap(function() w:Close() end)()
+assert(w.CloseToken == closing and deactivations == 1, "closing twice cannot restart an in-flight close")
 close()
 w:Show()
 close()

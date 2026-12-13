@@ -91,7 +91,8 @@ do
 				self.Side = nil
 			end
 		end
-		function w:Close()
+		function w:Close(instant)
+			self.Instant = instant
 			self.Closed = true
 		end
 		function w:Show()
@@ -156,6 +157,22 @@ do
 		"restoring a hidden dock deactivates its app controllers"
 	)
 	captured.Sides.right.Hidden = false
+	local closed = pane(190)
+	closed.SizeX, closed.SizeY = 460, 350
+	closed.Closed, closed.ClosedSide, closed.SidePos = true, sides.left, 2
+	local saved = layout.Capture({ Console = closed }, sides)
+	closed.PosX, closed.PosY, closed.SizeX, closed.SizeY = 0, 0, 200, 180
+	closed.Closed, closed.ClosedSide, closed.SidePos = false, nil, nil
+	assert(layout.Apply(saved, { Console = closed }, sides, function() end))
+	assert(closed.Closed and closed.Instant and closed.ClosedSide == sides.left and closed.SidePos == 2,
+		"startup restores closed docks without waiting on the close animation")
+	assert(closed.PosX == 190 and closed.PosY == 15 and closed.SizeX == 460 and closed.SizeY == 350,
+		"closed windows keep their dimensions and position until reopened")
+	local unused = pane(0)
+	unused.PosY, unused.Closed = 0, true
+	local fresh = layout.Capture({ Console = unused }, sides)
+	function unused:MoveInBoundary() error("unopened windows should keep their default placement") end
+	assert(layout.Apply(fresh, { Console = unused }, sides, function() end))
 	local invalid = table.clone(captured)
 	invalid.Sides = table.clone(captured.Sides)
 	invalid.Sides.left = { Width = 300, Hidden = true, Panels = { "Explorer" } }

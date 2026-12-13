@@ -396,8 +396,38 @@ end
 """
 program += r"""
 do
+local prop={IsAttribute=true,AttributeName="Level",Name="ATTR_Level",ValueType={Name="double"}}
+local viewList={prop}
+local label=Instance.new("TextLabel",Instance.new("Frame"))
+local propEntries={{GuiElems={PropName=label}}}
+local Explorer={Selection={List={{Obj=Instance.new("Part")}}}}
+local Properties={Index=0,AttributeContext=Lib.ContextMenu.new(),DefaultPropValue={double=0}}
+local writes=0
+function Properties.SetProp() writes+=1 end
+function Properties.ShowExplorerProps() end
+""" + props[props.index('\tProperties.CancelAttributeRename ='):props.index('\n\tProperties.DisplayAddAttributeWindow =')] + r"""
+Properties.DisplayAttributeContext(prop)
+local delete=Properties.AttributeContext.Items[2].OnClick
+Properties.BeginAttributeRename(prop)
+local box=Properties.AttributeRename.Box
+box.Text="Renamed"
+Explorer.Selection.List={{Obj=Instance.new("Part")}}
+box.FocusLost:Fire(true)
+assert(not Properties.AttributeRename and label.Visible and writes==0,"late rename must not target the new selection")
+viewList[1]=table.clone(prop)
+delete()
+assert(writes==0,"a stale Delete action cannot remove a same-named attribute from the next selection")
+Properties.DisplayAttributeContext(viewList[1])
+Properties.AttributeContext.Items[2].OnClick()
+assert(writes==1,"a current Delete action still works")
+print("PASS: stale inline attribute rename and delete actions")
+end
+"""
+program += r"""
+do
 local Properties = {ConflictSubProps={}, ConflictIgnore={}, TypeNameConvert={},CollapsedCategories={},IgnoreProps={}}
 local window
+local inputSelection, inputProp
 local Explorer = {Selection={List={}}}
 local viewList = {}
 local props, indexableProps, autoUpdateObjs = {}, {}, {}
@@ -860,6 +890,24 @@ for _, prop in props do
  if prop.TagName then seen[prop.TagName]=true end
 end
 assert(seen.Odd and seen.Even and not Properties.ClassLists.Missing)
+do
+ local dialog={Selection=list}
+ function dialog.close() Properties.AttributeDialog=nil end
+ Properties.AttributeDialog=dialog
+ Settings.Properties.ShowAttributes=false
+ Properties.ShowExplorerProps()
+ assert(Properties.AttributeDialog==dialog,"refreshing the same selection leaves the attribute form open")
+ for _,prop in props do
+  assert(prop.Category~="Attributes","hidden attributes should not claim the selection has no attributes")
+ end
+ Settings.Properties.ShowAttributes=true
+ inputSelection=list
+ Explorer.Selection.List=table.clone(list)
+ Properties.ShowExplorerProps()
+ assert(not Properties.AttributeDialog and not inputSelection,"selection changes discard the old form and completed input targets")
+ Explorer.Selection.List=list
+ print("PASS: attribute visibility and selection-bound editor cleanup")
+end
 do
  local saved=Settings.Properties.MaxAttributes
  Settings.Properties.MaxAttributes=1

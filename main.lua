@@ -1500,22 +1500,24 @@ Main = (function()
 					Main.DepsVersionData[1] = ""
 				end
 			end
-			task.spawn(function()
-				task.wait(10)
-				if not downloaded and callbackiflong then
-					callbackiflong()
-				end
+			if callbackiflong or callbackiftoolong or XD then
+				task.spawn(function()
+					task.wait(10)
+					if not downloaded and callbackiflong then
+						callbackiflong()
+					end
 
-				task.wait(20)
-				if not downloaded and callbackiftoolong then
-					callbackiftoolong()
-				end
+					task.wait(20)
+					if not downloaded and callbackiftoolong then
+						callbackiftoolong()
+					end
 
-				task.wait(30)
-				if not downloaded and XD then
-					XD()
-				end
-			end)
+					task.wait(30)
+					if not downloaded and XD then
+						XD()
+					end
+				end)
+			end
 			if not api then
 				local endpoints = {
 					"https://setup.rbxcdn.com/" .. Main.RobloxVersion .. "-API-Dump.json",
@@ -1673,39 +1675,8 @@ Main = (function()
 		}
 	end
 
-	Main.FetchRMD = function(onProgress)
-		local rawXML
-		if Main.Elevated then
-			if Main.LocalDepsUpToDate() then
-				if onProgress then
-					onProgress("Reading dex-explorer/rbx_rmd.dat")
-				end
-				local localRMD = Lib.ReadFile("dex-explorer/rbx_rmd.dat")
-				if localRMD then
-					rawXML = localRMD
-				else
-					Main.DepsVersionData[1] = ""
-				end
-			end
-			if not rawXML then
-				if onProgress then
-					onProgress("Downloading ReflectionMetadata.xml")
-				end
-				rawXML = game:HttpGet(
-					"https://raw.githubusercontent.com/CloneTrooper1019/Roblox-Client-Tracker/roblox/ReflectionMetadata.xml"
-				)
-			end
-		else
-			if script:FindFirstChild("RMD") then
-				rawXML = require(script.RMD)
-			else
-				error("NO RMD EXISTS")
-			end
-		end
-		Main.RawRMD = rawXML
-		if onProgress then
-			onProgress("Reading ReflectionMetadata.xml")
-		end
+	local function DecodeRMD(rawXML: string): any
+		assert(type(rawXML) == "string" and #rawXML > 0, "Empty reflection metadata")
 		local shared = type(getgenv) == "function" and getgenv() or nil
 		local function copy(value)
 			if type(value) ~= "table" then
@@ -1822,12 +1793,43 @@ Main = (function()
 			end
 		end
 
+		assert(next(classes), "Missing reflection classes")
 		local result = { Classes = classes, Enums = enums, PropertyOrders = propertyOrders }
 		if shared then
 			shared.DexReflectionMetadataCache =
 				{ Schema = 1, Version = Main.RobloxVersion, Raw = rawXML, Data = copy(result) }
 		end
 		return result
+	end
+
+	Main.FetchRMD = function(onProgress: ((string) -> ())?): any
+		local function read(rawXML: string): any
+			if onProgress then onProgress("Reading ReflectionMetadata.xml") end
+			local ok, result = pcall(DecodeRMD, rawXML)
+			if ok then
+				Main.RawRMD = rawXML
+				return result
+			end
+			return nil
+		end
+		local rawXML
+		if Main.Elevated then
+			if Main.LocalDepsUpToDate() then
+				if onProgress then onProgress("Reading dex-explorer/rbx_rmd.dat") end
+				local cached = Lib.ReadFile("dex-explorer/rbx_rmd.dat")
+				local result = cached and read(cached)
+				if result then return result end
+				Main.DepsVersionData[1] = ""
+			end
+			if onProgress then onProgress("Downloading ReflectionMetadata.xml") end
+			rawXML = game:HttpGet(
+				"https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/ReflectionMetadata.xml"
+			)
+		else
+			assert(script:FindFirstChild("RMD"), "Missing embedded ReflectionMetadata.xml")
+			rawXML = require(script.RMD)
+		end
+		return assert(read(rawXML), "ReflectionMetadata.xml was unavailable or invalid")
 	end
 
 	Main.ShowGui = Main.SecureGui
@@ -3486,7 +3488,9 @@ Main = (function()
 	end
 
 	Main.LocalDepsUpToDate = function()
-		return Main.DepsVersionData and Main.ClientVersion == Main.DepsVersionData[1]
+		local versions = Main.DepsVersionData
+		return versions ~= nil and Main.ClientVersion == versions[1]
+			and type(versions[2]) == "string" and versions[2]:match("^version%-%w+$") ~= nil
 	end
 
 	Main.Init = function()
@@ -3593,7 +3597,7 @@ Main = (function()
 			local fileVer = Lib.ReadFile("dex-explorer/deps_version.dat")
 			Main.ClientVersion = Version()
 			if fileVer then
-				Main.DepsVersionData = string.split(fileVer, "\n")
+				Main.DepsVersionData = string.split(fileVer:gsub("\r", ""), "\n")
 				if Main.LocalDepsUpToDate() then
 					Main.RobloxVersion = Main.DepsVersionData[2]
 				end
@@ -3643,12 +3647,15 @@ Main = (function()
 		finishPhase("metadata")
 
 		if Main.Elevated and env.writefile and not Main.LocalDepsUpToDate() then
-			intro.SetProgress("Writing dex-explorer/deps_version.dat")
-			env.writefile("dex-explorer/deps_version.dat", Main.ClientVersion .. "\n" .. Main.RobloxVersion)
-			intro.SetProgress("Writing dex-explorer/rbx_api.dat")
-			env.writefile("dex-explorer/rbx_api.dat", Main.RawAPI)
-			intro.SetProgress("Writing dex-explorer/rbx_rmd.dat")
-			env.writefile("dex-explorer/rbx_rmd.dat", Main.RawRMD)
+			local ok, problem = pcall(function()
+				intro.SetProgress("Writing dex-explorer/rbx_api.dat")
+				env.writefile("dex-explorer/rbx_api.dat", Main.RawAPI)
+				intro.SetProgress("Writing dex-explorer/rbx_rmd.dat")
+				env.writefile("dex-explorer/rbx_rmd.dat", Main.RawRMD)
+				intro.SetProgress("Writing dex-explorer/deps_version.dat")
+				env.writefile("dex-explorer/deps_version.dat", Main.ClientVersion .. "\n" .. Main.RobloxVersion)
+			end)
+			if not ok then warn("[Dex Explorer] Could not cache metadata: " .. tostring(problem)) end
 		end
 
 		intro.SetProgress("Initializing src/Shared/Lib.lua", 0.75)

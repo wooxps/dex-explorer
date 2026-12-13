@@ -122,6 +122,29 @@ outputChanged:Fire("example")
 outputChanged:Fire("example")
 flushTasks()
 assert(content.Entries.Output3 and content.Entries.Output1 == retained and reads == before + 1)
+window.Hidden = true
+local visible = window.IsContentVisible
+window.IsContentVisible = function(self) return not self.Hidden and visible(self) end
+before = reads
+logs.example[4] = { Sequence = 4, Timestamp = 1700000001, Level = "Info", Message = "while hidden" }
+outputChanged:Fire("example")
+flushTasks()
+assert(reads == before and not content.Entries.Output4)
+window.Hidden = false
+window.OnActivate:Fire()
+flushTasks()
+assert(reads == before + 1 and content.Entries.Output4, "revealing a dock refreshes hidden output once")
+window.Closed = true
+outputChanged:Fire("example")
+local show = window.Show
+window.Show = function(self)
+	show(self)
+	self.OnActivate:Fire()
+end
+before = reads
+output.Open("example")
+flushTasks()
+assert(reads == before + 1, "reopening a dirty output window only reads once")
 output.Open("other")
 assert(content.Entries.Empty.Visible and not content.Details.Visible and not content.Entries:FindFirstChild("Output1"))
 output.Open("example")

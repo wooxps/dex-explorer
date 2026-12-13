@@ -47,6 +47,13 @@ do
 	)
 	local disjoint = set.Apply("aa\nbb\ncc\ndd", carets(1, 7), "DeleteLines", { Indent = "    " })
 	assert(disjoint.Text == "bb\ndd", "disjoint line blocks preserve intervening content")
+	local throughBlank = { { Anchor = 4, Caret = 1, Id = 1 } }
+	assert(set.Apply("a\n\nb", throughBlank, "DeleteLines").Text == "b", "delete includes a selected blank line")
+	assert(set.Apply("a\n\nb", throughBlank, "DuplicateLines").Text == "a\n\na\n\nb", "duplicate includes a selected blank line")
+	assert(set.Apply("a\n\nb", throughBlank, "MoveLinesDown").Text == "b\na\n", "move includes a selected blank line")
+	assert(set.Apply("a\n\nb", throughBlank, "Indent", { Indent = "  " }).Text == "  a\n  \nb")
+	local toEnd = set.Apply("a\r\nb\r\n", carets(4, 7), "MoveLinesUp")
+	assert(toEnd.Text == "b\r\n\r\na" and toEnd.Ranges[2].Caret == 4, "a grouped move keeps the final blank line")
 	local mixed = set.Apply(
 		"abcd\nefgh",
 		{ { Anchor = 1, Caret = 2, Id = 1 }, { Anchor = 3, Caret = 4, Id = 2 }, { Anchor = 8, Caret = 8, Id = 3 } },

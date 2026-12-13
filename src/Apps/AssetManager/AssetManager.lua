@@ -458,7 +458,11 @@ local function CreateModule()
 			end
 		end)
 		local drag, last
-		stage.InputBegan:Connect(function(input)
+		local function CancelDrag(): ()
+			drag, last = nil, nil
+		end
+		stage.InputBegan:Connect(function(input: InputObject): ()
+			if drag or suspended or not stage.Visible then return end
 			if
 				input.UserInputType == Enum.UserInputType.MouseButton1
 				or input.UserInputType == Enum.UserInputType.Touch
@@ -467,18 +471,29 @@ local function CreateModule()
 				last = input.Position
 			end
 		end)
-		Main.TrackSignal(service.UserInputService.InputChanged, function(input)
-			if drag and (input.UserInputType == Enum.UserInputType.MouseMovement or input == drag) then
-				local delta = input.Position - last
-				last = input.Position
-				preview:Orbit(delta.X, delta.Y)
+		Main.TrackSignal(service.UserInputService.InputChanged, function(input: InputObject): ()
+			if not drag then return end
+			if drag.UserInputType == Enum.UserInputType.Touch then
+				if input ~= drag then return end
+			elseif input.UserInputType ~= Enum.UserInputType.MouseMovement then
+				return
+			end
+			if input.UserInputState == Enum.UserInputState.Cancel then
+				CancelDrag()
+				return
+			end
+			local delta = input.Position - last
+			last = input.Position
+			preview:Orbit(delta.X, delta.Y)
+		end)
+		Main.TrackSignal(service.UserInputService.InputEnded, function(input: InputObject): ()
+			if not drag then return end
+			local mouse = drag.UserInputType == Enum.UserInputType.MouseButton1
+			if input == drag or (mouse and input.UserInputType == Enum.UserInputType.MouseButton1) then
+				CancelDrag()
 			end
 		end)
-		Main.TrackSignal(service.UserInputService.InputEnded, function(input)
-			if input == drag or input.UserInputType == Enum.UserInputType.MouseButton1 then
-				drag = nil
-			end
-		end)
+		Main.TrackSignal(service.UserInputService.WindowFocusReleased, CancelDrag)
 		stage.InputChanged:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.MouseWheel then
 				preview:Zoom(input.Position.Z)
@@ -511,6 +526,7 @@ local function CreateModule()
 						preview.Rig = kind
 						rig.Text = kind == "Selection" and "Selected rig" or "Rig: " .. kind
 						if selected and selected.Kind == "Animations" then
+							CancelDrag()
 							preview:Show(selected)
 						end
 					end,
@@ -601,6 +617,7 @@ local function CreateModule()
 			uses.Size = audio and UDim2.new(1, 0, 1, -152) or UDim2.new(1, 0, 0, 94)
 		end
 		clearSelection = function()
+			CancelDrag()
 			selected = nil
 			SyncMediaClock()
 			applySidebar()
@@ -617,6 +634,7 @@ local function CreateModule()
 			layoutPreview(record)
 			detail.Text = record.Name .. "\n" .. (record.Id or record.URI)
 			if not preservePreview then
+				CancelDrag()
 				hint.Visible = true
 				hint.Text = "Loading..."
 				uses.CanvasPosition = Vector2.new(0, 0)
@@ -729,13 +747,14 @@ local function CreateModule()
 			revision += 1
 			filtering += 1
 			running = false
-			drag = nil
+			CancelDrag()
 			preview:Stop()
 			if rigMenu then
 				rigMenu:Hide()
 			end
 		end
 		Main.TrackSignal(window.OnDeactivate, function()
+			CancelDrag()
 			if window.Closed or not window:IsVisible() then
 				stop()
 			end

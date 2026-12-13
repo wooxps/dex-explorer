@@ -541,6 +541,18 @@ do
 			editor.ActiveDocument == first and tabs.Entries[first].Root and tabs.Entries[second].Root,
 			"reorder preserves active source and keyed widgets"
 		)
+		local entry = tabs.Entries[second]
+		local closePoint = point(second, entry.Width - 10)
+		local touch = { UserInputType = Enum.UserInputType.Touch, Position = closePoint }
+		entry.Close.InputBegan:Fire(touch)
+		service.UserInputService.TouchLongPress:Fire({ closePoint }, Enum.UserInputState.Begin)
+		assert(tabs.ContextMenu.Shown, "long-pressing the tab close area opens the tab menu")
+		entry.Close.MouseButton1Click:Fire()
+		assert(tabs.Entries[second], "the release after a long press cannot also close the tab")
+		tabs:HideMenu()
+		entry.Close.InputBegan:Fire(touch)
+		entry.Close.MouseButton1Click:Fire()
+		assert(not tabs.Entries[second], "a fresh tap on the close button still works")
 	end)()
 	Main.Mouse = previousMouse
 	print(

@@ -496,7 +496,11 @@ local function CreateModule()
 			Properties.CancelAttributeRename()
 		end
 		local sList = Explorer.Selection.List
-		if inputProp and inputSelection ~= sList then
+		local dialog = Properties.AttributeDialog
+		if dialog and dialog.Selection ~= sList then
+			dialog.close()
+		end
+		if inputSelection and inputSelection ~= sList then
 			inputProp = nil
 			inputSelection = nil
 			if inputTextBox and inputTextBox:IsFocused() then
@@ -777,7 +781,7 @@ local function CreateModule()
 			soundPreview.Select(Properties.FindFirstObjWhichIsA("Sound"))
 		end
 		Properties.ComputeConflicts()
-		if #sList > 0 and attrCount == 0 then
+		if showingAttrs and maxAttrs > 0 and #sList > 0 and attrCount == 0 then
 			props[#props + 1] =
 				{ Category = "Attributes", Class = "", Name = "", SpecialRow = "EmptyAttributes", Tags = {} }
 		end
@@ -1138,6 +1142,7 @@ local function CreateModule()
 		Lib.StudioText(box)
 		box.TextSize = 12
 		label.Visible = false
+		local selection = Explorer.Selection.List
 		local state = { Prop = prop, RowIndex = rowIndex, Label = label, Box = box }
 		Properties.AttributeRename = state
 		box.InputBegan:Connect(function(input)
@@ -1149,11 +1154,15 @@ local function CreateModule()
 			if Properties.AttributeRename ~= state then
 				return
 			end
+			if selection ~= Explorer.Selection.List then
+				Properties.CancelAttributeRename()
+				return
+			end
 			local name = box.Text
 			local count = utf8.len(name) or #name
 			local valid = count > 0 and count <= 100 and name:sub(1, 3) ~= "RBX"
 			if name ~= prop.AttributeName then
-				for _, node in ipairs(Explorer.Selection.List) do
+				for _, node in ipairs(selection) do
 					if node.Obj:GetAttribute(name) ~= nil then
 						valid = false
 						break
@@ -1205,6 +1214,9 @@ local function CreateModule()
 		context:Add({
 			Name = "Delete",
 			OnClick = function()
+				if not table.find(viewList, prop) then
+					return
+				end
 				Properties.SetProp(prop, nil, true)
 				Properties.ShowExplorerProps()
 			end,
@@ -1222,6 +1234,8 @@ local function CreateModule()
 
 	Properties.DisplayAddAttributeWindow = function(editAttr)
 		local d = Apps.StudioPopup.Open(if editAttr then "Rename Attribute" else "Add Attribute",182,true)
+		d.Selection = Explorer.Selection.List
+		Properties.AttributeDialog = d
 		d.label(d.panel,"Name",30,46,36,21,12,false)
 		local box = d.make("TextBox",d.panel,{Name="NameBox",Position=UDim2.fromOffset(66,46),Size=UDim2.fromOffset(156,21),
 			Text=if editAttr then editAttr.AttributeName else "",TextSize=12,Font=Enum.Font.BuilderSans,
@@ -1251,7 +1265,11 @@ local function CreateModule()
 			chooser.Gui.Position = UDim2.fromOffset(66,94)
 			chooser.Gui.Size = UDim2.fromOffset(156,21)
 			chooser.Gui.Parent = d.panel
-			d.onClose = function()
+		end
+		d.onClose = function()
+			Properties.AttributeDialog = nil
+			d.Selection = nil
+			if chooser then
 				chooser.Context:Hide()
 				chooser.Gui.Parent = nil
 			end
@@ -1262,7 +1280,13 @@ local function CreateModule()
 			return n > 0 and n <= 100
 		end,function()
 			local name = box.Text
+			assert(d.Selection == Explorer.Selection.List, "Selection changed.")
 			assert(name:sub(1,3) ~= "RBX","Names cannot begin with 'RBX'.")
+			if not editAttr or name ~= editAttr.AttributeName then
+				for _, node in d.Selection do
+					assert(node.Obj:GetAttribute(name) == nil, "Attribute already exists.")
+				end
+			end
 			local typ = chooser and chooser.Selected
 			local valType = if editAttr then editAttr.ValueType else {Name=Properties.TypeNameConvert[typ] or typ,Category="DataType"}
 			local prop = {IsAttribute=true,Name="ATTR_" .. name,AttributeName=name,DisplayName=name,
@@ -1511,7 +1535,6 @@ local function CreateModule()
 						propNameLabel.Size = UDim2.new(1, -24, 1, 0)
 						editAttributeButton.Visible = false
 
-						local showingAttrs = Settings.Properties.ShowAttributes
 						toggleAttributes.Position = UDim2.new(1, -20, 0.5, -8)
 						toggleAttributes.Size = UDim2.fromOffset(16, 16)
 						toggleAttributes.Text = ""

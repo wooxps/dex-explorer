@@ -300,7 +300,7 @@ local function CreateModule()
 		skin.Apply(codeFrame)
 
 		local keyboardLayout, keyboardTitle, compactKeyboard
-		local placed = false
+		local placed = window.Placed or false
 		local function fitWindow()
 			if keyboardLayout and keyboardLayout.ViewportChanged() then return end
 			if window.Aligned or not window:IsVisible() then
@@ -855,8 +855,9 @@ local function CreateModule()
 				end
 			end
 			local replacement = string.gsub(findView.Replace.Text, "\r\n?", "\n")
+			local match = matches[matchIndex]
 			local result = all and findModel.ReplaceAll(codeFrame:GetText(), matches, replacement)
-				or findModel.Replace(codeFrame:GetText(), matches[matchIndex], replacement)
+				or findModel.Replace(codeFrame:GetText(), match, replacement)
 			if result.Error then
 				message(result.Error, true)
 				return false
@@ -872,7 +873,8 @@ local function CreateModule()
 			matchSource = nil
 			scan()
 			if not all and #matches > 0 then
-				matchIndex = findModel.Step(matches, result.Caret, false, nil)
+				local nextStart = if match.Start == match.Finish then result.Caret + 1 else result.Caret
+				matchIndex = findModel.Step(matches, nextStart, false, nil)
 				showMatch()
 			else
 				publishSearch()
