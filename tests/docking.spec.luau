@@ -1,18 +1,32 @@
 --!strict
 
+	local dock
 	updateWindows = function()
 		updateSide(leftSide, true)
 		updateSide(rightSide, true)
+		if dock then dock:PositionEdges() end
 	end
 	local function makeWindow()
 		local gui = Instance.new("ScreenGui")
 		local main = Instance.new("Frame", gui)
+		main.Name = "Main"
 		main.Position = UDim2.fromOffset(400, 100)
+		main.Size = UDim2.fromOffset(400, 240)
+		Instance.new("Frame", main).Name = "Outlines"
 		local top = Instance.new("Frame", main)
+		local minimize = Instance.new("ImageButton", top)
+		Instance.new("ImageLabel", minimize)
 		local win = setmetatable(
 			{
 				Gui = gui,
-				GuiElems = { Main = main, TopBar = top },
+				GuiElems = {
+					Main = main, TopBar = top, Minimize = minimize, Close = Instance.new("ImageButton", top),
+					Content = Instance.new("Frame", main), Title = Instance.new("TextLabel", top),
+					ResizeControls = Instance.new("Frame", main),
+				},
+				Closed = false, Minimized = false, Tweens = {},
+				OnActivate = signal(), OnDeactivate = signal(),
+				SizeX = 400, MinX = 200, PosX = 400,
 				Draggable = true,
 				Alignable = true,
 				Resizable = false,
@@ -22,16 +36,6 @@
 			},
 			{ __index = funcs }
 		)
-		function win:SetAligned(value)
-			self.Aligned = value
-			if not value and self.Side then
-				local i = table.find(self.Side.Windows, self)
-				if i then
-					table.remove(self.Side.Windows, i)
-				end
-				self.Side = nil
-			end
-		end
 		installDrag(win)
 		return win
 	end
@@ -93,7 +97,7 @@
 	previewPos, previewSize = indicator.Position, indicator.Size
 	release()
 	assert(
-		win.GuiElems.Main.Position == previewPos and win.GuiElems.Main.Size == previewSize,
+		win.GuiElems.Main.AbsolutePosition.X == previewPos.X.Offset and win.GuiElems.Main.Size == previewSize,
 		"right preview has no invented 24px inset"
 	)
 	assert(
@@ -134,4 +138,118 @@
 	print(
 		"PASS: actual titlebar drag and AlignTo handlers, dock preview, both sides, insertion, hidden dock reopening, cancellation and sidebar icon states"
 	)
+	leftSide.Windows, rightSide.Windows = {}, {}
+	leftSide.Hidden, rightSide.Hidden = false, false
+	local explorer, properties, editor = makeWindow(), makeWindow(), makeWindow()
+	local windows = { Explorer = explorer, Properties = properties, ScriptViewer = editor }
+	local sides = { left = leftSide, right = rightSide }
+	local layout = Apps.WindowLayout
+	dock = layout.ConnectPanels(windows, sides, updateWindows, sidesGui, function() end)
+	editor:Resize(860, 540)
+	editor:SetTitle("LoadingView - Script Editor")
+	press(explorer, 450, 110)
+	move(1068, 400)
+	assert(indicator.Visible and alignIndicator.Right.Visible)
+	release()
+	assert(explorer.Side == rightSide and explorer.SizeY == 800)
+	press(properties, 450, 110)
+	move(850, 400)
+	assert(alignIndicator.Group.Visible and not indicator.Visible)
+	release()
+	assert(not properties.Aligned, "passing over Explorer away from the guide leaves the panel floating")
+	press(properties, properties.PosX + 50, properties.PosY + 10)
+	move(930, 436)
+	previewPos, previewSize = indicator.Position, indicator.Size
+	release()
+	assert(properties.Side == rightSide and properties.GuiElems.Main.Size == previewSize)
+	assert(properties.GuiElems.Main.AbsolutePosition.Y == previewPos.Y.Offset and properties.SizeY == 398)
+	assert(explorer.SizeY == 398 and rightSide.Windows[2] == properties, "split preview and committed heights agree")
+
+	press(editor, 450, 110)
+	move(930, 199)
+	assert(indicator.Visible and indicator.Size.Y.Offset == explorer.SizeY)
+	release()
+	assert(editor.DockSlot and editor.DockSlot.Active == editor and not explorer.GuiElems.Main.Visible)
+	assert(editor.TabStrip.Parent == editor.GuiElems.Main and editor.TabStrip.AbsolutePosition.Y == 376)
+	assert(editor.GuiElems.Content.Size.Y.Offset == -50 and editor.GuiElems.TopBar.Visible)
+	editor.TabStrip.Explorer.Activated:Fire()
+	assert(explorer.TabStrip and not editor.TabStrip and editor.GuiElems.Content.Size.Y.Offset == -28)
+	explorer.TabStrip["Script Editor"].Activated:Fire()
+	assert(editor.TabStrip and rightSide.Windows[1] == editor)
+
+	dock:Pin(editor)
+	local slot = editor.DockSlot
+	local button = slot.Button
+	assert(button.AbsolutePosition.X == 1076 and button.Caption.Rotation == -90 and button.Caption.Text == editor.GuiElems.Title.Text)
+	assert(properties.GuiElems.Main.AbsolutePosition.X == 736 and properties.SizeY == 800)
+	assert(not editor.GuiElems.Main.Visible and editor.GuiElems.Minimize.ImageLabel.Image == "pinned")
+	button.Activated:Fire()
+	assert(editor.GuiElems.Main.Visible and editor.GuiElems.Main.AbsolutePosition.X == 736)
+	assert(editor.GuiElems.Main.AbsoluteSize.Y == 800 and editor.Gui.DisplayOrder > properties.Gui.DisplayOrder)
+	assert(editor.GuiElems.Minimize.ImageLabel.Image == "pin")
+	local function click(x, y)
+		service.UserInputService.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton1, Position = Vector2.new(x, y) })
+	end
+	click(1080, 10)
+	button.Activated:Fire()
+	assert(not editor.GuiElems.Main.Visible, "clicking the same edge tab closes its overlay")
+	button.Activated:Fire()
+	click(820, 450)
+	assert(editor.GuiElems.Main.Visible, "interacting inside the overlay leaves it open")
+	click(500, 300)
+	assert(not editor.GuiElems.Main.Visible)
+	editor:SetTitle("Script Editor")
+	assert(button.Caption.Text == "Script Editor" and button == slot.Button)
+	local parked = layout.Capture(windows, sides)
+	assert(layout.Apply(parked, windows, sides, updateWindows))
+	assert(editor.DockSlot.Edge and not editor.GuiElems.Main.Visible and editor.FloatSize.X == 860)
+	editor.DockSlot.Button.Activated:Fire()
+	dock:Pin(editor)
+	assert(not rightSide.Rail.Visible and rightSide.EdgeInset == 0 and editor.SizeY == 398 and properties.SizeY == 398)
+	assert(editor.GuiElems.Main.AbsolutePosition.X == 760 and editor.GuiElems.Content.Size.Y.Offset == -50)
+	local saved = layout.Capture(windows, sides)
+	assert(layout.Apply(saved, windows, sides, updateWindows))
+	assert(editor.SizeY == 398 and properties.SizeY == 398 and editor.TabStrip, "restoring a split group preserves heights")
+
+	editor.TabStrip.Explorer.Activated:Fire()
+	local touch = { UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(880, 385) }
+	explorer.TabStrip["Script Editor"].InputBegan:Fire(touch)
+	move(200, 100)
+	release()
+	assert(editor.Aligned and not editor.Dragging, "unrelated mouse input cannot seize a touch drag")
+	touch.Position = Vector2.new(520, 150)
+	service.UserInputService.InputChanged:Fire(touch)
+	assert(editor.Dragging and not editor.Aligned and not explorer.TabStrip and not editor.TabStrip)
+	assert(editor.SizeX == 860 and editor.SizeY == 540 and editor.GuiElems.Main.AbsolutePosition.Y == 136)
+	service.UserInputService.InputEnded:Fire(touch)
+	assert(not editor.Dragging and not editor.Aligned and not alignIndicator.Parent)
+	press(properties, 820, 420)
+	move(32, 400)
+	service.UserInputService.InputBegan:Fire({ KeyCode = Enum.KeyCode.Escape })
+	release()
+	assert(properties.Side == rightSide and properties.SizeY == 398 and explorer.SizeY == 398)
+	assert(#leftSide.Windows == 0 and not alignIndicator.Parent, "Escape restores the split without committing a preview")
+	press(properties, 820, 420)
+	move(32, 400)
+	release()
+	dock:Pin(properties)
+	properties.DockSlot.Button.Activated:Fire()
+	assert(properties.GuiElems.Main.AbsolutePosition.X == 24 and properties.DockSlot.Button.Caption.Rotation == 90)
+	service.UserInputService.InputBegan:Fire({ KeyCode = Enum.KeyCode.Escape })
+	assert(not properties.GuiElems.Main.Visible, "Escape dismisses a left edge overlay")
+	properties.DockSlot.Button.Activated:Fire()
+	press(properties, 150, 10)
+	move(550, 240)
+	assert(not properties.Aligned and leftSide.EdgeInset == 0)
+	service.UserInputService.WindowFocusReleased:Fire()
+	assert(properties.DockSlot.Edge and properties.GuiElems.Main.Visible and leftSide.EdgeInset == 24)
+	assert(properties.GuiElems.Main.AbsolutePosition.X == 24 and not properties.Dragging, "focus loss restores the pinned overlay")
+	local legacy = layout.Capture(windows, sides)
+	for _, panel in legacy.Panels do panel.FloatWidth, panel.FloatHeight = nil, nil end
+	assert(layout.Validate(legacy) and layout.Apply(legacy, windows, sides, updateWindows))
+	assert(properties.DockSlot.Edge and explorer.Side == rightSide and not editor.Aligned)
+	legacy.Panels.Explorer.FloatWidth = 420
+	assert(not layout.Validate(legacy), "incomplete floating bounds are rejected")
+	Lib.PanelAsset, Main.DisplayOrders.SideWindow = panelAsset, displayOrder
+	print("PASS: dock guides, tab tear-off, touch ownership, pinned overlays, split restore and cancellation")
 end

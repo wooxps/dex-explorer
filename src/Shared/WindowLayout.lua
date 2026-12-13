@@ -36,6 +36,9 @@ local function CreateModule()
 				or type(panel.Closed) ~= "boolean"
 				or type(panel.Minimized) ~= "boolean"
 				or (panel.Dock ~= nil and panel.Dock ~= "left" and panel.Dock ~= "right")
+				or (panel.FloatWidth == nil) ~= (panel.FloatHeight == nil)
+				or (panel.FloatWidth ~= nil and not finite(panel.FloatWidth, 1, 100000))
+				or (panel.FloatHeight ~= nil and not finite(panel.FloatHeight, 1, 100000))
 				or (panel.Tabs ~= nil and type(panel.Tabs) ~= "table")
 				or (panel.Order ~= nil and (not finite(panel.Order, 1, 10000) or panel.Order % 1 ~= 0))
 			then
@@ -95,6 +98,8 @@ local function CreateModule()
 				Y = window.PosY or 0,
 				Width = window.SizeX,
 				Height = window.SizeY,
+				FloatWidth = window.FloatSize and window.FloatSize.X,
+				FloatHeight = window.FloatSize and window.FloatSize.Y,
 				Closed = window.Closed,
 				Placed = window.Placed,
 				Minimized = window.Minimized,
@@ -143,6 +148,11 @@ local function CreateModule()
 					window:SetAligned(false)
 				end
 				window.ClosedSide = nil
+				if panel.FloatWidth and panel.FloatHeight then
+					window.FloatSize = Vector2.new(panel.FloatWidth, panel.FloatHeight)
+				elseif panel.Dock and not window.FloatSize then
+					window.FloatSize = Vector2.new(window.SizeX, window.SizeY)
+				end
 				local placed = not panel.Closed or panel.Placed or panel.Dock ~= nil or panel.X ~= 0 or panel.Y ~= 0
 				if panel.Closed then
 					if not window.Closed then
@@ -198,6 +208,12 @@ local function CreateModule()
 				end
 			end
 		end
+		for id, window in windows do
+			local panel = data.Panels[id]
+			if panel and window.Aligned then
+				window.SizeY = panel.Height
+			end
+		end
 		update(true)
 		for _, window in pairs(windows) do
 			if not window.Closed then
@@ -226,15 +242,21 @@ local function CreateModule()
 		if window.GuiElems then window.GuiElems.Main.Visible = visible end
 	end
 
+	local RailWidth, TabHeight = 24, 22
+
 	local function ClearTabs(window: any): ()
 		if not window.TabStrip then return end
 		window.TabStrip:Destroy()
 		window.TabStrip = nil
-		window.GuiElems.Title.Visible = true
+		window.GuiElems.Content.Size = UDim2.new(1, 0, 1, -(window.TitleBarHeight or 28))
 	end
 
-	local function EdgeOffset(side: any): number
-		return if side.Hidden or #side.Windows == 0 then 0 else side.Width + 6
+	local function SetPeekState(window: any, open: boolean): ()
+		if not window.GuiElems then return end
+		window.Gui.DisplayOrder = Main.DisplayOrders.SideWindow + (if open then 2 else 0)
+		window.GuiElems.Main.Active = open
+		window.GuiElems.Minimize.ImageLabel.Image = if open then Lib.PanelAsset("pin") or "rbxassetid://5034768003"
+			else Lib.PanelAsset("pinned") or "rbxassetid://5448127505"
 	end
 
 	function Layout.ConnectPanels(windows: any, sides: any, update: (boolean) -> (), screen: ScreenGui?, schedule: () -> ()): any
@@ -244,65 +266,117 @@ local function CreateModule()
 			local active = slot.Active
 			ClearTabs(active)
 			if not screen or #slot.Tabs < 2 then return end
-			active.GuiElems.Title.Visible = false
 			local strip = Instance.new("Frame")
 			strip.Name = "PanelTabs"
-			strip.BackgroundTransparency = 1
-			strip.Size = UDim2.new(1, -46, 1, 0)
+			strip.BackgroundColor3 = Settings.Theme.Main2
+			strip.BorderSizePixel = 0
+			strip.Position = UDim2.new(0, 0, 1, -TabHeight)
+			strip.Size = UDim2.new(1, 0, 0, TabHeight)
 			strip.ZIndex = active.GuiElems.TopBar.ZIndex + 1
-			strip.Parent = active.GuiElems.TopBar
+			strip.Parent = active.GuiElems.Main
 			active.TabStrip = strip
+			active.GuiElems.Content.Size = UDim2.new(1, 0, 1, -(active.TitleBarHeight or 28) - TabHeight)
+			local buttons, widths, total = {}, {}, 0
 			for i, tab in slot.Tabs do
 				local button = Instance.new("TextButton")
 				Lib.StudioText(button)
 				button.Name = tab.PanelName
 				button.Text = tab.PanelName
+				button.TextSize = 13
 				button.TextTruncate = Enum.TextTruncate.AtEnd
-				button.Size = UDim2.new(1 / #slot.Tabs, -2, 1, 0)
-				button.Position = UDim2.fromScale((i - 1) / #slot.Tabs, 0)
-				button.BackgroundColor3 = if tab == active then Settings.Theme.Main2 else Settings.Theme.Main1
+				button.BackgroundColor3 = if tab == active then Settings.Theme.Main1 else Settings.Theme.Main2
 				button.TextColor3 = if tab == active then Settings.Theme.Text else Settings.Theme.PlaceholderText
 				button.BorderSizePixel = 0
 				button.ZIndex = strip.ZIndex
+				button.InputBegan:Connect(function(input: InputObject)
+					if tab.DockSlot == slot and tab.BeginTabDrag then tab:BeginTabDrag(input, active) end
+				end)
 				button.Activated:Connect(function()
-					if not active.Dragging and tab.DockSlot == slot then dock:Select(tab) end
+					if not tab.Dragging and tab.DockSlot == slot then dock:Select(tab) end
 				end)
 				button.Parent = strip
+				buttons[i] = button
+				widths[i] = math.ceil(service.TextService:GetTextSize(tab.PanelName, 13, button.Font, Vector2.new(500, 22)).X) + 14
+				total += widths[i]
 			end
+			local function FitTabs(): ()
+				local ratio = math.min(1, strip.AbsoluteSize.X / total)
+				local x = 0
+				for i, button in buttons do
+					local finish = x + widths[i] * ratio
+					button.Position = UDim2.fromOffset(math.round(x), 1)
+					button.Size = UDim2.fromOffset(math.round(finish) - math.round(x), TabHeight - 2)
+					x = finish
+				end
+			end
+			strip:GetPropertyChangedSignal("AbsoluteSize"):Connect(FitTabs)
+			FitTabs()
 		end
 
 		local function GetEdgeButton(side: any, slot: any): TextButton
 			local button = slot.Button
-			if button and button.Parent == layer then return button end
+			if button and button.Parent == side.Rail then return button end
+			local left = side == sides.left
+			if not side.Rail then
+				local rail = Instance.new("Frame")
+				rail.Name = if left then "LeftRail" else "RightRail"
+				rail.BackgroundColor3 = Settings.Theme.Main2
+				rail.BorderSizePixel = 0
+				rail.Size = UDim2.new(0, RailWidth, 1, 0)
+				rail.Position = if left then UDim2.fromOffset(0, 0) else UDim2.new(1, -RailWidth, 0, 0)
+				rail.Parent = layer
+				side.Rail = rail
+			end
 			button = Instance.new("TextButton")
-			Lib.StudioText(button)
 			button.Name = "EdgeTab"
-			button.Rotation = if side == sides.left then -90 else 90
-			button.AnchorPoint = Vector2.new(0.5, 0.5)
+			button.Text = ""
 			button.BackgroundColor3 = Settings.Theme.Main1
 			button.BorderSizePixel = 0
-			button.TextTruncate = Enum.TextTruncate.AtEnd
-			button.Activated:Connect(function() dock:Peek(slot) end)
+			local label = Instance.new("TextLabel")
+			Lib.StudioText(label)
+			label.Name = "Caption"
+			label.TextSize = 13
+			label.Rotation = if left then 90 else -90
+			label.AnchorPoint = Vector2.new(0.5, 0.5)
+			label.Position = UDim2.fromScale(0.5, 0.5)
+			label.BackgroundTransparency = 1
+			label.TextTruncate = Enum.TextTruncate.AtEnd
+			label.Parent = button
+			button.Activated:Connect(function()
+				if peeking == slot then dock:Collapse() else dock:Peek(slot) end
+			end)
 			slot.Button = button
-			button.Parent = layer
+			button.Parent = side.Rail
 			return button
 		end
 
 		function dock:PositionEdges(): ()
 			if not layer then return end
 			for _, side in sides do
+				if #side.Edges == 0 then continue end
 				local left = side == sides.left
-				local x = EdgeOffset(side)
-				local height = math.min(114, math.floor(screen.AbsoluteSize.Y / math.max(1, #side.Edges)))
-				for i, slot in side.Edges do
+				local height = math.floor(screen.AbsoluteSize.Y / #side.Edges)
+				local y = 0
+				for _, slot in side.Edges do
 					local button = GetEdgeButton(side, slot)
-					button.Position = UDim2.new(if left then 0 else 1, if left then x + 12 else -x - 12, 0, (i - 0.5) * height)
-					button.Size = UDim2.fromOffset(math.max(1, height - 2), 24)
-					button.Text = slot.Active.PanelName
+					local label = button.Caption
+					local active = slot.Active
+					local title = active.GuiElems.Title.Text
+					if title == "" then title = active.PanelName end
+					if label.Text ~= title or not slot.Extent then
+						label.Text = title
+						slot.Extent = math.ceil(service.TextService:GetTextSize(title, 13, label.Font, Vector2.new(500, 24)).X) + 14
+					end
+					local size = math.min(height, slot.Extent)
+					button.Position = UDim2.fromOffset(0, y)
+					button.Size = UDim2.fromOffset(RailWidth, math.max(1, size - 2))
+					label.Size = UDim2.fromOffset(math.max(1, size - 10), RailWidth)
+					label.TextColor3 = if slot == peeking then Settings.Theme.Text else Settings.Theme.PlaceholderText
+					y += size
 					if slot == peeking then
-						local main = slot.Active.GuiElems.Main
-						local width = math.min(side.Width, math.max(1, screen.AbsoluteSize.X - x - 24))
-						main.Position = UDim2.new(if left then 0 else 1, if left then x + 24 else -x - 24 - width, 0, 0)
+						local main = active.GuiElems.Main
+						local width = math.min(side.Width, math.max(1, screen.AbsoluteSize.X - RailWidth))
+						main.Position = UDim2.new(if left then 0 else 1, if left then RailWidth else -RailWidth - width, 0, 0)
 						main.Size = UDim2.new(0, width, 1, 0)
 					end
 				end
@@ -314,6 +388,8 @@ local function CreateModule()
 			local window = peeking.Active
 			peeking = nil
 			SetPanelVisible(window, false)
+			SetPeekState(window, false)
+			self:PositionEdges()
 			if not silent then window.OnDeactivate:Fire() end
 		end
 
@@ -322,6 +398,7 @@ local function CreateModule()
 			self:Collapse()
 			peeking = slot
 			local window = slot.Active
+			SetPeekState(window, true)
 			self:PositionEdges()
 			SetPanelVisible(window, true)
 			window.OnActivate:Fire()
@@ -344,6 +421,10 @@ local function CreateModule()
 			if index then side.Windows[index] = window end
 			window.SidePos, window.SizeX, window.SizeY = active.SidePos, active.SizeX, active.SizeY
 			if window.Gui then window.Gui.DisplayOrder = active.Gui.DisplayOrder end
+			if peeking == slot then
+				SetPeekState(active, false)
+				SetPeekState(window, true)
+			end
 			ClearTabs(active)
 			SetPanelVisible(active, false)
 			slot.Active = window
@@ -364,6 +445,7 @@ local function CreateModule()
 			if window == target or window.Closed or not target.Side or window.Aligned then return end
 			local slot = GetSlot(target)
 			window:StopTweens()
+			if not silent then window.FloatSize = Vector2.new(window.SizeX, window.SizeY) end
 			window:SetAligned(true)
 			window.Side, window.DockSlot = target.Side, slot
 			table.insert(slot.Tabs, math.min(position or math.huge, #slot.Tabs + 1), window)
@@ -383,7 +465,15 @@ local function CreateModule()
 				slot.Button:Destroy()
 				slot.Button = nil
 			end
-			if peeking == slot then peeking = nil end
+			local side = slot.Active.Side
+			if #edges == 0 then
+				side.EdgeInset = 0
+				if side.Rail then side.Rail.Visible = false end
+			end
+			if peeking == slot then
+				SetPeekState(slot.Active, false)
+				peeking = nil
+			end
 			slot.Edge = nil
 		end
 
@@ -409,10 +499,10 @@ local function CreateModule()
 			if not silent then schedule() end
 		end
 
-		function dock:Park(window: any, silent: boolean?): ()
+		function dock:Park(window: any, silent: boolean?, position: number?): ()
 			if screen and not layer then
 				layer = Instance.new("ScreenGui")
-				layer.DisplayOrder = Main.DisplayOrders.SideWindow + 1
+				layer.DisplayOrder = Main.DisplayOrders.SideWindow + 2
 				Lib.ShowGui(layer)
 			end
 			local side = window.Side
@@ -421,12 +511,13 @@ local function CreateModule()
 			if slot.Edge then return end
 			if screen then
 				GetEdgeButton(side, slot)
-				window.Gui.DisplayOrder = Main.DisplayOrders.SideWindow + 1
+				side.Rail.Visible = true
 			end
 			local index = table.find(side.Windows, window)
 			if index then table.remove(side.Windows, index) end
 			slot.Edge = true
-			table.insert(side.Edges, slot)
+			side.EdgeInset = RailWidth
+			table.insert(side.Edges, math.min(position or math.huge, #side.Edges + 1), slot)
 			SetPanelVisible(window, false)
 			if not silent then
 				update(true)
@@ -465,7 +556,10 @@ local function CreateModule()
 			window.PanelName = PanelNames[id] or id
 			window.Dock = dock
 		end
-		for _, side in sides do side.Edges = {} end
+		for _, side in sides do
+			side.Edges = {}
+			side.EdgeInset = 0
+		end
 		if screen then
 			Main.TrackSignal(service.UserInputService.InputBegan, function(input: InputObject)
 				if not peeking then return end
@@ -475,6 +569,10 @@ local function CreateModule()
 				elseif kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
 					local main = peeking.Active.GuiElems.Main
 					local point = input.Position
+					local button = peeking.Button
+					local corner = button.AbsolutePosition
+					if point.X >= corner.X and point.X < corner.X + button.AbsoluteSize.X
+						and point.Y >= corner.Y and point.Y < corner.Y + button.AbsoluteSize.Y then return end
 					local pos, size = main.AbsolutePosition, main.AbsoluteSize
 					if point.X < pos.X or point.Y < pos.Y or point.X >= pos.X + size.X or point.Y >= pos.Y + size.Y then
 						dock:Collapse()

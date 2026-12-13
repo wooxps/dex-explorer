@@ -7,18 +7,20 @@ do
 	local alignIndicator = Instance.new("ScreenGui")
 	local indicator = Instance.new("Frame", alignIndicator)
 	indicator.Name = "Indicator"
-	local guiDragging = false
 	local sideDisplayOrder = 1
 	local function updateWindows() end
 	local funcs = {}
 
-	local function renderSide(side)
-		local y = 0
-		for _, win in ipairs(side.Windows) do
-			win.PosY = y
-			win.GuiElems.Main.Position =
-				UDim2.fromOffset(side == leftSide and 0 or sidesGui.AbsoluteSize.X - side.Width, y)
-			win.GuiElems.Main.Size = UDim2.fromOffset(side.Width, win.SizeY)
-			y += win.SizeY + 4
-		end
+	local visibleWindows, resizeTargets = {}, {}
+	local function updateSideSeams() end
+	local function sideResizerHook() end
+	local function clearResizeCursor() end
+	local panelAsset, displayOrder = Lib.PanelAsset, Main.DisplayOrders.SideWindow
+	Lib.PanelAsset = function(name) return name end
+	Main.DisplayOrders.SideWindow = sideDisplayOrder
+	for _, side in { leftSide, rightSide } do
+		side.Frame = Instance.new("Frame", sidesGui)
+		side.WindowResizer = Instance.new("Frame")
+		side.WindowResizer.Name = "WindowResizer"
+		side.ResizeCons = {}
 	end

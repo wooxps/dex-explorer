@@ -416,10 +416,13 @@ end
 """]
 parts += [(root / 'tests/docking_mock.luau').read_text(),
           lib[lib.index('\t\tlocal function measureSide'):lib.index('\t\tlocal function focusInput')],
-          lib[lib.index('\t\tfuncs.AlignTo ='):lib.index('\t\tlocal function CloseWindow(')],
+          lib[lib.index('\t\tlocal function getSideFramePos('):lib.index('\t\tlocal function updateSideFrames(')],
+          lib[lib.index('\t\tfuncs.SetMinimized ='):lib.index('\t\tfuncs.SetResizeHandleStyle =')],
+          lib[lib.index('\t\tfuncs.SetResizableInternal ='):lib.index('\t\tlocal function CloseWindow(')],
+          lib[lib.index('\t\tfuncs.MoveInBoundary ='):lib.index('\t\tfuncs.Show = function(self, data)')],
           'local function installDrag(self) local guiTopBar=self.GuiElems.TopBar local guiMain=self.GuiElems.Main\n',
           lib[lib.index('\t\t\tguiTopBar.InputBegan:Connect'):lib.index('\t\t\tguiTopBar.Close.MouseButton1Click:Connect')],
-          'end\n', lib[lib.index('\t\tlocal function updateSide(side, noTween)'):lib.index('\n\t\tupdateWindows =')], (root / 'tests/docking.spec.luau').read_text()]
+          'end\n', lib[lib.index('\t\tlocal function renderSide(side, noTween)'):lib.index('\n\t\tupdateWindows =')], (root / 'tests/docking.spec.luau').read_text()]
 parts += ['do\nlocal updates=0\nlocal leftSide={Hidden=false,Windows={}} local rightSide={Hidden=false,Windows={}}\nlocal static={BeforeSideVisibilityChange=Lib.Signal.new()}\nlocal function updateWindows() updates+=1 end\n',
           lib[lib.index('\t\tstatic.ToggleSide ='):lib.index('\t\tstatic.Init =')],
           (root/'tests/docking_visibility.spec.luau').read_text(), 'end']

@@ -3596,16 +3596,27 @@ local function CreateModule()
 
 		local function measureSide(windows)
 			local height = math.max(0, sidesGui.AbsoluteSize.Y - math.max(0, #windows - 1) * 4)
-			local sizes, total, current, needed = {}, 0, 0, 0
-			for _, win in ipairs(windows) do
+			local sizes, total, current, needed, minimum = {}, 0, 0, 0, 0
+			for _, win in windows do
 				total += win.SizeY
+				minimum += win.MinY or 100
+			end
+			if minimum > height then
+				local used = 0
+				for i, win in windows do
+					used += win.MinY or 100
+					local edge = math.round(height * used / minimum)
+					sizes[i] = edge - current
+					current = edge
+				end
+				return sizes
 			end
 			for i, win in ipairs(windows) do
 				if i == #windows then
 					sizes[i] = height - current
 					needed = math.max(0, (win.MinY or 100) - sizes[i])
 				else
-					sizes[i] = math.max(math.floor(win.SizeY / math.max(1, total) * height), win.MinY or 100)
+					sizes[i] = math.max(math.floor(win.SizeY * height / math.max(1, total)), win.MinY or 100)
 				end
 				current += sizes[i]
 			end
@@ -3628,10 +3639,10 @@ local function CreateModule()
 			for i = 1, pos - 1 do
 				y += sizes[i] + 4
 			end
-			local x = side == leftSide and 0 or sidesGui.AbsoluteSize.X - side.Width
+			local inset = side.EdgeInset or 0
+			local x = if side == leftSide then inset else sidesGui.AbsoluteSize.X - side.Width - inset
 			alignIndicator.Indicator.Position = UDim2.fromOffset(x, y)
 			alignIndicator.Indicator.Size = UDim2.fromOffset(side.Width, sizes[pos])
-			Lib.ShowGui(alignIndicator)
 		end
 
 		local function sideHasRoom(side, neededSize)
@@ -3647,22 +3658,209 @@ local function CreateModule()
 			return true
 		end
 
-		local function getSideInsertPos(side, curY)
-			local pos = #side.Windows + 1
-			local range = { 0, sidesGui.AbsoluteSize.Y }
+		local function getSideInsertPos(side: any, curY: number): number
+			for index, window in side.Windows do
+				if curY <= window.PosY + window.SizeY / 2 then return index end
+			end
+			return #side.Windows + 1
+		end
 
-			for i, v in pairs(side.Windows) do
-				local midPos = v.PosY + v.SizeY / 2
-				if curY <= midPos then
-					pos = i
-					range[2] = midPos
-					break
-				else
-					range[1] = midPos
+		local dockSides = { leftSide, rightSide }
+		local guides, shown = {}, {}
+		local dragOwner
+
+		local function ShowGuide(name: string, direction: number, x: number, y: number, px: number, py: number): boolean
+			local tile = guides[name]
+			if not tile then
+				tile = createSimple("Frame", {
+					Name = name, Parent = alignIndicator, Size = UDim2.fromOffset(32, 32), BorderSizePixel = 0, ZIndex = 3,
+				})
+				Lib.StudioCorner(tile, 4)
+				createSimple("UIStroke", { Parent = tile, Color = Settings.Theme.Outline2, Thickness = 1 })
+				local outline = createSimple("Frame", {
+					Parent = tile, Position = UDim2.fromOffset(6, 7), Size = UDim2.fromOffset(20, 18),
+					BorderSizePixel = 0, BackgroundTransparency = 1, ZIndex = 4,
+				})
+				createSimple("UIStroke", { Parent = outline, Color = Settings.Theme.Text, Thickness = 1 })
+				createSimple("Frame", {
+					Parent = outline, Position = UDim2.fromOffset(1, if direction == 1 then 9 else 1),
+					Size = UDim2.fromOffset(18, if direction == 0 then 16 else 8), BorderSizePixel = 0,
+					BackgroundColor3 = Settings.Theme.Focus, ZIndex = 5,
+				})
+				guides[name] = tile
+			end
+			local hover = math.abs(x - px) <= 16 and math.abs(y - py) <= 16
+			tile.Position = UDim2.fromOffset(x - 16, y - 16)
+			tile.BackgroundColor3 = if hover then Settings.Theme.ButtonHover else Settings.Theme.Main2
+			shown[tile] = true
+			return hover
+		end
+
+		local function DockTarget(window: any, x: number, y: number): any
+			local screen = sidesGui.AbsoluteSize
+			table.clear(shown)
+			local target
+			for _, side in dockSides do
+				local left = side == leftSide
+				local inset = side.EdgeInset or 0
+				local empty = #side.Windows == 0 or side.Hidden
+				local edge = if left then inset else screen.X - inset
+				local distance = if left then x - edge else edge - x
+				local room = sideHasRoom(side, window.MinY or 100)
+				if not window.Dock then
+					if room and distance <= (if empty then 48 else side.Width) then
+						local index = getSideInsertPos(side, y)
+						previewDock(side, window, index)
+						target = { Side = side, Index = index }
+						break
+					end
+				elseif empty then
+					local cx = if left then edge + 32 else edge - 32
+					if room and ShowGuide(if left then "Left" else "Right", 0, cx, math.floor(screen.Y / 2), x, y) then
+						local index = getSideInsertPos(side, y)
+						previewDock(side, window, index)
+						target = { Side = side, Index = index }
+					end
+				elseif distance >= 0 and distance <= side.Width then
+					for index, peer in side.Windows do
+						local main = peer.GuiElems.Main
+						local pos, size = main.AbsolutePosition, main.AbsoluteSize
+						if y < pos.Y or y >= pos.Y + size.Y or x < pos.X or x >= pos.X + size.X then continue end
+						local cx, cy = math.floor(pos.X + size.X / 2), math.floor(pos.Y + size.Y / 2)
+						if peer.Dock and ShowGuide("Group", 0, cx, cy, x, y) then
+							alignIndicator.Indicator.Position = UDim2.fromOffset(pos.X, pos.Y)
+							alignIndicator.Indicator.Size = UDim2.fromOffset(size.X, size.Y)
+							target = { Side = side, Group = peer }
+						end
+						if room then
+							local above = ShowGuide("Above", -1, cx, cy - 36, x, y)
+							local below = ShowGuide("Below", 1, cx, cy + 36, x, y)
+							if above or below then
+								local insert = if above then index else index + 1
+								target = { Side = side, Index = insert }
+								local available = peer.SizeY - 4
+								local maximum = available - (peer.MinY or 100)
+								if maximum >= window.MinY then
+									local height = math.clamp(math.floor(available / 2), window.MinY, maximum)
+									target.Anchor, target.Height, target.Remaining = peer, height, available - height
+									local top = if above then pos.Y else pos.Y + target.Remaining + 4
+									alignIndicator.Indicator.Position = UDim2.fromOffset(pos.X, top)
+									alignIndicator.Indicator.Size = UDim2.fromOffset(side.Width, height)
+								else
+									previewDock(side, window, insert)
+								end
+							end
+						end
+						break
+					end
+				end
+			end
+			for _, guide in guides do guide.Visible = shown[guide] == true end
+			return target
+		end
+
+		local function BeginWindowDrag(self: any, input: InputObject, fromTab: any?): ()
+			local touch = input.UserInputType == Enum.UserInputType.Touch
+			if not touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+			if dragOwner or self.Closed or not self.Draggable or leftSide.Resizing or rightSide.Resizing then return end
+			local main = self.GuiElems.Main
+			local source = if fromTab then fromTab.GuiElems.Main else main
+			local start, origin, width = input.Position, source.AbsolutePosition, source.AbsoluteSize.X
+			local offX, offY = start.X - origin.X, start.Y - origin.Y
+			if not fromTab and self.GuiElems.Close and offX >= width - 42 then return end
+			local inputService = service.UserInputService
+			local connections, heights = {}, {}
+			local side, slot, order, height = self.Side, self.DockSlot, self.SidePos, self.SizeY
+			local peer, tabIndex, prior, edgeIndex, target
+			dragOwner = self
+
+			local function Finish(cancelled: boolean): ()
+				if dragOwner ~= self then return end
+				dragOwner = nil
+				for _, connection in connections do connection:Disconnect() end
+				if not self.Dragging then return end
+				self.Dragging = false
+				alignIndicator.Parent = nil
+				if self.Closed then return end
+				if cancelled then
+					if peer and peer.Side == side then
+						self.Dock:Join(self, peer, tabIndex)
+						if prior ~= self and prior.DockSlot then self.Dock:Select(prior) end
+					elseif edgeIndex then
+						self:SetAligned(true)
+						self.Side, self.SidePos, self.SizeY = side, order, height
+						self.Dock:Park(self, true, edgeIndex)
+						updateWindows(true)
+						self.Dock:Peek(self.DockSlot)
+					elseif side then
+						self:AlignTo(side, order, height, true)
+						for member, saved in heights do member.SizeY = saved end
+						updateWindows(true)
+					else
+						main.Position = UDim2.fromOffset(origin.X, origin.Y)
+					end
+				elseif target and target.Group then
+					if target.Group.Side == target.Side then self.Dock:Join(self, target.Group) end
+				elseif target then
+					if target.Anchor and target.Anchor.Side == target.Side then
+						target.Anchor.SizeY = target.Remaining
+					end
+					self:AlignTo(target.Side, target.Index, target.Height)
+				end
+				if not self.Aligned then
+					self.PosX, self.PosY = main.Position.X.Offset, main.Position.Y.Offset
+					self:MoveInBoundary()
 				end
 			end
 
-			return pos, range
+			connections[1] = Main.TrackSignal(inputService.InputEnded, function(ended: InputObject)
+				if ended == input or (not touch and ended.UserInputType == Enum.UserInputType.MouseButton1) then
+					Finish(ended.UserInputState == Enum.UserInputState.Cancel)
+				end
+			end)
+			connections[2] = Main.TrackSignal(inputService.InputBegan, function(key: InputObject)
+				if key.KeyCode == Enum.KeyCode.Escape then Finish(true) end
+			end)
+			connections[3] = Main.TrackSignal(inputService.WindowFocusReleased, function() Finish(true) end)
+			connections[4] = Main.TrackSignal(inputService.InputChanged, function(moved: InputObject)
+				if touch then
+					if moved ~= input then return end
+				elseif moved.UserInputType ~= Enum.UserInputType.MouseMovement then
+					return
+				end
+				if self.Closed or not self.Draggable then Finish(true) return end
+				local x, y = moved.Position.X, moved.Position.Y
+				if not self.Dragging then
+					local distance = math.abs(x - start.X) + math.abs(y - start.Y)
+					if distance <= (Settings.Window.DragThreshold or Lib.Window.DragThreshold or 7) then return end
+					self.Dragging = true
+					self:StopTweens()
+					if not side then
+						self:Resize()
+					else
+						for _, member in side.Windows do heights[member] = member.SizeY end
+						if slot then
+							prior = slot.Active
+							if slot.Edge then edgeIndex = table.find(side.Edges, slot) end
+							tabIndex = table.find(slot.Tabs, self)
+							peer = slot.Tabs[if tabIndex == 1 then 2 else 1]
+							if prior ~= self then self.Dock:Select(self) end
+						end
+						self:SetAligned(false)
+						if width > 0 then offX = math.round(offX * self.SizeX / width) end
+						if fromTab then offY = math.floor((self.TitleBarHeight or 28) / 2) end
+					end
+				end
+				main.Position = UDim2.fromOffset(x - offX, math.max(0, y - offY))
+				if not self.Alignable then return end
+				target = DockTarget(self, x, y)
+				alignIndicator.Indicator.Visible = target ~= nil
+				if self.Dock or target then
+					if not alignIndicator.Parent then Lib.ShowGui(alignIndicator) end
+				else
+					alignIndicator.Parent = nil
+				end
+			end)
 		end
 
 		local function focusInput(self, obj)
@@ -4031,138 +4229,9 @@ local function CreateModule()
 			end
 
 			guiTopBar.InputBegan:Connect(function(input)
-				if
-					input.UserInputType == Enum.UserInputType.MouseButton1
-					or input.UserInputType == Enum.UserInputType.Touch
-				then
-					if self.Draggable then
-						local releaseEvent, mouseEvent
-
-						local maxX = sidesGui.AbsoluteSize.X
-						local initX = guiMain.AbsolutePosition.X
-						local initY = guiMain.AbsolutePosition.Y
-						local offX = input.Position.X - initX
-						local offY = input.Position.Y - initY
-
-						local alignInsertPos, alignInsertSide, tabTarget
-						local dragActive = true
-						local started = false
-
-						releaseEvent = Main.TrackSignal(service.UserInputService.InputEnded, function(input)
-							if
-								input.UserInputType == Enum.UserInputType.MouseButton1
-								or input.UserInputType == Enum.UserInputType.Touch
-							then
-								releaseEvent:Disconnect()
-								if mouseEvent then
-									mouseEvent:Disconnect()
-								end
-								guiDragging = false
-								self.Dragging = false
-								dragActive = false
-								alignIndicator.Parent = nil
-								if tabTarget and tabTarget.Side and not self.Closed then
-									self.Dock:Join(self, tabTarget)
-								elseif alignInsertSide then
-									local targetSide = (alignInsertSide == "left" and leftSide)
-										or (alignInsertSide == "right" and rightSide)
-									self:AlignTo(targetSide, alignInsertPos)
-								end
-							end
-						end)
-
-						mouseEvent = Main.TrackSignal(service.UserInputService.InputChanged, function(input)
-							if
-								(
-									input.UserInputType == Enum.UserInputType.MouseMovement
-									or input.UserInputType == Enum.UserInputType.Touch
-								)
-								and self.Draggable
-								and not self.Closed
-								and dragActive
-							then
-								if not started then
-									local distance = math.abs(input.Position.X - offX - initX)
-										+ math.abs(input.Position.Y - offY - initY)
-									if distance <= (Settings.Window.DragThreshold or Lib.Window.DragThreshold or 7) then
-										return
-									end
-									started = true
-									guiDragging = true
-									self.Dragging = true
-								end
-								if self.Aligned then
-									if leftSide.Resizing or rightSide.Resizing then
-										return
-									end
-									local posX, posY = input.Position.X - offX, input.Position.Y - offY
-									local delta = math.abs(posX - initX) + math.abs(posY - initY)
-									if delta > (Settings.Window.DragThreshold or Lib.Window.DragThreshold or 7) then
-										self:SetAligned(false)
-									end
-								else
-									local inputX, inputY = input.Position.X, input.Position.Y
-									local posX, posY = inputX - offX, inputY - offY
-									if posY < 0 then
-										posY = 0
-									end
-									guiMain.Position = UDim2.new(0, posX, 0, posY)
-
-									tabTarget = nil
-									if self.Alignable then
-										if self.Dock then
-											local side = if inputX < leftSide.Width then leftSide
-												elseif inputX >= maxX - rightSide.Width then rightSide else nil
-											if side and not side.Hidden then
-												for _, candidate in side.Windows do
-													local panel = candidate.GuiElems.Main
-													local pos, size = panel.AbsolutePosition, panel.AbsoluteSize
-													local y = inputY - pos.Y
-													if candidate.Dock and y >= size.Y * 0.25 and y <= size.Y * 0.75 then
-														tabTarget = candidate
-														alignInsertSide = nil
-														alignIndicator.Indicator.Position = UDim2.fromOffset(pos.X, pos.Y)
-														alignIndicator.Indicator.Size = UDim2.fromOffset(size.X, size.Y)
-														Lib.ShowGui(alignIndicator)
-														return
-													end
-												end
-											end
-										end
-										if
-											inputX
-											< ((#leftSide.Windows == 0 or leftSide.Hidden) and 48 or leftSide.Width)
-										then
-											if sideHasRoom(leftSide, self.MinY or 100) then
-												local insertPos = getSideInsertPos(leftSide, inputY)
-												previewDock(leftSide, self, insertPos)
-												alignInsertPos = insertPos
-												alignInsertSide = "left"
-												return
-											end
-										elseif
-											inputX
-											>= maxX
-												- ((#rightSide.Windows == 0 or rightSide.Hidden) and 48 or rightSide.Width)
-										then
-											if sideHasRoom(rightSide, self.MinY or 100) then
-												local insertPos = getSideInsertPos(rightSide, inputY)
-												previewDock(rightSide, self, insertPos)
-												alignInsertPos = insertPos
-												alignInsertSide = "right"
-												return
-											end
-										end
-									end
-									alignIndicator.Parent = nil
-									alignInsertPos = nil
-									alignInsertSide = nil
-								end
-							end
-						end)
-					end
-				end
+				BeginWindowDrag(self, input)
 			end)
+			self.BeginTabDrag = BeginWindowDrag
 
 			guiTopBar.Close.MouseButton1Click:Connect(function()
 				if self.Closed then
@@ -4234,6 +4303,15 @@ local function CreateModule()
 			return gui
 		end
 
+		local function getSideFramePos(side)
+			local hidden = #side.Windows == 0 or side.Hidden
+			local inset = side.EdgeInset or 0
+			if side == leftSide then
+				return UDim2.fromOffset(if hidden then -side.Width - 10 else inset, 0)
+			end
+			return UDim2.new(1, if hidden then 10 else -side.Width - inset, 0, 0)
+		end
+
 		local function updateSideFrames(noTween)
 			stopTweens()
 			leftSide.Frame.Size = UDim2.new(0, leftSide.Width, 1, 0)
@@ -4244,8 +4322,8 @@ local function CreateModule()
 
 			local leftHidden = #leftSide.Windows == 0 or leftSide.Hidden
 			local rightHidden = #rightSide.Windows == 0 or rightSide.Hidden
-			local leftPos = (leftHidden and UDim2.new(0, -leftSide.Width - 10, 0, 0) or UDim2.new(0, 0, 0, 0))
-			local rightPos = (rightHidden and UDim2.new(1, 10, 0, 0) or UDim2.new(1, -rightSide.Width, 0, 0))
+			local leftPos = getSideFramePos(leftSide)
+			local rightPos = getSideFramePos(rightSide)
 
 			sidesGui.LeftToggle.Text = ""
 			sidesGui.RightToggle.Text = ""
@@ -4275,16 +4353,6 @@ local function CreateModule()
 				rightSide.Frame.Position = rightPos
 				sidesGui.LeftToggle.Position = UDim2.new(0, #leftSide.Windows == 0 and -28 or 4, 0, -32)
 				sidesGui.RightToggle.Position = UDim2.new(1, #rightSide.Windows == 0 and 4 or -28, 0, -32)
-			end
-		end
-
-		local function getSideFramePos(side)
-			local leftHidden = #leftSide.Windows == 0 or leftSide.Hidden
-			local rightHidden = #rightSide.Windows == 0 or rightSide.Hidden
-			if side == leftSide then
-				return (leftHidden and UDim2.new(0, -leftSide.Width - 10, 0, 0) or UDim2.new(0, 0, 0, 0))
-			else
-				return (rightHidden and UDim2.new(1, 10, 0, 0) or UDim2.new(1, -rightSide.Width, 0, 0))
 			end
 		end
 
@@ -4437,7 +4505,8 @@ local function CreateModule()
 									updateSideFrames(true)
 									sideResized(side)
 								elseif dir == "H" then
-									local maxWidth = math.max(300, sidesGui.AbsoluteSize.X - static.FreeWidth)
+									local rails = (leftSide.EdgeInset or 0) + (rightSide.EdgeInset or 0)
+									local maxWidth = math.max(2 * static.MinWidth, sidesGui.AbsoluteSize.X - static.FreeWidth - rails)
 									local otherSide = (side == leftSide and rightSide or leftSide)
 									local delta = math.floor(pointer.X - startPointer.X + 0.5)
 									delta = (side == leftSide and delta or -delta)
@@ -4573,7 +4642,7 @@ local function CreateModule()
 			side.Resizing = nil
 
 			for i, v in pairs(side.Windows) do
-				v.SidePos = i
+				v.SidePos, v.SizeX = i, side.Width
 				local isEnd = i == #side.Windows
 				local size = UDim2.new(0, side.Width, 0, v.SizeY)
 				local pos = UDim2.new(sideFramePos.X.Scale, sideFramePos.X.Offset, 0, currentPos)
@@ -4714,7 +4783,11 @@ local function CreateModule()
 		funcs.SetSize = funcs.Resize
 
 		funcs.SetTitle = function(self, title)
+			if self.GuiElems.Title.Text == title then return end
 			self.GuiElems.Title.Text = title
+			if self.DockSlot and self.DockSlot.Edge and self.DockSlot.Active == self then
+				self.Dock:PositionEdges()
+			end
 		end
 
 		funcs.SetTitleBarHeight = function(self, height)
@@ -4722,7 +4795,7 @@ local function CreateModule()
 			self.TitleBarHeight = height
 			self.GuiElems.TopBar.Size = UDim2.new(1, 0, 0, height)
 			self.GuiElems.Content.Position = UDim2.fromOffset(0, height)
-			self.GuiElems.Content.Size = UDim2.new(1, 0, 1, -height)
+			self.GuiElems.Content.Size = UDim2.new(1, 0, 1, -height - (self.TabStrip and self.TabStrip.Size.Y.Offset or 0))
 			for _, name in ipairs({ "Close", "Minimize" }) do
 				local button = self.GuiElems[name]
 				button.Position =
@@ -4829,7 +4902,15 @@ local function CreateModule()
 				end
 				self.GuiElems.Minimize.ImageLabel.Image = Lib.PanelAsset("pin") or "rbxassetid://5034768003"
 				self.Side = nil
-				updateWindows()
+				if self.FloatSize then
+					local screen = sidesGui.AbsoluteSize
+					self:Resize(
+						math.min(self.FloatSize.X, math.max(self.MinX, screen.X)),
+						math.min(self.FloatSize.Y, math.max(self.MinY, screen.Y))
+					)
+					self:MoveInBoundary()
+				end
+				updateWindows(self.Dragging)
 			else
 				self:SetMinimized(false, 3)
 				for i, v in pairs(visibleWindows) do
@@ -4838,7 +4919,7 @@ local function CreateModule()
 						break
 					end
 				end
-				self.GuiElems.Minimize.ImageLabel.Image = Lib.PanelAsset("pin") or "rbxassetid://5448127505"
+				self.GuiElems.Minimize.ImageLabel.Image = Lib.PanelAsset("pinned") or "rbxassetid://5448127505"
 			end
 		end
 
@@ -4862,6 +4943,9 @@ local function CreateModule()
 				return
 			end
 
+			if not self.Aligned and (not silent or not self.FloatSize) then
+				self.FloatSize = Vector2.new(self.SizeX, self.SizeY)
+			end
 			size = size or self.SizeY
 			if size > 0 and size <= 1 then
 				local totalSideHeight = 0
@@ -5298,7 +5382,8 @@ local function CreateModule()
 			rightToggle.Parent = sidesGui
 
 			sidesGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-				local maxWidth = math.max(300, sidesGui.AbsoluteSize.X - static.FreeWidth)
+				local rails = (leftSide.EdgeInset or 0) + (rightSide.EdgeInset or 0)
+				local maxWidth = math.max(2 * static.MinWidth, sidesGui.AbsoluteSize.X - static.FreeWidth - rails)
 				leftSide.Width = math.max(static.MinWidth, math.min(leftSide.Width, maxWidth - rightSide.Width))
 				rightSide.Width = math.max(static.MinWidth, math.min(rightSide.Width, maxWidth - leftSide.Width))
 				for i = 1, #visibleWindows do
