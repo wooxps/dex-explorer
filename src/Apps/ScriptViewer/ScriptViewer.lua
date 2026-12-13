@@ -1505,13 +1505,6 @@ local function CreateModule()
 		end)
 		diagnostic.Name = "GoToError"
 		Lib.StudioTooltip(diagnostic, "Go to the last reported syntax error")
-		local analysis
-		function ScriptViewer.OpenScriptAnalysis(): ()
-			if not analysis then analysis = Apps.EditorAnalysis.Attach(ScriptViewer, codeFrame, window) end
-			local visible = analysis.Window:IsContentVisible()
-			analysis.Window:Show()
-			if visible then analysis.Refresh() end
-		end
 		function ScriptViewer.AddCommands(menu: any): ()
 			for _, item in ipairs(toolbarCommands) do
 				local command = item
@@ -1525,7 +1518,6 @@ local function CreateModule()
 					end,
 				})
 			end
-			menu:Add({ Text = "Script Analysis", OnClick = ScriptViewer.OpenScriptAnalysis })
 			menu:Add({ Text = "Script Function Filter", Shortcut = "Alt+F", OnClick = ScriptViewer.OpenFunctionFilter })
 			menu:Add({
 				Text = "Go to Definition",

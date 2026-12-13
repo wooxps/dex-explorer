@@ -350,7 +350,6 @@ Main = (function()
 		"EditorGlobalSearchWidget",
 		"EditorParserCore",
 		"EditorParser",
-		"EditorAnalysis",
 		"EditorSymbols",
 		"EditorHoverTypes",
 		"EditorModuleTypes",

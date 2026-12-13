@@ -1,18 +1,6 @@
 do
 	local parser = Apps.EditorParser
 	do
-		local check = Apps.EditorAnalysis.Check
-		local syntax = check("local a = )")
-		assert(syntax[1].Kind == "Syntax" and syntax[1].Offset == 11)
-		local types = check("local a: string = 12\nreturn a")
-		assert(#types == 1 and types[1].Kind == "Type" and types[1].Column == 19)
-		local lint = check("local unused = true")
-		assert(#lint == 1 and lint[1].Kind == "Lint" and lint[1].Offset == 7)
-		assert(#check("local a: number = 1\nreturn function() return a end") == 0)
-		assert(#check("--!nocheck\n--!nolint LocalUnused\nlocal a: number = false") == 0)
-		assert(check("local unused = true", function() return false end) == nil)
-	end
-	do
 		local body = "local a = 1\nlocal function f(a) return a end\nlocal b = {a = a}\nreturn a, b.a, 'a' -- a"
 		local edit = assert(parser.Rename(body, body:find("a, b"), "amount"))
 		assert(edit.Text == "local amount = 1\nlocal function f(a) return a end\nlocal b = {a = amount}\nreturn amount, b.a, 'a' -- a")

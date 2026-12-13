@@ -375,23 +375,6 @@ do
 		editor.Undo(false)
 		Apps.CodeViewport.SetTabWidth(cf, 4)
 		local before = editor.ActiveDocument
-		local analyzed = editor.OpenDocument({}, "Analysis", "local unused = 1")
-		local view = Apps.EditorAnalysis.Attach(editor, cf, editor.Window)
-		view.Window:Show()
-		local content = view.Window.GuiElems.Content
-		for _, child in content:GetChildren() do
-			if child:IsA("TextButton") and child.Text:find("Display only current script", 1, true) then
-				child.Activated:Fire()
-			end
-		end
-		flushTasks()
-		local row = content.Diagnostics:GetChildren()[1]
-		assert(row and row.Text:find("unused", 1, true), "Script Analysis lists unused locals in the open script")
-		row.Activated:Fire()
-		assert(cf.CursorY == 0 and cf.CursorX == 6, "Script Analysis opens the matching source location")
-		view.Window:Close()
-		editor.SelectDocument(before)
-		editor.CloseDocument(analyzed)
 		local plain = editor.OpenDocument({}, "Plain Paste", "if ok then\n\nend\nif ok then\n\nend")
 		cf:MoveCursor(0, 1)
 		cf.SelectionRange = { { 0, 1 }, { 0, 1 } }
