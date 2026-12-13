@@ -1551,21 +1551,18 @@ Main = (function()
 		end
 
 		local classes, enums = {}, {}
-		local categoryOrder, seenCategories = {}, {}
-
-		local function insertAbove(t, item, aboveItem)
-			local findPos = table.find(t, item)
-			if not findPos then
-				return
-			end
-			table.remove(t, findPos)
-
-			local pos = table.find(t, aboveItem)
-			if not pos then
-				return
-			end
-			table.insert(t, pos, item)
-		end
+		local categoryOrderMap = {
+			Appearance = 1,
+			Data = 2,
+			Transform = 3,
+			Pivot = 4,
+			Behavior = 5,
+			Collision = 6,
+			Part = 7,
+			Default = 8,
+			Tags = 9,
+			Attributes = 10,
+		}
 
 		for _, class in pairs(api.Classes) do
 			local newClass = {}
@@ -1598,10 +1595,7 @@ Main = (function()
 				if mType == "Property" then
 					local propCategory = member.Category or "Other"
 					propCategory = propCategory:match("^%s*(.-)%s*$")
-					if not seenCategories[propCategory] then
-						categoryOrder[#categoryOrder + 1] = propCategory
-						seenCategories[propCategory] = true
-					end
+					categoryOrderMap[propCategory] = categoryOrderMap[propCategory] or categoryOrderMap.Default
 					newMember.ValueType = member.ValueType
 					newMember.Category = propCategory
 					newMember.Serialization = member.Serialization
@@ -1668,24 +1662,6 @@ Main = (function()
 				return a.Name < b.Name
 			end)
 			return result
-		end
-
-		insertAbove(categoryOrder, "Behavior", "Tuning")
-		insertAbove(categoryOrder, "Appearance", "Data")
-		insertAbove(categoryOrder, "Attachments", "Axes")
-		insertAbove(categoryOrder, "Cylinder", "Slider")
-		insertAbove(categoryOrder, "Localization", "Jump Settings")
-		insertAbove(categoryOrder, "Surface", "Motion")
-		insertAbove(categoryOrder, "Surface Inputs", "Surface")
-		insertAbove(categoryOrder, "Part", "Surface Inputs")
-		insertAbove(categoryOrder, "Assembly", "Surface Inputs")
-		insertAbove(categoryOrder, "Character", "Controls")
-		categoryOrder[#categoryOrder + 1] = "Unscriptable"
-		categoryOrder[#categoryOrder + 1] = "Attributes"
-
-		local categoryOrderMap = {}
-		for i = 1, #categoryOrder do
-			categoryOrderMap[categoryOrder[i]] = i
 		end
 
 		return {

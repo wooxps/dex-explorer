@@ -2,6 +2,8 @@ from pathlib import Path
 import subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[1]
 lib=(ROOT/'src/Shared/Lib.lua').read_text()
+loader=(ROOT/'main.lua').read_text(encoding='utf-8')
+schema=(ROOT/'src/Apps/Properties/Util/PropertySchema.lua').read_text(encoding='utf-8')
 props=(ROOT/'src/Apps/Properties/Properties.lua').read_text()
 view=(ROOT/'src/Apps/Properties/Components/StudioPropertiesView.lua').read_text()
 preview=(ROOT/'src/Apps/Properties/Components/PropertySoundPreview.lua').read_text()
@@ -393,11 +395,13 @@ end
 """
 program += r"""
 do
-local Properties = {ConflictSubProps={}, ConflictIgnore={}, TypeNameConvert={}}
+local Properties = {ConflictSubProps={}, ConflictIgnore={}, TypeNameConvert={},CollapsedCategories={},IgnoreProps={}}
 local window
 local Explorer = {Selection={List={}}}
 local viewList = {}
-local props, indexableProps, autoUpdateObjs, categoryOrder = {}, {}, {}, {}
+local props, indexableProps, autoUpdateObjs = {}, {}, {}
+""" + loader[loader.index('\t\tlocal categoryOrderMap = {'):loader.index('\n\t\tfor _, class in pairs(api.Classes)',loader.index('\t\tlocal categoryOrderMap = {'))] + r"""
+local categoryOrder=categoryOrderMap
 local API = {Classes={}}
 for _, entry in {{"Instance"}, {"BasePart","Instance"}, {"Part","BasePart"}, {"MeshPart","BasePart"}, {"Folder","Instance"}} do
  API.Classes[entry[1]] = {Name=entry[1], Superclass=API.Classes[entry[2]]}
@@ -406,8 +410,12 @@ local Settings={Properties={ShowAttributes=true,MaxAttributes=10,MaxConflictChec
 local game={GetAttributes=function(obj) return obj.Attributes end}
 local getAttribute=function(obj,name) return obj.Attributes[name] end
 local service={CollectionService={GetTags=function(_, obj) return obj.Tags end}}
-local RMD={PropertyOrders={}}
 local Apps={ReflectionService={IsVisible=function() return true end}}
+Apps.PropertySchema=(function()
+""" + schema + r"""
+end)().Main()
+""" + props[props.index('\tProperties.GetIndexableProps ='):props.index('\n\tProperties.FindFirstObjWhichIsA =')] + r"""
+local readIndexable=Properties.GetIndexableProps
 function Properties.Update() end
 function Properties.Refresh() end
 function Properties.GetIndexableProps(_, class)
@@ -428,7 +436,7 @@ do
  outer.ExpandableProps=Properties.ExpandableProps
  outer.Update=Properties.Update
  API.Classes.Sound={Name="Sound"}
- categoryOrder.Asset,categoryOrder.Regions,categoryOrder.Emitter=1,2,3
+ assert(categoryOrder.Asset==nil and categoryOrder.Emitter==nil)
  local soundProps={}
  for _,name in {"SoundId","TimeLength","IsLoaded","AudioContent","RollOffMode","LoopRegion"} do
   table.insert(soundProps,{Name=name,Class="Sound",ValueType={Name="Content"},Tags={},
@@ -448,7 +456,87 @@ do
  assert(viewList[3].Name=="SoundId" and viewList[4].Name=="Preview")
  outer.GetIndexableProps,outer.Update=saved,savedUpdate
  Explorer.Selection.List={}
- table.clear(categoryOrder)
+end
+do
+ local outer=Properties
+ local saved=outer.GetIndexableProps
+ outer.GetIndexableProps=readIndexable
+ local calls,lookups=0,0
+ local function mockProperty(name,category,kind)
+  return {Name=name,Owner="FutureClass",Display={Category=category},Permits={Read=true,Write=true},
+   Type=kind or {EngineType="float",ScriptType="number"}}
+ end
+ local entries={}
+ for _,category in {"Zeta","Part","Data","Transform","Pivot","Behavior","Appearance","Collision","Alpha"} do
+  table.insert(entries,mockProperty(category.."Value",category))
+ end
+ local enum=mockProperty("Mode","  Alpha ",{EnumType="Material",ScriptType="EnumItem"})
+ enum.Permits.Write=nil
+ local obsolete=mockProperty("Old","Data")
+ obsolete.Display.DeprecationMessage="Use New"
+ local denied=mockProperty("Denied","Data")
+ denied.Permits.Read=nil
+ local inherited=mockProperty("BaseValue","Data")
+ inherited.Owner="TestBase"
+ for _,entry in {enum,obsolete,denied,inherited,enum,mockProperty("Target","Alpha",{InstanceType="BasePart",ScriptType="Instance"})} do
+  table.insert(entries,entry)
+ end
+ local original={Name="BaseValue",Class="TestBase",Category="Data",Tags={},ValueType={Name="string",Category="Primitive"}}
+ API.Classes.TestBase={Name="TestBase",Properties={original}}
+ service.ReflectionService={
+  GetClass=function(_,name)
+   lookups+=1
+   if name=="FutureClass" then return {Name=name,Superclass="TestBase"} end
+  end,
+  GetPropertiesOfClass=function(_,name,filter)
+   calls+=1
+   assert(filter.ExcludeInherited)
+   if name=="TestBase" then error("service unavailable for class") end
+   return entries
+  end,
+ }
+ Explorer.Selection.List={{Obj={ClassName="FutureClass",Tags={"Tag"},Attributes={Flag=true}}}}
+ local function check()
+  outer.ShowExplorerProps()
+  local names,groups,byName={},{},{}
+  for _,prop in props do
+   if groups[#groups]~=prop.Category then table.insert(groups,prop.Category) end
+   assert(not byName[prop.Name])
+   byName[prop.Name]=prop
+   table.insert(names,prop.Name)
+  end
+  assert(table.concat(groups,",")=="Appearance,Data,Transform,Pivot,Behavior,Collision,Part,Alpha,Zeta,Tags,Attributes")
+  assert(names[2]=="BaseValue" and names[3]=="DataValue" and byName.BaseValue==original)
+  assert(byName.Mode.Tags.ReadOnly and byName.Mode.ValueType.Name=="Material" and byName.Mode.ValueType.Category=="Enum")
+  assert(byName.Target.ValueType.Category=="Class" and byName.Target.ValueType.Name=="BasePart")
+  assert(byName.PartValue.ValueType.Name=="float" and not byName.Denied)
+  return byName
+ end
+ assert(not check().Old)
+ Settings.Properties.ShowDeprecated=true
+ assert(check().Old)
+ Settings.Properties.ShowDeprecated=false
+ assert(calls==2 and lookups==1,"reflection and fallback are cached by declaring class")
+ outer.GetIndexableProps=saved
+ service.ReflectionService=nil
+ Explorer.Selection.List={}
+ local function dump(name)
+  return {Name=name,Class="MeshPart",Tags={},Category="Data",ValueType={Name="string",Category="Primitive"}}
+ end
+ local mesh,partial,blocked,stale=dump("MeshId"),dump("Partial"),dump("Blocked"),dump("Changed")
+ local cls={Name="MeshPart",Properties={mesh,partial,blocked,stale}}
+ local changed={Name="Changed",Owner="MeshPart",Type={ScriptType="boolean"},Permits={Read=true},Display={Category="New"}}
+ local records={{Name="MeshId",Permits={Read=true,Write=true}}, {Name="Partial"}, {Name="Blocked",Permits={}}, changed}
+ local provider={ReflectionService={GetPropertiesOfClass=function() return records end}}
+ local schema=Apps.PropertySchema
+ local live=schema.GetReadableProperties({},cls,{},provider)
+ assert(#live==3 and live[1].Tags.Hidden and live[2]==partial and live[3].ValueType.Name=="bool")
+ assert(live[3].Category=="New" and live[3].Tags.ReadOnly and not mesh.Tags.Hidden)
+ assert(stale.ValueType.Name=="string" and stale.Category=="Data" and not stale.Tags.ReadOnly)
+ records=nil
+ assert(#schema.GetReadableProperties({},cls,{},provider)==4)
+ assert(#schema.GetReadableProperties({},cls,{Blocked=true},{})==3)
+ print("PASS: reflected classes, typed properties, inherited fallback, priority groups and visibility")
 end
 local list=Explorer.Selection.List
 for _, class in {"Part","Part","MeshPart","Folder","Part","Missing","MeshPart","Folder"} do

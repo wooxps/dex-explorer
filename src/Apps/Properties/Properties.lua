@@ -5,7 +5,7 @@
 
 local Main, Lib, Apps, Settings
 local Explorer, Properties, ScriptViewer, Notebook
-local API, RMD, env, service, plr, create, createSimple
+local API, env, service, plr, create, createSimple
 
 ------------------------------ Initialization ------------------------------
 
@@ -16,7 +16,6 @@ local function InitDeps(data)
 	Settings = data.Settings
 
 	API = data.API
-	RMD = data.RMD
 	env = data.env
 	service = data.service
 	plr = data.plr
@@ -237,7 +236,8 @@ local function CreateModule()
 		return Apps.PropertySchema.GetReadableProperties(
 			object,
 			classData,
-			Properties.IgnoreProps[classData.Name] or {}
+			Properties.IgnoreProps[classData.Name] or {},
+			service
 		)
 	end
 
@@ -554,8 +554,6 @@ local function CreateModule()
 		local showDeprecated, showHidden = Settings.Properties.ShowDeprecated, Settings.Properties.ShowHidden
 		local Classes = API.Classes
 		local classLists = {}
-		local lower = string.lower
-		local RMDCustomOrders = RMD.PropertyOrders
 		local getAttributes = game.GetAttributes
 		local maxAttrs = Settings.Properties.MaxAttributes
 		local showingAttrs = Settings.Properties.ShowAttributes
@@ -602,7 +600,7 @@ local function CreateModule()
 		local function collectClass(class, obj)
 			local ancestors = {}
 			classesByType[class] = ancestors
-			local apiClass = Classes[class]
+			local apiClass = Apps.PropertySchema.ResolveClass(service, Classes, class)
 			while apiClass do
 				local APIClassName = apiClass.Name
 				if not totals[APIClassName] then
@@ -619,7 +617,10 @@ local function CreateModule()
 						if
 							(not tags.Deprecated or showDeprecated)
 							and (not tags.Hidden or showHidden)
-							and Apps.ReflectionService.IsVisible(APIClassName, prop.Name, showHidden, showDeprecated)
+							and (
+								prop.Reflected
+								or Apps.ReflectionService.IsVisible(APIClassName, prop.Name, showHidden, showDeprecated)
+							)
 						then
 							if APIClassName == "Sound" then
 								if prop.Name == "SoundId" then
@@ -743,35 +744,23 @@ local function CreateModule()
 			end
 		end
 
-		local order = categoryOrder
 		if totals.Sound then
 			Properties.ExpandableProps["Sound.AudioContent"] = hasAudioContent
 			Properties.ExpandableProps["Sound.SoundId"] = not hasAudioContent
 			if hasAudioContent and soundIdIndex and not (showHidden or showDeprecated) then
 				table.remove(props, soundIdIndex)
 			end
-			if categoryOrder.Asset then
-				order = table.clone(categoryOrder)
-				order.Emitter = order.Asset + 0.5
-			end
 		end
 
 		table.sort(props, function(a, b)
-			if a.Category ~= b.Category then
-				local left, right = order[a.Category] or 9999, order[b.Category] or 9999
-				if left == right then
-					return a.Category < b.Category
-				end
-				return left < right
-			else
-				local aOrder = (RMDCustomOrders[a.Class] and RMDCustomOrders[a.Class][a.Name]) or 9999999
-				local bOrder = (RMDCustomOrders[b.Class] and RMDCustomOrders[b.Class][b.Name]) or 9999999
-				if aOrder ~= bOrder then
-					return aOrder < bOrder
-				else
-					return lower(a.Name) < lower(b.Name)
-				end
+			if a.Category == b.Category then
+				if a.Name == b.Name then return a.Class < b.Class end
+				return a.Name < b.Name
 			end
+			local left = categoryOrder[a.Category] or categoryOrder.Default
+			local right = categoryOrder[b.Category] or categoryOrder.Default
+			if left == right then return a.Category < b.Category end
+			return left < right
 		end)
 
 		Properties.ClassLists = classLists
@@ -996,6 +985,10 @@ local function CreateModule()
 				end
 
 				if visible and lastCategory ~= category then
+					local categoryKey = "CAT_" .. category
+					if expanded[categoryKey] == nil then
+						expanded[categoryKey] = not Properties.CollapsedCategories[category]
+					end
 					viewList[count] = { CategoryName = category }
 					count = count + 1
 					lastCategory = category
@@ -2793,11 +2786,6 @@ local function CreateModule()
 		})
 
 		categoryOrder = API.CategoryOrder
-		for category, _ in next, categoryOrder do
-			if not Properties.CollapsedCategories[category] then
-				expanded["CAT_" .. category] = true
-			end
-		end
 		expanded["Sound.SoundId"] = true
 		expanded["Sound.AudioContent"] = true
 		expanded["CAT_Attributes"] = true

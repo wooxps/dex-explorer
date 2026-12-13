@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "abd94574f365c4c7f781",
+  "release": "2b19321705f3fc31d1bd",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -706,14 +706,14 @@
       "sha256": "9678d714c998ed58e45a0935cef8aaf7cc68c5434f9319361426940fa0ebcb4e"
     },
     "src/Apps/Properties/Properties.lua": {
-      "bytes": 88689,
-      "checksum": 3971089821,
-      "sha256": "2b5180c5f4470a2ec72e4651fc1082c524a6cd35712191f428376e5c7f4e1058"
+      "bytes": 88386,
+      "checksum": 1853597947,
+      "sha256": "e4bceb4a6f6a4b60862e03ed62f0b1f33ac89b139970ea4b2be9ad235db16d8c"
     },
     "src/Apps/Properties/Util/PropertySchema.lua": {
-      "bytes": 1084,
-      "checksum": 897934367,
-      "sha256": "d599ca700a47ac6a5dac94d2109e68de9b72fc74a7fe71efbddec6265e833afb"
+      "bytes": 5755,
+      "checksum": 1738575923,
+      "sha256": "9d433e36117757f3fbfa1691b5f77783ff7f4bfc55f772023a0d6d4cbabb9855"
     },
     "src/Apps/Properties/Util/PropertyValueCodec.lua": {
       "bytes": 3436,
@@ -1166,9 +1166,9 @@
       "sha256": "403ef993a4be8ed8c91cb5e06c8ede1aa38fceb9f6532a3c830abf086b0961a0"
     },
     "main.lua": {
-      "bytes": 102098,
-      "checksum": 3621858413,
-      "sha256": "c9a56657ca83e4c502bfdc516634ba32a8e4dc04dd9ce8da93ae58e85de9af00"
+      "bytes": 101160,
+      "checksum": 724102979,
+      "sha256": "ee33b9a601ec1d976b46fc4aa45e01b51c047aff478d948f8d1b7940d4472ef2"
     },
     "studio_assets.lua": {
       "bytes": 1135161,
