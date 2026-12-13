@@ -5,11 +5,20 @@ type Conditions = { [string]: boolean | string | Predicate }
 type Rule = { Conditions: Conditions, Service: string?, WithoutChild: string? }
 local Rules: { [string]: { [string]: Rule } } = {}
 
-local Categories: { [string]: { [string]: Rule } } = {
-	DragDetector = {
-		["Physics Response"] = { Conditions = { ResponseStyle = "Physical" } },
-	},
-}
+local Categories: { [string]: { [string]: Rule } } = {}
+local Fallbacks: { [string]: { [string]: Rule } } = {}
+
+local function WhenCategory(class: string, category: string, fields: string, conditions: Conditions): ()
+	local rule: Rule = { Conditions = conditions }
+	local categories = Categories[class] or {}
+	categories[category] = rule
+	Categories[class] = categories
+	local fallback = Fallbacks[class] or {}
+	for field in string.gmatch(fields, "%S+") do
+		fallback[field] = rule
+	end
+	Fallbacks[class] = fallback
+end
 
 local function OneOf(...: string): Predicate
 	local values = { ... }
@@ -68,6 +77,9 @@ for _, class in { "SurfaceGui", "BillboardGui" } do
 	When(class, "Brightness", { AlwaysOnTop = false, LightInfluence = Except(1) })
 end
 When("UIDragDetector", "DragAxis", { DragStyle = "TranslateLine" })
+WhenCategory("DragDetector", "Physics Response", "ApplyAtCenterOfMass MaxForce MaxTorque Responsiveness", {
+	ResponseStyle = "Physical",
+})
 When("DragDetector", "TrackballRadialPullFactor TrackballRollFactor", { DragStyle = "RotateTrackball" })
 
 When("Model", "WorldPivot", { PrimaryPart = function(value: any): boolean return value == nil end })
@@ -98,22 +110,22 @@ When("ParticleEmitter", "FlipbookMode FlipbookStartRandom FlipbookBlendFrames", 
 When("ParticleEmitter", "FlipbookFramerate", { FlipbookLayout = Except("None"), FlipbookMode = Except("OneShot") })
 When("ParticleEmitter", "FlipbookSizeX FlipbookSizeY", { FlipbookLayout = "Custom" })
 
-When("HingeConstraint", "LowerAngle UpperAngle Restitution", { LimitsEnabled = true })
-When("HingeConstraint", "MotorMaxAcceleration MotorMaxTorque AngularVelocity", { ActuatorType = "Motor" })
-When("HingeConstraint", "AngularResponsiveness AngularSpeed ServoMaxTorque TargetAngle", { ActuatorType = "Servo" })
-When("SlidingBallConstraint", "LowerLimit UpperLimit Restitution", { LimitsEnabled = true })
-When("SlidingBallConstraint", "MotorMaxAcceleration MotorMaxForce Velocity", { ActuatorType = "Motor" })
-When("SlidingBallConstraint", "LinearResponsiveness ServoMaxForce Speed TargetPosition", { ActuatorType = "Servo" })
-When("CylindricalConstraint", "LowerAngle UpperAngle AngularRestitution", { AngularLimitsEnabled = true })
-When("CylindricalConstraint", "MotorMaxAngularAcceleration MotorMaxTorque AngularVelocity", { AngularActuatorType = "Motor" })
-When("CylindricalConstraint", "AngularResponsiveness AngularSpeed ServoMaxTorque TargetAngle", { AngularActuatorType = "Servo" })
-When("BallSocketConstraint", "Restitution UpperAngle TwistLimitsEnabled", { LimitsEnabled = true })
-When("BallSocketConstraint", "TwistLowerAngle TwistUpperAngle", { LimitsEnabled = true, TwistLimitsEnabled = true })
-When("SpringConstraint", "MinLength MaxLength", { LimitsEnabled = true })
-When("TorsionSpringConstraint", "MaxAngle Restitution", { LimitsEnabled = true })
-When("UniversalConstraint", "MaxAngle Restitution", { LimitsEnabled = true })
-When("RodConstraint", "LimitAngle0 LimitAngle1", { LimitsEnabled = true })
-When("RopeConstraint", "WinchForce WinchResponsiveness WinchSpeed WinchTarget", { WinchEnabled = true })
+WhenCategory("HingeConstraint", "Limits", "LowerAngle UpperAngle Restitution", { LimitsEnabled = true })
+WhenCategory("HingeConstraint", "Motor", "MotorMaxAcceleration MotorMaxTorque AngularVelocity", { ActuatorType = "Motor" })
+WhenCategory("HingeConstraint", "Servo", "AngularResponsiveness AngularSpeed ServoMaxTorque TargetAngle", { ActuatorType = "Servo" })
+WhenCategory("SlidingBallConstraint", "Limits", "LowerLimit UpperLimit Restitution", { LimitsEnabled = true })
+WhenCategory("SlidingBallConstraint", "Motor", "MotorMaxAcceleration MotorMaxForce Velocity", { ActuatorType = "Motor" })
+WhenCategory("SlidingBallConstraint", "Servo", "LinearResponsiveness ServoMaxForce Speed TargetPosition", { ActuatorType = "Servo" })
+WhenCategory("CylindricalConstraint", "AngularLimits", "LowerAngle UpperAngle AngularRestitution", { AngularLimitsEnabled = true })
+WhenCategory("CylindricalConstraint", "AngularMotor", "MotorMaxAngularAcceleration MotorMaxTorque AngularVelocity", { AngularActuatorType = "Motor" })
+WhenCategory("CylindricalConstraint", "AngularServo", "AngularResponsiveness AngularSpeed ServoMaxTorque TargetAngle", { AngularActuatorType = "Servo" })
+WhenCategory("BallSocketConstraint", "Limits", "Restitution UpperAngle TwistLimitsEnabled", { LimitsEnabled = true })
+WhenCategory("BallSocketConstraint", "TwistLimits", "TwistLowerAngle TwistUpperAngle", { LimitsEnabled = true, TwistLimitsEnabled = true })
+WhenCategory("SpringConstraint", "Limits", "MinLength MaxLength", { LimitsEnabled = true })
+WhenCategory("TorsionSpringConstraint", "Limits", "MaxAngle Restitution", { LimitsEnabled = true })
+WhenCategory("UniversalConstraint", "Limits", "MaxAngle Restitution", { LimitsEnabled = true })
+WhenCategory("RodConstraint", "Limits", "LimitAngle0 LimitAngle1", { LimitsEnabled = true })
+WhenCategory("RopeConstraint", "Winch", "WinchForce WinchResponsiveness WinchSpeed WinchTarget", { WinchEnabled = true })
 
 for _, class in { "AirController", "GroundController", "ClimbController" } do
 	When(class, "BalanceMaxTorque BalanceSpeed", { BalanceRigidityEnabled = false })
@@ -121,17 +133,17 @@ end
 When("ControllerPartSensor", "LadderSearchHeight LadderSearchOffset", { SensorMode = OneOf("Ladder", "ClassicLadder") })
 When("LineForce", "MaxForce", { InverseSquareLaw = true })
 When("AngularVelocity", "ReactionTorqueEnabled", { RelativeTo = "Attachment1" })
-When("AlignOrientation", "MaxAngularVelocity MaxTorque Responsiveness", { RigidityEnabled = false })
+WhenCategory("AlignOrientation", "Compliance", "MaxAngularVelocity MaxTorque Responsiveness", { RigidityEnabled = false })
 When("AlignOrientation", "CFrame PrimaryAxis SecondaryAxis", { Mode = "OneAttachment" })
 When("AlignOrientation", "LookAtPosition", { Mode = "OneAttachment", AlignType = "PrimaryAxisLookAt" })
 When("AlignPosition", "Position", { Mode = "OneAttachment" })
-When("AlignPosition", "ForceLimitMode MaxVelocity Responsiveness", { RigidityEnabled = false })
+WhenCategory("AlignPosition", "Compliance", "ForceLimitMode MaxVelocity Responsiveness", { RigidityEnabled = false })
 When("AlignPosition", "MaxAxesForce ForceRelativeTo", { RigidityEnabled = false, ForceLimitMode = "PerAxis" })
 When("AlignPosition", "MaxForce", { RigidityEnabled = false, ForceLimitMode = "Magnitude" })
-When("LinearVelocity", "LineDirection LineVelocity", { VelocityConstraintMode = "Line" })
-When("LinearVelocity", "PlaneVelocity PrimaryTangentAxis SecondaryTangentAxis", { VelocityConstraintMode = "Plane" })
-When("LinearVelocity", "VectorVelocity", { VelocityConstraintMode = "Vector" })
-When("LinearVelocity", "ForceLimitMode", { ForceLimitsEnabled = true })
+WhenCategory("LinearVelocity", "Line", "LineDirection LineVelocity", { VelocityConstraintMode = "Line" })
+WhenCategory("LinearVelocity", "Plane", "PlaneVelocity PrimaryTangentAxis SecondaryTangentAxis", { VelocityConstraintMode = "Plane" })
+WhenCategory("LinearVelocity", "Vector", "VectorVelocity", { VelocityConstraintMode = "Vector" })
+WhenCategory("LinearVelocity", "Limits", "ForceLimitMode", { ForceLimitsEnabled = true })
 When("LinearVelocity", "MaxForce", { ForceLimitsEnabled = true, ForceLimitMode = "Magnitude" })
 When("LinearVelocity", "MaxAxesForce", {
 	ForceLimitsEnabled = true, ForceLimitMode = "PerAxis", VelocityConstraintMode = "Vector",
@@ -188,7 +200,13 @@ local function Create(services: any, refresh: () -> ()): any
 			local rule = rules and rules[prop.Name]
 			if not rule then
 				local categories = Categories[prop.Class]
-				rule = categories and categories[prop.Category]
+				if categories then
+					local category = prop.Category
+					rule = categories[category]
+					if not rule and (not category or category == "" or category == "Other") then
+						rule = Fallbacks[prop.Class][prop.Name]
+					end
+				end
 			end
 			if not rule or prop.IsAttribute or prop.SpecialRow then continue end
 			local group = groups[rule]

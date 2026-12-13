@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "b2cfb8b71adfee529480",
+  "release": "e2d6cdc8a09fcdf12add",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -722,9 +722,9 @@
       "sha256": "d1080385409273a7b6b39f7016bd7aaf30e15daee9856de17d0632ffe955103e"
     },
     "src/Apps/Properties/Util/PropertyVisibility.lua": {
-      "bytes": 12053,
-      "checksum": 2887506756,
-      "sha256": "4d7b2b1683494c7f2c22e3cb26597d6f3081a8d44fce6683aeac7274468150bc"
+      "bytes": 13165,
+      "checksum": 3792721783,
+      "sha256": "7f5c7b6f1032220d4ae6f3d01737a387e9ecaf311ec2bbca55238406cdaffcce"
     },
     "src/Apps/Reconstructor/Adapters/ExplorerInferenceOverlay.lua": {
       "bytes": 5215,

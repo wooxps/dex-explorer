@@ -705,6 +705,22 @@ do
  drag:set("DragStyle","TranslateLine")
  flushTasks()
  assert(not visibility.Hidden[future] and visibility.Hidden[trackball])
+ local motor={Class="HingeConstraint",Name="NewMotorSetting",Category="Motor"}
+ local moved={Class="HingeConstraint",Name="AngularVelocity",Category="Derived"}
+ local limit={Class="HingeConstraint",Name="NewLimitSetting",Category="Limits"}
+ visibility.Clear()
+ visibility.Bind({motor,moved,limit},{HingeConstraint={hinge}})
+ assert(visibility.Hidden[motor] and not visibility.Hidden[moved] and not visibility.Hidden[limit])
+ hinge:set("ActuatorType","Motor")
+ hinge:set("LimitsEnabled",false)
+ flushTasks()
+ assert(not visibility.Hidden[motor] and not visibility.Hidden[moved] and visibility.Hidden[limit])
+ local velocity=object({VelocityConstraintMode="Line",ForceLimitsEnabled=true,ForceLimitMode="PerAxis"})
+ local maxForce={Class="LinearVelocity",Name="MaxForce",Category="Limits"}
+ local limitMode={Class="LinearVelocity",Name="ForceLimitMode",Category="Limits"}
+ visibility.Clear()
+ visibility.Bind({maxForce,limitMode},{LinearVelocity={velocity}})
+ assert(visibility.Hidden[maxForce] and not visibility.Hidden[limitMode],"specific rules override category defaults")
  local lighting=object({ChildAdded=signal(),ChildRemoved=signal()})
  local atmosphere={ClassName="Atmosphere"}
  function lighting:FindFirstChildOfClass(class) return self.child and self.child.ClassName==class and self.child end

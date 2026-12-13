@@ -80,6 +80,21 @@ The script runs the tests and commits the source. It then updates `loader.lua` t
 
 If you're only editing docs, commit and push normally.
 
+## Studio property visibility
+
+Dex reads category names from property metadata. A new row in a category covered by `WhenCategory` inherits that category’s visibility rule. A more specific field rule takes precedence. When the category is unavailable, Dex uses the fallback names in `PropertyVisibility.lua`.
+
+On Windows, the publish command can compare the installed Studio Properties filters against a local baseline. To enable this optional check, run the following commands from the repository root.
+
+```powershell
+python -m pip install --target .tools/studio-properties capstone==5.0.9
+python scripts/check_studio_properties.py
+```
+
+The first scan records `.tools/studio-properties.json`. Later scans write a comparison to `.build/studio-properties.json`. Use `--studio` to select a particular RobloxStudioBeta.exe. After reviewing any changes, run `python scripts/check_studio_properties.py --accept` to replace the baseline.
+
+The check reads the local Windows Studio file without running it. It looks for property references, possible category names and changes to the code that filters rows. A compiler update can change a filter's signature without changing its behavior. Changes inside helper functions, runtime flags and unrelated Studio plugins can go undetected. The report is advisory and never edits the rules.
+
 ## Workspace files
 
 Dex Explorer keeps its settings in `dex-explorer/settings.json` inside the executor workspace. Plugins, macros, layouts, and caches also live under `dex-explorer/`.
