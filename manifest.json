@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "e2d6cdc8a09fcdf12add",
+  "release": "2abdf1dbcebba1988449",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -707,9 +707,9 @@
       "sha256": "9678d714c998ed58e45a0935cef8aaf7cc68c5434f9319361426940fa0ebcb4e"
     },
     "src/Apps/Properties/Properties.lua": {
-      "bytes": 88811,
-      "checksum": 1533098752,
-      "sha256": "b3b59625c3dccf48cd0b2a176865db9e3524b8cf21b8b5c76c1409e31e6d3ef2"
+      "bytes": 88827,
+      "checksum": 2679980286,
+      "sha256": "84b27d9c3b1ef77f448bbc3060f220bf27c5c937601480f32c50517295dca0f7"
     },
     "src/Apps/Properties/Util/PropertySchema.lua": {
       "bytes": 5755,
@@ -722,9 +722,9 @@
       "sha256": "d1080385409273a7b6b39f7016bd7aaf30e15daee9856de17d0632ffe955103e"
     },
     "src/Apps/Properties/Util/PropertyVisibility.lua": {
-      "bytes": 13165,
-      "checksum": 3792721783,
-      "sha256": "7f5c7b6f1032220d4ae6f3d01737a387e9ecaf311ec2bbca55238406cdaffcce"
+      "bytes": 26301,
+      "checksum": 2150722069,
+      "sha256": "a06abb0626740dde3a33eb017947630366756587efa0b845abf2c62363772545"
     },
     "src/Apps/Reconstructor/Adapters/ExplorerInferenceOverlay.lua": {
       "bytes": 5215,

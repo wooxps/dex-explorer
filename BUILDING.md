@@ -82,18 +82,20 @@ If you're only editing docs, commit and push normally.
 
 ## Studio property visibility
 
-Dex reads category names from property metadata. A new row in a category covered by `WhenCategory` inherits that category’s visibility rule. A more specific field rule takes precedence. When the category is unavailable, Dex uses the fallback names in `PropertyVisibility.lua`.
+Dex uses the rules in `src/Apps/Properties/Util/PropertyVisibility.lua`. The `StudioFilters` function is generated. Handwritten conditions outside it cover cases that need extra context. Specific field rules take precedence over category defaults. If a category is missing, Dex uses fallback field names.
 
-On Windows, the publish command can compare the installed Studio Properties filters against a local baseline. To enable this optional check, run the following commands from the repository root.
+On Windows the publisher can regenerate supported conditions from a local Studio installation before packaging. Set up the optional decoder once.
 
 ```powershell
 python -m pip install --target .tools/studio-properties capstone==5.0.9
 python scripts/check_studio_properties.py
 ```
 
-The first scan records `.tools/studio-properties.json`. Later scans write a comparison to `.build/studio-properties.json`. Use `--studio` to select a particular RobloxStudioBeta.exe. After reviewing any changes, run `python scripts/check_studio_properties.py --accept` to replace the baseline.
+The scan reads the Studio file and matching display settings locally. It does not launch Studio. It compares the installed filters against `.tools/studio-properties.json` and writes a per-class report to `.build/studio-properties.json`. Use `--studio` to select a particular RobloxStudioBeta.exe. The first scan records a baseline. Later scans keep that baseline until you run the command with `--accept`.
 
-The check reads the local Windows Studio file without running it. It looks for property references, possible category names and changes to the code that filters rows. A compiler update can change a filter's signature without changing its behavior. Changes inside helper functions, runtime flags and unrelated Studio plugins can go undetected. The report is advisory and never edits the rules.
+Use `python scripts/check_studio_properties.py --update` to refresh the generated block. The same operation runs during Windows publishing. Check a change with `python tests/studio_properties_checks.py` and `python tests/properties_view_checks.py`. Other platforms can build from the checked-in Luau without Studio or Capstone.
+
+A generated entry can include unresolved fields. Inspect its `review` list and any unknown flag values. The decoder recognizes specific comparisons and uses reviewed mappings for controller names, enum values and class aliases. It cannot infer every helper function, feature rollout or new controller automatically. Signatures can change with compiler updates. Unrecognized changes to existing conditional rules require review. If extraction fails the publisher prints a warning and retains the existing rules.
 
 ## Workspace files
 

@@ -129,7 +129,7 @@ class Filters:
                         piece = value.to_bytes(left.size, "little")
                         if offset == 0:
                             literal = b""
-                        if offset == len(literal) and piece.isalpha():
+                        if offset == len(literal) and piece.replace(b" ", b"").isalpha():
                             if literal:
                                 categories.discard(literal.decode())
                             literal += piece
@@ -222,7 +222,7 @@ def write(path, data):
     temporary.replace(path)
 
 
-def check(studio=None, accept=False):
+def check(studio=None, accept=False, update=False):
     if studio is None:
         if "LOCALAPPDATA" not in os.environ:
             return
@@ -234,18 +234,34 @@ def check(studio=None, accept=False):
         return
     with studio.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
         identity = hashlib.sha256(data).hexdigest()
-        current = Filters(data).snapshot()
+        filters = Filters(data)
+        current = filters.snapshot()
     if len(current) < 50:
         raise ValueError("Incomplete Studio Properties scan")
     previous = json.loads(BASELINE.read_text(encoding="utf-8")) if BASELINE.exists() else None
     delta = changes(previous["filters"], current) if previous else {}
     source = ROOT / "src/Apps/Properties/Util/PropertyVisibility.lua"
-    groups = re.findall(r'^WhenCategory\("(\w+)", "([^"]+)"', source.read_text(encoding="utf-8"), re.M)
+    groups = re.findall(r'^\s*WhenCategory\("(\w+)", "([^"]+)"', source.read_text(encoding="utf-8"), re.M)
     missing = [f"{name}.{group}" for name, group in groups
                if group not in current.get(name, {}).get("categories", [])]
     report = {"studio": identity, "baseline": previous["studio"] if previous else None,
               "changes": delta, "unconfirmedGroups": missing}
+    from extract_studio_properties import generate
+    config = studio.parent.parent.parent / "ClientSettings/StudioAppSettings.json"
+    settings = json.loads(config.read_text(encoding="utf-8-sig")) if config.exists() else {}
+    original = source.read_text(encoding="utf-8")
+    updated, coverage = generate(filters, current, original, settings)
+    report["coverage"] = coverage
+    report["generatedChanges"] = updated != original
+    report["settingsAvailable"] = bool(settings)
     write(REPORT, report)
+    if update and report["generatedChanges"]:
+        if not settings:
+            raise ValueError("Studio app settings unavailable. Keeping previous visibility rules.")
+        temporary = source.with_suffix(".tmp")
+        temporary.write_text(updated, encoding="utf-8", newline="\n")
+        temporary.replace(source)
+        print("Updated generated Studio visibility rules.")
     if not previous or accept:
         write(BASELINE, {"studio": identity, "filters": current})
         print("Recorded local Studio Properties baseline.")
@@ -260,5 +276,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--studio", type=Path, help="Path to RobloxStudioBeta.exe")
     parser.add_argument("--accept", action="store_true", help="Keep this version as the comparison baseline")
+    parser.add_argument("--update", action="store_true", help="Regenerate supported property filters")
     args = parser.parse_args()
-    check(args.studio, args.accept)
+    check(args.studio, args.accept, args.update)

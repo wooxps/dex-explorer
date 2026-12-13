@@ -19,7 +19,7 @@ def main():
     if args.publish and os.name == "nt":
         try:
             from check_studio_properties import check
-            check()
+            check(update=True)
         except ModuleNotFoundError as error:
             print(f"Studio Properties audit skipped. Missing optional dependency {error.name}.")
         except Exception as error:
@@ -69,7 +69,7 @@ def main():
            'LICENSE','BUILDING.md',
            'build.py','build.bat','tools.lock.json','selene.toml','dex_executor.yml',
            '.gitignore','.gitattributes','scripts/package_runtime.py','scripts/compact_hosted_source.py',
-           'scripts/publish_github.py','scripts/check_studio_properties.py','scripts/build_studio_test.py','scripts/package_react.py','scripts/vendor_react.py','scripts/embed_studio_images.py','scripts/embed_editor_menu_assets.py','scripts/embed_transform_icons.py',
+           'scripts/publish_github.py','scripts/check_studio_properties.py','scripts/extract_studio_properties.py','scripts/build_studio_test.py','scripts/package_react.py','scripts/vendor_react.py','scripts/embed_studio_images.py','scripts/embed_editor_menu_assets.py','scripts/embed_transform_icons.py',
            'scripts/embed_gui_editor_assets.py','scripts/validate_client.luau','scripts/validate_icons.luau','scripts/validate_reconstructor.luau','scripts/status_reconstructor.luau','scripts/profile_bytecode_format.luau','scripts/profile_runtime_evidence.luau','scripts/profile_inference.luau','scripts/benchmark_client.luau','scripts/stage_client.py','tests']
     git('add','--',*paths)
     changed = subprocess.run(['git','diff','--cached','--quiet'],cwd=ROOT).returncode

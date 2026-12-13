@@ -772,7 +772,7 @@ local function CreateModule()
 		end)
 
 		Properties.ClassLists = classLists
-		if not showHidden then visibility.Bind(props, classLists) end
+		if not showHidden then visibility.Bind(props, classLists, showDeprecated) end
 		if Properties.PreviewSound then
 			soundPreview.Select(Properties.FindFirstObjWhichIsA("Sound"))
 		end
