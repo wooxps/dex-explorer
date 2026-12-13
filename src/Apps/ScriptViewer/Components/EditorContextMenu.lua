@@ -52,7 +52,7 @@ local function CreateModule()
 					+ cf:GetColumnPixelX(cf.CursorX, cf.CursorY)
 					- Apps.CodeViewport.ScrollPixelX(cf)
 				y = lines.AbsolutePosition.Y
-					+ ((cf:SourceToDisplay(cf.CursorY) or cf.CursorY) - cf.ViewY + 1) * cf.FontSize
+					+ ((cf:SourceToDisplay(cf.CursorY, cf.CursorX) or cf.CursorY) - cf.ViewY + 1) * cf.FontSize
 			elseif not canOpen(x, y) then
 				return false
 			end
@@ -188,6 +188,33 @@ local function CreateModule()
 					Disabled = #cf.Text <= 65536 and viewer.GetDefinition(at) == nil,
 				},
 				INVOKESYMBOLS = { Callback = viewer.OpenFunctionFilter },
+				RENAMEDOCSYMBOL = {
+					Disabled = not editable or #cf.Text == 0,
+					Callback = function()
+						local source = cf:GetText()
+						local symbol = Apps.EditorParser.LocalSymbol(source, at)
+						local dialog = Apps.StudioPopup.Open("Rename Document Symbol", 210)
+						if not symbol then
+							dialog.label(dialog.panel, "Choose a local variable or function in a valid script.", 24, 64, 472, 30, 14)
+							dialog.formAction("OK", true, dialog.close)
+							dialog.hideCancel()
+							return
+						end
+						local box = dialog.input("New name for " .. symbol.Name, symbol.Name, 48)
+						dialog.bindForm(box, "Rename", function()
+							return box.Text ~= symbol.Name and box.Text:match("^[_%a][_%w]*$") ~= nil
+						end, function()
+							if cf.Editable == false or viewer.ActiveDocument ~= selectedDocument or cf:GetText() ~= source then
+								error("The document changed. Choose the symbol again.", 0)
+							end
+							local result, problem = Apps.EditorParser.Rename(source, at, box.Text)
+							if not result then error(problem, 0) end
+							viewer.ApplyEditorEdit(result, true)
+						end)
+						box:CaptureFocus()
+						box.SelectionStart, box.CursorPosition = 1, #box.Text + 1
+					end,
+				},
 				TOGGLECOMMENT = {
 					Callback = function()
 						viewer.Command("ToggleComment")

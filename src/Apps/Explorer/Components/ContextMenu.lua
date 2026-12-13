@@ -401,7 +401,7 @@ local function CreateModule()
 							Font = self.Theme.Font or Enum.Font.BuilderSans,
 							TextSize = self.Theme.TextSize or 14,
 							Text = item.Submenu and (self.Theme.SubmenuImage and "" or self.Theme.SubmenuGlyph or ">")
-								or (not self.Theme.Compact and item.Shortcut)
+								or (not self.Theme.Compact and item.Shortcut and Lib.ShortcutText(item.Shortcut))
 								or "",
 							TextColor3 = (item.Disabled and Settings.Theme.PlaceholderText)
 								or self.Theme.ShortcutColor

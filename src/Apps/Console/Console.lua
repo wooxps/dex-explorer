@@ -10,6 +10,47 @@ local function escapeRichText(text)
 	return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
 end
 
+local function ContextText(value: any): string
+	if type(value) == "string" then
+		local cut = if #value > 256 then utf8.offset(value, 0, 257) else nil
+		return if cut then string.sub(value, 1, cut - 1) .. "…" else value
+	end
+	if type(value) == "table" then return "{…}" end
+	return tostring(value)
+end
+
+local function ReadContext(context: any): (string?, string?)
+	if type(context) ~= "table" or not next(context) then return nil, nil end
+	local source = context.Source or context.source
+	local line = context.Line or context.line
+	local location
+	if type(source) == "string" or typeof(source) == "Instance" then
+		location = ContextText(source)
+		if type(line) == "number" and line > 0 and line % 1 == 0 then location ..= ":" .. tostring(line) end
+	end
+	local lines, visited = {}, {}
+	local function Append(data: any, depth: number): ()
+		visited[data] = true
+		local indent = string.rep("  ", depth)
+		for key, value in data do
+			if #lines >= 48 then
+				if #lines == 48 then table.insert(lines, indent .. "…") end
+				break
+			end
+			local field = indent .. ContextText(key) .. " = "
+			if depth < 3 and type(value) == "table" and not visited[value] and next(value) then
+				table.insert(lines, field .. "{")
+				Append(value, depth + 1)
+				table.insert(lines, indent .. "}")
+			else
+				table.insert(lines, field .. ContextText(value))
+			end
+		end
+	end
+	Append(context, 1)
+	return table.concat(lines, "\n"), location
+end
+
 local function createHighlighter()
 	local highlighter = {}
 	local keywords = {
@@ -639,10 +680,12 @@ local function CreateModule()
 		local entries = {}
 		local rows = {}
 		local firstId, lastId, paintedId = 1, 0, 0
-		local activeType
+		local runService = game:GetService("RunService")
+		local host = if runService:IsClient() then "Client" elseif runService:IsServer() then "Server" else "Other"
+		local activeType, activeContext
 		local filterText = ""
 		local showTimestamp = true
-		local showContext = false
+		local showContext, showSource = false, false
 		local autoScroll = false
 		local ctrlZoom = false
 		local fontSize = 14
@@ -656,7 +699,9 @@ local function CreateModule()
 					entry.Timestamp % 1000
 				)
 				else ""
-			local suffix = if showContext then "  -  Client" else ""
+			local suffix = if showContext then "  -  " .. entry.Context else ""
+			if showSource and entry.Source then suffix ..= "  -  " .. entry.Source end
+			if entry.Expanded then suffix ..= "\n" .. entry.Details end
 			local color = messageColors[entry.Type] or theme.Text
 			return timestamp .. entry.Message .. suffix,
 				('<font color="#%s">%s</font><font color="#%s">%s</font><font color="#%s">%s</font>'):format(
@@ -665,7 +710,7 @@ local function CreateModule()
 					color:ToHex(),
 					escapeRichText(entry.Message),
 					theme.PlaceholderText:ToHex(),
-					suffix
+					escapeRichText(suffix)
 				)
 		end
 		local function addRow(entry, id)
@@ -690,9 +735,28 @@ local function CreateModule()
 			})
 			createSimple("UIPadding", {
 				Parent = row,
-				PaddingLeft = UDim.new(0, 8),
+				PaddingLeft = UDim.new(0, if entry.Details then 26 else 8),
 				PaddingRight = UDim.new(0, 4),
 			})
+			if entry.Details then
+				local toggle = node("TextButton", {
+					Parent = row,
+					Name = "ExpandContext",
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(-25, 0),
+					Size = UDim2.fromOffset(24, 18),
+					TextColor3 = theme.Text,
+					Text = if entry.Expanded then "▼" else "▶",
+					TextSize = 12,
+					ZIndex = 2,
+				})
+				toggle.Activated:Connect(function()
+					entry.Expanded = not entry.Expanded
+					toggle.Text = if entry.Expanded then "▼" else "▶"
+					plain, formatted = getRowText(entry)
+					row.Text = if row:IsFocused() then plain else formatted
+				end)
+			end
 			row.Focused:Connect(function()
 				row.RichText = false
 				row.Text = plain
@@ -715,7 +779,7 @@ local function CreateModule()
 				Vector2.new(0, math.max(0, layout.AbsoluteContentSize.Y + 8 - output.AbsoluteWindowSize.Y))
 		end
 		local function matches(entry: any): boolean
-			if activeType and entry.Type ~= activeType then
+			if not entry or (activeContext and entry.Context ~= activeContext) or (activeType and entry.Type ~= activeType) then
 				return false
 			end
 			if filterText == "" then
@@ -723,7 +787,7 @@ local function CreateModule()
 			end
 			local text = entry.Search
 			if not text then
-				text = string.lower(entry.Message)
+				text = string.lower(if entry.Details then entry.Message .. "\n" .. entry.Details else entry.Message)
 				if #text <= 4096 then
 					entry.Search = text
 				end
@@ -815,6 +879,16 @@ local function CreateModule()
 				for _, messageType in ipairs(messageTypes) do
 					addType(messageType[1], messageType[2])
 				end
+				menu:AddDivider()
+				local function Context(name: string?): ()
+					addToggle(menu, name or "All Contexts", activeContext == name, function()
+						activeContext = name
+						refreshFilters()
+					end)
+				end
+				Context(nil)
+				Context(host)
+				if Apps.PluginRuntime then Context("User Plugin") end
 			end)
 		end)
 		options.Activated:Connect(function()
@@ -825,6 +899,10 @@ local function CreateModule()
 				end)
 				addToggle(menu, "Show Context", showContext, function()
 					showContext = not showContext
+					refreshFormat()
+				end)
+				addToggle(menu, "Show Source", showSource, function()
+					showSource = not showSource
 					refreshFormat()
 				end)
 				addToggle(menu, "Auto Scroll", autoScroll, function()
@@ -852,7 +930,7 @@ local function CreateModule()
 						setFontSize(14)
 					end,
 				})
-				addToggle(menu, "Ctrl + Scroll to Zoom", ctrlZoom, function()
+				addToggle(menu, Lib.ShortcutText("Ctrl + Scroll to Zoom"), ctrlZoom, function()
 					ctrlZoom = not ctrlZoom
 					output.ScrollingEnabled = true
 				end)
@@ -895,13 +973,12 @@ local function CreateModule()
 		end)
 		Main.TrackSignal(inputService.InputBegan, function(input)
 			if window:IsContentVisible() then
-				if
-					input.KeyCode == Enum.KeyCode.K
-					and isControlDown()
-					and Lib.CheckMouseInGui(content)
-					and (not inputService:GetFocusedTextBox() or inputService:GetFocusedTextBox() == filter)
-				then
-					clearOutput()
+				if input.KeyCode == Enum.KeyCode.K and isControlDown() then
+					local focused = inputService:GetFocusedTextBox()
+					if focused == filter or (focused and focused.Parent == output)
+						or (not focused and (Main.ActiveFocusOwner == window or Lib.CheckMouseInGui(content))) then
+						clearOutput()
+					end
 				end
 				updateScroll()
 			end
@@ -919,13 +996,9 @@ local function CreateModule()
 			end
 		end)
 
-		Main.TrackSignal(logService.MessageOut, function(message, messageType)
+		local function Append(entry: any): ()
 			lastId += 1
-			entries[lastId] = {
-				Message = message,
-				Type = messageType,
-				Timestamp = DateTime.now().UnixTimestampMillis,
-			}
+			entries[lastId] = entry
 			if lastId - firstId >= logLimit then
 				local row = rows[firstId]
 				if row then
@@ -936,7 +1009,35 @@ local function CreateModule()
 				firstId += 1
 			end
 			scheduleRender()
+		end
+		Main.TrackSignal(logService.MessageOut, function(message, messageType, context)
+			local details, source = ReadContext(context)
+			Append({
+				Details = details, Source = source, Context = host,
+				Message = message, Type = messageType, Timestamp = DateTime.now().UnixTimestampMillis,
+			})
 		end)
+		if Apps.PluginRuntime then
+			Main.TrackSignal(Apps.PluginRuntime.OutputChanged, function(id, record, name)
+				if not record then
+					for index, entry in entries do
+						if entry.Plugin == id then
+							entries[index] = nil
+							if rows[index] then rows[index]:Destroy() end
+							rows[index] = nil
+						end
+					end
+					return
+				end
+				local kind = if record.Level == "Error" then Enum.MessageType.MessageError
+					elseif record.Level == "Warning" then Enum.MessageType.MessageWarning else Enum.MessageType.MessageInfo
+				Append({
+					Context = "User Plugin", Plugin = id, Message = record.Message, Type = kind,
+					Source = (name or id) .. (if record.Line then ":" .. record.Line else ""),
+					Timestamp = record.Timestamp * 1000,
+				})
+			end)
+		end
 		Main.TrackSignal(window.OnActivate, scheduleRender)
 		Main.TrackSignal(window.OnRestore, scheduleRender)
 		Main.TrackSignal(window.OnDeactivate, function()

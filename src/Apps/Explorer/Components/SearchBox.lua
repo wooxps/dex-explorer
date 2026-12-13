@@ -403,12 +403,10 @@ local function CreateModule()
 				end
 				checkbox("Increment names for new Instances", "IncrementNames", 0, false)
 				checkbox("Expand hierarchy when selecting", "ExpandHierarchy", 28, true)
-				checkbox("Select instance after insert", "SelectOnInsertion", 56, false)
-				checkbox("Show only recommended objects", "RecommendedOnly", 84, false)
-				popupHeight = 120
-				list.CanvasSize = UDim2.fromOffset(0, 112)
+				popupHeight = 64
+				list.CanvasSize = UDim2.fromOffset(0, 56)
 				if type(env.getnilinstances) == "function" then
-					local refreshNil = button("Refresh Nil Instances", 116)
+					local refreshNil = button("Refresh Nil Instances", 60)
 					refreshNil.Activated:Connect(function()
 						if Explorer.RefreshNilInstances() then
 							closePopup()
@@ -416,8 +414,8 @@ local function CreateModule()
 							refreshNil:FindFirstChildOfClass("TextLabel").Text = Explorer.NilError
 						end
 					end)
-					popupHeight = 152
-					list.CanvasSize = UDim2.fromOffset(0, 144)
+					popupHeight = 96
+					list.CanvasSize = UDim2.fromOffset(0, 88)
 				end
 			end
 			for _, child in ipairs(list:GetDescendants()) do

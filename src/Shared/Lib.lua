@@ -537,11 +537,15 @@ local function CreateModule()
 			or service.UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
 	end
 
-	Lib.IsCtrlDown = function()
-		return service.UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
-			or service.UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
-			or service.UserInputService:IsKeyDown(Enum.KeyCode.LeftMeta)
-			or service.UserInputService:IsKeyDown(Enum.KeyCode.RightMeta)
+	local platformKnown, platform = pcall(function() return service.UserInputService:GetPlatform() end)
+	local mac = platformKnown and platform == Enum.Platform.OSX
+	Lib.ShortcutText = function(shortcut: string): string
+		return if mac then (shortcut:gsub("Ctrl", "Cmd")) else shortcut
+	end
+	Lib.IsCtrlDown = function(): boolean
+		local input = service.UserInputService
+		return input:IsKeyDown(Enum.KeyCode.LeftControl) or input:IsKeyDown(Enum.KeyCode.RightControl)
+			or ((mac or not platformKnown) and (input:IsKeyDown(Enum.KeyCode.LeftMeta) or input:IsKeyDown(Enum.KeyCode.RightMeta)))
 	end
 
 	Lib.CreateArrow = function(size, num, dir)
@@ -4040,7 +4044,7 @@ local function CreateModule()
 						local offX = input.Position.X - initX
 						local offY = input.Position.Y - initY
 
-						local alignInsertPos, alignInsertSide
+						local alignInsertPos, alignInsertSide, tabTarget
 						local dragActive = true
 						local started = false
 
@@ -4057,7 +4061,9 @@ local function CreateModule()
 								self.Dragging = false
 								dragActive = false
 								alignIndicator.Parent = nil
-								if alignInsertSide then
+								if tabTarget and tabTarget.Side and not self.Closed then
+									self.Dock:Join(self, tabTarget)
+								elseif alignInsertSide then
 									local targetSide = (alignInsertSide == "left" and leftSide)
 										or (alignInsertSide == "right" and rightSide)
 									self:AlignTo(targetSide, alignInsertPos)
@@ -4102,7 +4108,27 @@ local function CreateModule()
 									end
 									guiMain.Position = UDim2.new(0, posX, 0, posY)
 
+									tabTarget = nil
 									if self.Alignable then
+										if self.Dock then
+											local side = if inputX < leftSide.Width then leftSide
+												elseif inputX >= maxX - rightSide.Width then rightSide else nil
+											if side and not side.Hidden then
+												for _, candidate in side.Windows do
+													local panel = candidate.GuiElems.Main
+													local pos, size = panel.AbsolutePosition, panel.AbsoluteSize
+													local y = inputY - pos.Y
+													if candidate.Dock and y >= size.Y * 0.25 and y <= size.Y * 0.75 then
+														tabTarget = candidate
+														alignInsertSide = nil
+														alignIndicator.Indicator.Position = UDim2.fromOffset(pos.X, pos.Y)
+														alignIndicator.Indicator.Size = UDim2.fromOffset(size.X, size.Y)
+														Lib.ShowGui(alignIndicator)
+														return
+													end
+												end
+											end
+										end
 										if
 											inputX
 											< ((#leftSide.Windows == 0 or leftSide.Hidden) and 48 or leftSide.Width)
@@ -4149,7 +4175,9 @@ local function CreateModule()
 				if self.Closed then
 					return
 				end
-				if self.Aligned then
+				if self.Aligned and self.Dock then
+					self.Dock:Pin(self)
+				elseif self.Aligned then
 					self:SetAligned(false)
 				else
 					self:SetMinimized()
@@ -4160,7 +4188,9 @@ local function CreateModule()
 				if self.Closed then
 					return
 				end
-				if not self.Aligned then
+				if self.Aligned and self.Dock then
+					self:SetAligned(false)
+				elseif not self.Aligned then
 					self:SetMinimized(nil, 2)
 					guiTopBar.Minimize.BackgroundTransparency = 1
 				end
@@ -4259,6 +4289,7 @@ local function CreateModule()
 		end
 
 		local function sideResized(side)
+			if static.Dock then static.Dock:PositionEdges() end
 			side.LayoutApplying = true
 			local currentPos = 0
 			local sideFramePos = getSideFramePos(side)
@@ -4610,6 +4641,7 @@ local function CreateModule()
 			updateSideFrames(noTween)
 			updateSide(leftSide, noTween)
 			updateSide(rightSide, noTween)
+			if static.Dock then static.Dock:PositionEdges() end
 			local count = 0
 			for i = #visibleWindows, 1, -1 do
 				visibleWindows[i].Gui.DisplayOrder = displayOrderStart + count
@@ -4774,6 +4806,7 @@ local function CreateModule()
 		end
 
 		funcs.SetAligned = function(self, val)
+			if not val and self.DockSlot then self.Dock:Detach(self) end
 			self.Aligned = val
 			self:SetResizableInternal(not val)
 			self.GuiElems.Main.Active = not val
@@ -4862,6 +4895,7 @@ local function CreateModule()
 			local token = {}
 			self.CloseToken = token
 			if not self.Closed then self.Placed = true end
+			if self.DockSlot then self.Dock:Detach(self) end
 			self.Closed = true
 			self:StopTweens()
 			self:SetResizableInternal(false)
@@ -4913,6 +4947,7 @@ local function CreateModule()
 		funcs.Hide = funcs.Close
 
 		funcs.IsVisible = function(self)
+			if self.DockSlot then return not self.Closed and self.Dock:IsVisible(self) end
 			return not self.Closed and ((self.Side and not self.Side.Hidden) or not self.Side)
 		end
 
@@ -4966,6 +5001,10 @@ local function CreateModule()
 			local targetSide = (align == "left" and leftSide) or (align == "right" and rightSide)
 
 			if not window.Closed then
+				if window.DockSlot and not data.Silent then
+					window.Dock:Select(window)
+					if window.DockSlot.Edge then return end
+				end
 				if not window.Aligned then
 					window:SetMinimized(false)
 				elseif window.Side and not data.Silent then
@@ -5030,6 +5069,7 @@ local function CreateModule()
 			if transition.Cancel then
 				return false
 			end
+			if static.Dock then static.Dock:Collapse() end
 			side.Hidden = not vis
 			for i, v in pairs(side.Windows) do
 				if side.Hidden then
@@ -5046,7 +5086,11 @@ local function CreateModule()
 		end
 
 		static.ConfigureLayoutPersistence = function(windows)
-			static.Layout = Apps.WindowLayout.Create(windows, { left = leftSide, right = rightSide }, updateWindows)
+			local sides = { left = leftSide, right = rightSide }
+			static.Layout = Apps.WindowLayout.Create(windows, sides, updateWindows)
+			static.Dock = Apps.WindowLayout.ConnectPanels(windows, sides, updateWindows, sidesGui, function()
+				static.Layout:Schedule()
+			end)
 			return static.Layout
 		end
 
@@ -5713,10 +5757,10 @@ local function CreateModule()
 					newEntry.BackgroundColor3 = self.Theme.HighlightColor
 					newEntry.EntryName.TextColor3 = self.Theme.TextColor
 					newEntry.EntryName.Text = item.Name
-					newEntry.Shortcut.Text = item.Shortcut
+					newEntry.Shortcut.Text = Lib.ShortcutText(item.Shortcut)
 					local shortcutWidth = item.Shortcut ~= ""
 							and service.TextService:GetTextSize(
-								item.Shortcut,
+								newEntry.Shortcut.Text,
 								14,
 								Lib.StudioFont,
 								Vector2.new(1000, 26)
@@ -7289,8 +7333,8 @@ local function CreateModule()
 		funcs.GetColumnPixelX = function(self, col, row)
 			return Apps.CodeViewport.GetColumnPixelX(self, col, row)
 		end
-		funcs.GetPixelColumn = function(self, pixel, row)
-			return Apps.CodeViewport.GetPixelColumn(self, pixel, row)
+		funcs.GetPixelColumn = function(self, pixel, row, display)
+			return Apps.CodeViewport.GetPixelColumn(self, pixel, row, display)
 		end
 		funcs.ScreenToEditorPoint = function(self, x, y, glyph)
 			return Apps.CodeViewport.ScreenToEditorPoint(self, x, y, glyph)
@@ -7298,8 +7342,8 @@ local function CreateModule()
 		funcs.DisplayToSource = function(self, row)
 			return Apps.CodeViewport.DisplayToSource(self, row)
 		end
-		funcs.SourceToDisplay = function(self, row)
-			return Apps.CodeViewport.SourceToDisplay(self, row)
+		funcs.SourceToDisplay = function(self, row, column)
+			return Apps.CodeViewport.SourceToDisplay(self, row, column)
 		end
 		funcs.RevealSourceLine = function(self, row)
 			return Apps.CodeViewport.RevealSourceLine(self, row)

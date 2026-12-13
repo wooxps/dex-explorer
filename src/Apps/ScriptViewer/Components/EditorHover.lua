@@ -146,7 +146,7 @@ local function Main()
 			local linkHeight = url and not inline and 19 or 0
 			local bodyTop = titleHeight + 7 + (diagnostic and linkHeight or 0)
 			local lines = cf.GuiElems.LinesFrame or cf.Frame
-			local display = cf:SourceToDisplay(row)
+			local display = cf:SourceToDisplay(row, column)
 			if not display then
 				panel.Visible = false
 				return

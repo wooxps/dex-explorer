@@ -121,7 +121,7 @@ local function CreateModule()
 			local endColumn, endRow = point(position + (selectionLength or 0))
 			cf.SelectionRange = { { column, row }, { endColumn, endRow } }
 			cf:MoveCursor(column, row)
-			cf.ScrollV:ScrollTo(math.max(0, (cf:SourceToDisplay(row) or row) - 2))
+			cf.ScrollV:ScrollTo(math.max(0, (cf:SourceToDisplay(row, column) or row) - 2))
 			local pixel = cf:GetColumnPixelX(column, row)
 			local viewStart = Apps.CodeViewport.ScrollPixelX(cf)
 			if pixel < viewStart or pixel >= viewStart + (cf.GuiElems.LinesFrame or cf.Frame).AbsoluteSize.X then
@@ -746,6 +746,7 @@ local function CreateModule()
 		local hit = Apps.EditorHitTest
 		local function controlKey(input)
 			return input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.RightControl
+				or input.KeyCode == Enum.KeyCode.LeftMeta or input.KeyCode == Enum.KeyCode.RightMeta
 		end
 		local function targetAt(x, y)
 			if

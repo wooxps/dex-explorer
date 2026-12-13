@@ -218,6 +218,76 @@ local function Main(apps)
 		record.Masked = table.concat(pieces)
 		return record.Masked
 	end
+	local function VisitLocals(record: any, visit: (any, any, boolean) -> ()): ()
+		for _, node in nodes(record) do
+			local kind = node.kind
+			if kind == "ExprLocal" then
+				visit(node["local"], node.location, false)
+			elseif node.prefixLocal and node.prefixLocation then
+				visit(node.prefixLocal, node.prefixLocation, false)
+			elseif kind == "StatLocal" or kind == "StatForIn" or kind == "ExprFunction" then
+				for _, variable in node.vars or node.args do
+					visit(variable, variable.location, true)
+				end
+			elseif kind == "StatLocalFunction" or kind == "StatFor" then
+				local variable = node.var or node.name
+				visit(variable, variable.location, true)
+			end
+		end
+	end
+
+	local function LocalSymbol(source: string, at: number): any?
+		local record = parse(source)
+		if not record.Diagnostics.Passed then return nil end
+		local binding, selected
+		VisitLocals(record, function(variable, location)
+			local first = record.Starts[location.begin.x + 1] + location.begin.y
+			local last = record.Starts[location.end_.x + 1] + location.end_.y
+			if at >= first and at <= last then binding, selected = variable, first end
+		end)
+		if not binding or binding.isExported then return nil end
+		local positions, declared, valid = {}, false, true
+		VisitLocals(record, function(variable, location, declaration)
+			if variable ~= binding then return end
+			declared = declared or declaration
+			local first = record.Starts[location.begin.x + 1] + location.begin.y
+			local last = record.Starts[location.end_.x + 1] + location.end_.y
+			if source:sub(first, last - 1) ~= binding.name then valid = false end
+			table.insert(positions, first)
+		end)
+		if not declared or not valid then return nil end
+		table.sort(positions)
+		return { Name = binding.name, Positions = positions, Selected = selected }
+	end
+
+	local function Rename(source: string, at: number, name: string): (any?, string?)
+		local symbol = LocalSymbol(source, at)
+		if not symbol then return nil, "Choose a local variable or function in a valid script." end
+		if not name:match("^[_%a][_%w]*$") or name == symbol.Name then return nil, "Choose a new identifier." end
+		if mask(parse(source)):find("%f[_%w]" .. name .. "%f[^_%w]") then
+			return nil, "This name is already used in the document."
+		end
+		local pieces, expected = {}, {}
+		local cursor, anchor = 1, 1
+		for index, first in symbol.Positions do
+			expected[index] = first + (index - 1) * (#name - #symbol.Name)
+			if first == symbol.Selected then anchor = expected[index] end
+			table.insert(pieces, source:sub(cursor, first - 1))
+			table.insert(pieces, name)
+			cursor = first + #symbol.Name
+		end
+		table.insert(pieces, source:sub(cursor))
+		local text = table.concat(pieces)
+		local after = LocalSymbol(text, anchor)
+		if not after or after.Name ~= name or #after.Positions ~= #expected then
+			return nil, "That name would change the meaning of this script."
+		end
+		for index, position in expected do
+			if after.Positions[index] ~= position then return nil, "A reference would change scope." end
+		end
+		return { Changed = true, Text = text, Anchor = anchor, Caret = anchor + #name }, nil
+	end
+
 	local function peek(source)
 		if activeRecord and activeRecord.Source == source then return activeRecord end
 		local previous = large[1]
@@ -228,6 +298,7 @@ local function Main(apps)
 		end
 		return nil
 	end
-	return table.freeze({Parse = parse, ParseDocument = parseDocument, TokenAt = TokenAt, ExpressionIndex = expressionIndex, Peek = peek, Nodes = nodes, Mask = mask})
+	return table.freeze({Parse = parse, ParseDocument = parseDocument, TokenAt = TokenAt, ExpressionIndex = expressionIndex, Peek = peek, Nodes = nodes,
+		Mask = mask, LocalSymbol = LocalSymbol, Rename = Rename})
 end
 return { Main = Main }

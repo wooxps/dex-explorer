@@ -223,7 +223,7 @@ local function CreateModule()
 				end
 			end
 		end
-		runtime.OutputChanged:Fire(id)
+		runtime.OutputChanged:Fire(id, entry, record.Name)
 	end
 
 	local function logError(record, failure, prefix)

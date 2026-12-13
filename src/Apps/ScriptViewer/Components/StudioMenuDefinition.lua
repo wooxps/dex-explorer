@@ -35,7 +35,7 @@ local function Main()
 			{ Id = "GOTOERR", Name = "Go to Script Error" },
 			{ Id = "GOTODECL", Name = "Go to Declaration", Shortcut = "Ctrl+F12" },
 			{ Id = "INVOKESYMBOLS", Name = "Open Script Function Filter", Shortcut = "Alt+F" },
-			{ Id = "RENAMEDOCSYMBOL", Name = "Rename Symbol" },
+			{ Id = "RENAMEDOCSYMBOL", Name = "Rename Document Symbol" },
 		},
 		{ { Id = "TOGGLECOMMENT", Name = "Toggle Comment", Shortcut = "Ctrl+/" } },
 		{

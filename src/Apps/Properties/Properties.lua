@@ -391,8 +391,9 @@ local function CreateModule()
 		if Properties.ConflictScheduled then return end
 		local lists = Properties.ClassLists
 		local function Step(): ()
+			if lists ~= Properties.ClassLists then return end
 			Properties.ConflictScheduled = false
-			if lists ~= Properties.ClassLists or (window and not window:IsContentVisible()) then return end
+			if window and not window:IsContentVisible() then return end
 			local deadline = os.clock() + 0.0015
 			local changed = false
 			for i = Properties.ConflictFirst, Properties.ConflictLast do
@@ -583,6 +584,7 @@ local function CreateModule()
 					ValueType = { Name = name == "Inferred" and "bool" or "string", Category = "Other" },
 				}
 			end
+			Properties.ConflictScheduled = false
 			Properties.ClassLists = { Instance = objects }
 			if window then
 				local obj = #objects == 1 and objects[1]
@@ -604,6 +606,8 @@ local function CreateModule()
 				table.clear(props)
 				table.clear(viewList)
 				table.clear(autoUpdateObjs)
+				Properties.PendingConflicts = nil
+				Properties.ConflictScheduled = false
 				Properties.ClassLists = {}
 				Properties.ViewLayout = View.Layout(viewList)
 			end
@@ -2147,7 +2151,7 @@ local function CreateModule()
 
 	Properties.InitSearch = function()
 		Properties.InitObjectPicker()
-		local searchBox = Lib.StudioSearch(Properties.GuiElems.ToolBar, "Filter Properties (Ctrl+Shift+P)", nil, {
+		local searchBox = Lib.StudioSearch(Properties.GuiElems.ToolBar, Lib.ShortcutText("Filter Properties (Ctrl+Shift+P)"), nil, {
 			PersistentBorder = true,
 			PixelBorder = true,
 			BorderColor = Color3.fromRGB(40, 41, 49),

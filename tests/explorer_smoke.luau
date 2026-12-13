@@ -313,7 +313,7 @@ history.Activated:Fire()
 assert(not popup.Visible, "second click closes history")
 history.Activated:Fire()
 options.Activated:Fire()
-assert(popup.Visible and #popup.Items:GetChildren() == 4, "options replaces history")
+assert(popup.Visible and #popup.Items:GetChildren() == 2, "options replaces history")
 local checks = popup.Items:GetChildren()
 assert(
 	checks[1].Check.Image == "mockasset://native/explorer/unchecked"

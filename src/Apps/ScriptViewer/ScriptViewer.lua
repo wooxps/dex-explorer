@@ -822,8 +822,8 @@ local function CreateModule()
 			elseif right > scroll + width then
 				codeFrame.ScrollH:ScrollTo(math.max(0, math.ceil((right - width) / columnWidth)))
 			end
-			local top = codeFrame:SourceToDisplay(first[2]) or first[2]
-			local bottom = codeFrame:SourceToDisplay(last[2]) or last[2]
+			local top = codeFrame:SourceToDisplay(first[2], first[1]) or first[2]
+			local bottom = codeFrame:SourceToDisplay(last[2], last[1]) or last[2]
 			local viewHeight = math.max(1, math.floor(lines.AbsoluteSize.Y / codeFrame.FontSize))
 			local clearance = 0
 			if
@@ -1346,7 +1346,7 @@ local function CreateModule()
 					codeFrame.SelectionRange = { { 0, row }, { 0, row } }
 					codeFrame:MoveCursor(0, row)
 					codeFrame.ScrollV:ScrollTo(
-						math.max(0, (codeFrame:SourceToDisplay(codeFrame.CursorY) or codeFrame.CursorY) - 2)
+						math.max(0, (codeFrame:SourceToDisplay(codeFrame.CursorY, codeFrame.CursorX) or codeFrame.CursorY) - 2)
 					)
 					codeFrame:SetCopyableSelection()
 					codeFrame:Refresh()
@@ -1449,6 +1449,9 @@ local function CreateModule()
 			end
 		end)
 		ScriptViewer.Documents = documents
+		if Settings.ScriptEditor and Settings.ScriptEditor.TextWrapping == true then
+			Apps.CodeViewport.SetTextWrapping(codeFrame, true)
+		end
 		Apps.EditorController.Attach(ScriptViewer, codeFrame, window, {
 			Message = message,
 			BeforeCommand = boundary,
@@ -1502,6 +1505,13 @@ local function CreateModule()
 		end)
 		diagnostic.Name = "GoToError"
 		Lib.StudioTooltip(diagnostic, "Go to the last reported syntax error")
+		local analysis
+		function ScriptViewer.OpenScriptAnalysis(): ()
+			if not analysis then analysis = Apps.EditorAnalysis.Attach(ScriptViewer, codeFrame, window) end
+			local visible = analysis.Window:IsContentVisible()
+			analysis.Window:Show()
+			if visible then analysis.Refresh() end
+		end
 		function ScriptViewer.AddCommands(menu: any): ()
 			for _, item in ipairs(toolbarCommands) do
 				local command = item
@@ -1515,6 +1525,7 @@ local function CreateModule()
 					end,
 				})
 			end
+			menu:Add({ Text = "Script Analysis", OnClick = ScriptViewer.OpenScriptAnalysis })
 			menu:Add({ Text = "Script Function Filter", Shortcut = "Alt+F", OnClick = ScriptViewer.OpenFunctionFilter })
 			menu:Add({
 				Text = "Go to Definition",
@@ -1537,6 +1548,14 @@ local function CreateModule()
 				})
 			end
 			table.insert(options, { Name = "Tab width", Submenu = widths })
+			table.insert(options, {
+				Name = (if codeFrame.TextWrapping then "✓  " else "") .. "Text Wrapping",
+				OnClick = function(): ()
+					preferences.TextWrapping = not codeFrame.TextWrapping
+					Apps.CodeViewport.SetTextWrapping(codeFrame, preferences.TextWrapping)
+					if Main.SaveSettings then Main.SaveSettings() end
+				end,
+			})
 			for _, setting in { { "InsertSpaces", "Indent using spaces" }, { "FormatOnPaste", "Format on paste" } } do
 				local key = setting[1]
 				table.insert(options, {

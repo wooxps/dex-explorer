@@ -569,7 +569,7 @@ local function CreateModule()
 				- Apps.CodeViewport.ScrollPixelX(cf)
 			local caretTop = lines.AbsolutePosition.Y
 				- content.AbsolutePosition.Y
-				+ ((cf:SourceToDisplay(cf.CursorY) or cf.CursorY) - (cf.ViewY or 0)) * cf.FontSize
+				+ ((cf:SourceToDisplay(cf.CursorY, cf.CursorX) or cf.CursorY) - (cf.ViewY or 0)) * cf.FontSize
 			local caretBottom = caretTop + cf.FontSize
 			local listX = math.clamp(caretX, 0, math.max(0, width - listWidth))
 			local heading, body = documentation(item)

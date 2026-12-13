@@ -221,6 +221,9 @@ editor_runner = ["local Apps = {}"]
 for module in editor_modules:
     module_path = manifest["modules"][module].removesuffix(".lua")
     editor_runner.append(f'Apps.{module} = require("../dist/github/{module_path}").Main(Apps)')
+analysis_path = manifest["modules"]["EditorAnalysis"].removesuffix(".lua")
+editor_runner.append(f'local analysis = require("../dist/github/{analysis_path}")')
+editor_runner.append('analysis.InitDeps({ Apps = Apps })\nApps.EditorAnalysis = analysis.Main()')
 editor_runner.append((ROOT / "tests/editor_parser.spec.luau").read_text(encoding="utf-8"))
 editor_target = ROOT / ".build/packaged-editor-parser.luau"
 editor_target.write_text("\n".join(editor_runner), encoding="utf-8")

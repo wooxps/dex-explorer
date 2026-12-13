@@ -26,7 +26,6 @@ local function Main()
 			HighlightColor = Settings.Theme.ButtonHover,
 		})
 
-		local preferences = Settings.Explorer
 		local catalog, frequency = {}, {}
 		local function insert(className: string): { Instance }
 			local target = options.GetTarget() or options.GetSelection()[1]
@@ -35,7 +34,7 @@ local function Main()
 				DefaultProperties = options.DefaultProperties,
 				GetName = options.GetName,
 				Reveal = options.Reveal,
-				Select = if preferences.SelectOnInsertion then options.Select else nil,
+				Select = options.Select,
 			})
 			if #created > 0 then
 				local parent = target.Obj.ClassName
@@ -80,7 +79,7 @@ local function Main()
 			return { "Folder", "ModuleScript", "Configuration" }
 		end
 
-		local function Populate(parent: Instance?, expanded: boolean): ()
+		local function Populate(parent: Instance?): ()
 			menu:Clear()
 			local suggested = if parent then Suggestions(parent) else {}
 			local counts = if parent then frequency[parent.ClassName] or {} else {}
@@ -109,13 +108,6 @@ local function Main()
 			end
 			Section("Frequently Used", frequent)
 			Section("Recommended", recommended)
-			if not expanded and #menu.Items > 0 and #remaining > 0 then
-				menu:Add({ Name = "See All", NoHide = true, OnClick = function(): ()
-					Populate(parent, true)
-					menu:Refresh()
-				end })
-				return
-			end
 			local lastCategory
 			for _, item in remaining do
 				if item.Category ~= lastCategory then
@@ -125,11 +117,11 @@ local function Main()
 				menu:Add(item)
 			end
 		end
-		Populate(nil, true)
+		Populate(nil)
 		local show = menu.Show
 		function menu:Show(x: number?, y: number?): ()
 			local target = options.GetTarget() or options.GetSelection()[1]
-			Populate(target and target.Obj, preferences.RecommendedOnly ~= true)
+			Populate(target and target.Obj)
 			show(self, x, y)
 		end
 

@@ -1069,8 +1069,9 @@ local function CreateModule()
 								)
 							or 1
 						local backwards = key == Enum.KeyCode.Up or key == Enum.KeyCode.PageUp
-						local display = cf:SourceToDisplay(line - 1) or line - 1
-						local target = cf:DisplayToSource(math.max(0, display + (backwards and -amount or amount))) + 1
+						local display = cf:SourceToDisplay(line - 1, at[1]) or line - 1
+						local targetDisplay = math.max(0, display + (backwards and -amount or amount))
+						local target = cf:DisplayToSource(targetDisplay) + 1
 						target = math.clamp(target, 1, document:GetLineCount())
 						local preferred = preferredColumns[range.Id]
 						if not preferred or preferred.Caret ~= range.Caret then
@@ -1081,7 +1082,7 @@ local function CreateModule()
 							preferredColumns[range.Id] = preferred
 						end
 						if cf.GetColumnPixelX and cf.GetPixelColumn then
-							caret = offset({ cf:GetPixelColumn(preferred.Pixel, target - 1), target - 1 })
+							caret = offset({ cf:GetPixelColumn(preferred.Pixel, target - 1, targetDisplay), target - 1 })
 						else
 							caret = document:LineColumnToPosition(target, preferred.Column)
 						end
@@ -1453,7 +1454,8 @@ local function CreateModule()
 			end
 			if input.KeyCode then
 				held[input.KeyCode] = nil
-				if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.RightControl then
+				if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.RightControl
+					or input.KeyCode == Enum.KeyCode.LeftMeta or input.KeyCode == Enum.KeyCode.RightMeta then
 					if not Lib.IsCtrlDown() then
 						held[Enum.KeyCode.Z], held[Enum.KeyCode.Y] = nil, nil
 					end

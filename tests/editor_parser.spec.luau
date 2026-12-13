@@ -1,5 +1,30 @@
 do
 	local parser = Apps.EditorParser
+	do
+		local check = Apps.EditorAnalysis.Check
+		local syntax = check("local a = )")
+		assert(syntax[1].Kind == "Syntax" and syntax[1].Offset == 11)
+		local types = check("local a: string = 12\nreturn a")
+		assert(#types == 1 and types[1].Kind == "Type" and types[1].Column == 19)
+		local lint = check("local unused = true")
+		assert(#lint == 1 and lint[1].Kind == "Lint" and lint[1].Offset == 7)
+		assert(#check("local a: number = 1\nreturn function() return a end") == 0)
+		assert(#check("--!nocheck\n--!nolint LocalUnused\nlocal a: number = false") == 0)
+		assert(check("local unused = true", function() return false end) == nil)
+	end
+	do
+		local body = "local a = 1\nlocal function f(a) return a end\nlocal b = {a = a}\nreturn a, b.a, 'a' -- a"
+		local edit = assert(parser.Rename(body, body:find("a, b"), "amount"))
+		assert(edit.Text == "local amount = 1\nlocal function f(a) return a end\nlocal b = {a = amount}\nreturn amount, b.a, 'a' -- a")
+		assert(edit.Text:sub(edit.Anchor, edit.Caret - 1) == "amount")
+		assert(not parser.Rename(body, 7, "b") and not parser.Rename(body, 7, "end"))
+		assert(not parser.Rename("print(foo)", 7, "bar"))
+		assert(not parser.Rename("function t:f() return self end", 23, "bar"))
+		assert(parser.Rename("local function f() return f() end", 16, "again").Text == "local function again() return again() end")
+		assert(parser.Rename("for i = 1, 3 do print(i) end", 5, "n").Text == "for n = 1, 3 do print(n) end")
+		assert(parser.Rename("local function f(x: number) return x end", 18, "value").Text == "local function f(value: number) return value end")
+		assert(not parser.Rename("local x = )", 7, "new"))
+	end
 	local text = "local s = 'é'; local 42 = 1\r\nlocal 37 = 2\nlocal validAfter = 9"
 	local recovered = parser.Parse(text)
 	assert(recovered.Root and not recovered.Diagnostics.Passed)

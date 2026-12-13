@@ -4192,6 +4192,7 @@ local function CreateModule()
 			GetName = Explorer.GetInsertName,
 			ClassIcons = Explorer.ClassIcons,
 			Select = function(object: Instance): ()
+				if not nodes[object] then Explorer.SyncHistoryObject(object) end
 				local node = nodes[object]
 				if not node then return end
 				selection:Set(node)

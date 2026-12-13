@@ -190,11 +190,104 @@ local function CreateModule()
 		end
 		return geometry.Bytes[index]
 	end
-	function View.GetColumnPixelX(self: any, column: number, row: number): number
-		return ColumnPixel(View.LineGeometry(self, row), column)
+	local function WrapLines(self: any, folds: any, width: number): any
+		local advance = View.ColumnWidth(self)
+		local capacity = math.max(1, math.floor(width / advance))
+		local model = table.clone(folds)
+		local display, reverse, starts = {}, {}, {}
+		model.display, model.reverse, model.starts = display, reverse, starts
+		for _, line in folds.display do
+			reverse[line] = #display + 1
+			table.insert(display, line)
+			local text = self.Lines[line]
+			if #text <= capacity and not text:find("[^\t -~]") and TextColumns(text) <= capacity then
+				continue
+			elseif not text:find("[^ -~]") then
+				for column = capacity, #text - 1, capacity do
+					table.insert(display, line)
+					starts[#display] = column
+				end
+			else
+				local geometry = View.LineGeometry(self, line - 1)
+				local pixels = geometry.Pixels
+				local first = 1
+				while pixels[first] + width < geometry.Width do
+					first = math.max(first + 1, FloorIndex(pixels, pixels[first] + width))
+					if first >= #pixels then break end
+					table.insert(display, line)
+					starts[#display] = geometry.Bytes[first]
+				end
+			end
+		end
+		return model
 	end
-	function View.GetPixelColumn(self: any, pixel: number, row: number): number
-		return NearestColumn(View.LineGeometry(self, row), pixel)
+
+	local function WrappedModel(self: any, folds: any): any
+		local width = math.floor(self.Frame.AbsoluteSize.X - (self.GutterWidth or 0))
+		if width <= 0 then return folds end
+		local height = self.Frame.AbsoluteSize.Y
+		local thickness = self.ScrollBarThickness or 10
+		local cache = self.Wrapped
+		if cache and cache.Folds == folds and cache.Width == width and cache.Height == height
+			and cache.FontSize == self.FontSize and cache.TabWidth == TabWidth and cache.Thickness == thickness then
+			return cache.Model
+		end
+		local model = if #folds.display * self.FontSize <= height then WrapLines(self, folds, width) else nil
+		if not model or #model.display * self.FontSize > height then
+			model = WrapLines(self, folds, math.max(1, width - thickness))
+		end
+		self.Wrapped = { Model = model, Folds = folds, Width = width, Height = height,
+			FontSize = self.FontSize, TabWidth = TabWidth, Thickness = thickness }
+		return model
+	end
+
+	local function DisplayIndex(model: any, line: number, column: number?): number?
+		local first = model.reverse[line]
+		if not first or not model.starts or not column or column <= 0 then return first end
+		local last = FloorIndex(model.display, line)
+		while first < last do
+			local middle = (first + last + 1) // 2
+			if model.starts[middle] <= column then first = middle else last = middle - 1 end
+		end
+		return first
+	end
+
+	local function WrappedColumn(model: any, index: number, geometry: LineGeometry, x: number): number
+		local start = model.starts[index] or 0
+		local finish = model.starts[index + 1]
+		local column = NearestColumn(geometry, ColumnPixel(geometry, start) + math.max(0, x))
+		if finish and column >= finish then
+			return geometry.Bytes[FloorIndex(geometry.Bytes, finish - 1)]
+		end
+		return column
+	end
+
+	function View.SetTextWrapping(self: any, enabled: boolean): ()
+		self.TextWrapping = enabled
+		self.Wrapped = nil
+		self:UpdateView()
+		View.RevealCaret(self)
+		self:Refresh()
+	end
+
+	function View.GetColumnPixelX(self: any, column: number, row: number): number
+		local geometry = View.LineGeometry(self, row)
+		local pixel = ColumnPixel(geometry, column)
+		if self.TextWrapping then
+			local model = View.Model(self)
+			local index = DisplayIndex(model, row + 1, column)
+			if index and model.starts then pixel -= ColumnPixel(geometry, model.starts[index] or 0) end
+		end
+		return pixel
+	end
+	function View.GetPixelColumn(self: any, pixel: number, row: number, display: number?): number
+		local geometry = View.LineGeometry(self, row)
+		if self.TextWrapping then
+			local model = View.Model(self)
+			local index = if display then math.clamp(display + 1, 1, #model.display) else model.reverse[row + 1]
+			if index and model.starts then return WrappedColumn(model, index, geometry, pixel) end
+		end
+		return NearestColumn(geometry, pixel)
 	end
 	function View.ScrollPixelX(self)
 		return math.round(self.ViewX * View.ColumnWidth(self))
@@ -202,7 +295,8 @@ local function CreateModule()
 	function View.ScreenToEditorPoint(self, x, y, glyph)
 		local lines = self.GuiElems.LinesFrame or self.Frame.Lines or self.Frame
 		local display = self.ViewY + math.floor((y - lines.AbsolutePosition.Y) / self.FontSize)
-		local source = View.Model(self).display[display + 1]
+		local model = View.Model(self)
+		local source = model.display[display + 1]
 		if glyph and not source then
 			return nil
 		end
@@ -211,6 +305,14 @@ local function CreateModule()
 		local geometry = View.LineGeometry(self, row)
 		local _, origin = LineViewport(geometry, View.ScrollPixelX(self))
 		local pixel = x - lines.AbsolutePosition.X + origin
+		if model.starts then
+			local index = math.clamp(display + 1, 1, #model.display)
+			if not glyph then return WrappedColumn(model, index, geometry, pixel), row end
+			if pixel < 0 then return nil end
+			pixel += ColumnPixel(geometry, model.starts[index] or 0)
+			local finish = model.starts[index + 1]
+			if finish and pixel >= ColumnPixel(geometry, finish) then return nil end
+		end
 		if glyph then
 			if pixel < 0 or pixel >= geometry.Width then
 				return nil
@@ -228,10 +330,10 @@ local function CreateModule()
 		local index = FloorIndex(geometry.Bytes, self.CursorX)
 		self.CursorX = geometry.Bytes[index]
 		self:RevealSourceLine(self.CursorY)
-		local display = View.SourceToDisplay(self, self.CursorY)
+		local display = View.SourceToDisplay(self, self.CursorY, self.CursorX)
 		local lines = self.GuiElems.LinesFrame or self.Frame.Lines or self.Frame
 		local _, origin = LineViewport(geometry, View.ScrollPixelX(self))
-		local x = math.round(geometry.Pixels[index] - origin)
+		local x = math.round(if self.TextWrapping then View.GetColumnPixelX(self, self.CursorX, self.CursorY) else geometry.Pixels[index] - origin)
 		local y = display and (display - self.ViewY) * self.FontSize or -self.FontSize
 		local cursor = self.GuiElems.Cursor
 		local wasVisible = cursor.Visible
@@ -247,7 +349,7 @@ local function CreateModule()
 			local width = 1
 			if self.OverwriteMode then
 				local nextPixel = geometry.Pixels[index + 1] or geometry.Width + View.ColumnWidth(self)
-				width = math.round(nextPixel - origin) - x
+				width = if self.TextWrapping then math.round(nextPixel - geometry.Pixels[index]) else math.round(nextPixel - origin) - x
 			end
 			x = math.min(x, viewportWidth - 1)
 			local position = UDim2.fromOffset((self.GutterWidth or 0) + x, y)
@@ -271,7 +373,7 @@ local function CreateModule()
 		end
 		local row = self.CursorY
 		View.RevealSourceLine(self, row)
-		local display = View.SourceToDisplay(self, row)
+		local display = View.SourceToDisplay(self, row, self.CursorX)
 		local height = lines.AbsoluteSize.Y
 		if display and height > 0 then
 			local rows = math.max(1, math.floor(height / self.FontSize))
@@ -282,7 +384,7 @@ local function CreateModule()
 			end
 		end
 		local width = lines.AbsoluteSize.X
-		if width <= 0 then
+		if width <= 0 or self.TextWrapping then
 			return
 		end
 		local geometry = View.LineGeometry(self, row)
@@ -300,7 +402,7 @@ local function CreateModule()
 		if not self.FoldModel or self.FoldLines ~= self.Lines or self.FoldLineCount ~= #self.Lines then
 			View.UpdateFolds(self)
 		end
-		return self.FoldModel
+		return if self.TextWrapping then WrappedModel(self, self.FoldModel) else self.FoldModel
 	end
 	function View.UpdateFolds(self, source)
 		self.FoldModel = Apps.EditorFolding.Create(self.Lines, source, self.FoldModel)
@@ -313,6 +415,13 @@ local function CreateModule()
 			return false
 		end
 		local changed = self.Lines[row]
+		if self.Wrapped then
+			local available = self.Wrapped.Width - self.Wrapped.Thickness
+			if math.max(TextColumns(previous), TextColumns(changed)) * View.ColumnWidth(self) > available
+				or previous:find("[^\t -~]") or changed:find("[^\t -~]") then
+				self.Wrapped = nil
+			end
+		end
 		if not Apps.EditorFolding.SameStructure(previous, changed) then
 			return false
 		end
@@ -348,9 +457,9 @@ local function CreateModule()
 		local model = View.Model(self)
 		return (model.display[math.clamp(row + 1, 1, math.max(1, #model.display))] or 1) - 1
 	end
-	function View.SourceToDisplay(self, row)
-		local model = View.Model(self)
-		return model.reverse[row + 1] and model.reverse[row + 1] - 1 or nil
+	function View.SourceToDisplay(self: any, row: number, column: number?): number?
+		local index = DisplayIndex(View.Model(self), row + 1, column)
+		return if index then index - 1 else nil
 	end
 	function View.RevealSourceLine(self, row)
 		local model = View.Model(self)
@@ -465,10 +574,11 @@ local function CreateModule()
 		local displayRows = math.max(1, #model.display)
 		while index <= #matches do
 			local line = FloorIndex(starts, matches[index].Start)
-			local display = FloorIndex(model.display, line)
+			local display = DisplayIndex(model, line, matches[index].Start - starts[line]) or FloorIndex(model.display, line)
 			local pixel = (display - 1) * height // displayRows
 			local nextDisplay = ((pixel + 1) * displayRows + height - 1) // height + 1
 			local nextStart = starts[model.display[nextDisplay]]
+			if nextStart and model.starts then nextStart += model.starts[nextDisplay] or 0 end
 			if not nextStart then
 				index = #matches + 1
 			else
@@ -536,6 +646,10 @@ local function CreateModule()
 			end
 			while display[index] and display[index] <= finish do
 				local row = display[index] - 1
+				if model.starts and model.starts[index] then
+					index = FloorIndex(display, row + 1) + 1
+					continue
+				end
 				local ranges = rows[row]
 				if not ranges then
 					ranges = { self.SelectionRange }
@@ -581,7 +695,8 @@ local function CreateModule()
 		first: number,
 		origin: number,
 		width: number,
-		syntax: any
+		syntax: any,
+		lastGlyph: number?
 	): ()
 		local highlights = self:HighlightLine(row + 1)
 		local link = self.DefinitionLink
@@ -627,7 +742,7 @@ local function CreateModule()
 		else
 			cache[frame] = nil
 		end
-		local last = math.min(#geometry.Bytes, FloorIndex(geometry.Pixels, origin + width) + 1)
+		local last = lastGlyph or math.min(#geometry.Bytes, FloorIndex(geometry.Pixels, origin + width) + 1)
 		local line = geometry.Text
 		local pieces = {}
 		local currentTemplate, underlined
@@ -702,6 +817,10 @@ local function CreateModule()
 		end
 		self.DefinitionLink = link
 		if not self.LineSyntax then
+			return
+		end
+		if self.TextWrapping then
+			self:Refresh()
 			return
 		end
 		local scroll = View.ScrollPixelX(self)
@@ -922,7 +1041,7 @@ local function CreateModule()
 			retained[self.RowLines[frame] or -1] = frame
 		end
 		for row = 1, maxLines do
-			local frame = retained[model.display[viewY + row] or -row]
+			local frame = not model.starts and retained[model.display[viewY + row] or -row]
 			if frame then
 				self.LineFrames[row] = frame
 				used[frame] = true
@@ -1001,6 +1120,7 @@ local function CreateModule()
 			number.TextSize = self.FontSize
 			local relaY = model.display[viewY + row]
 			local sourceLine = relaY
+			local continuation = model.starts and model.starts[viewY + row]
 			relaY = relaY or (#self.Lines + row)
 			self.RowLines[lineFrame] = sourceLine or -row
 			local fold = self.FoldButtons[lineFrame]
@@ -1049,19 +1169,30 @@ local function CreateModule()
 			fold.Text = asset and ""
 				or (model.collapsed[relaY] and string.char(226, 150, 184) or string.char(226, 150, 190))
 			fold.TextColor3 = Settings.Theme.PlaceholderText
-			fold.Visible = not self.ReadOnlySnippet and sourceLine ~= nil and model.ranges[sourceLine] ~= nil
+			fold.Visible = not self.ReadOnlySnippet and not continuation and sourceLine ~= nil and model.ranges[sourceLine] ~= nil
 			local active = not self.ReadOnlySnippet and relaY == self.CursorY + 1 and self.Lines[relaY] ~= nil
 			lineFrame.ActiveLine.Visible = active
 			lineFrame.ActiveLine.BackgroundColor3 = self.Colors.CurrentLine or Settings.Theme.Main2
 			lineFrame.SelectionHighlight.BackgroundColor3 = self.Colors.SelectionBack
 			number.TextColor3 = (active or self.ReadOnlySnippet) and self.Colors.Text or Settings.Theme.PlaceholderText
-			local numberText = self.Lines[relaY] and tostring(relaY) or ""
+			local numberText = not continuation and self.Lines[relaY] and tostring(relaY) or ""
 			if number.Text ~= numberText then
 				number.Text = numberText
 			end
 			local rowIndex = relaY - 1
 			local geometry = View.LineGeometry(self, rowIndex)
 			local firstGlyph, origin = LineViewport(geometry, scrollPixel)
+			local hSize = hSize
+			local endGlyph
+			if sourceLine and model.starts then
+				firstGlyph = FloorIndex(geometry.Bytes, continuation or 0)
+				origin = geometry.Pixels[firstGlyph]
+				local nextColumn = model.starts[viewY + row + 1]
+				if nextColumn then
+					endGlyph = FloorIndex(geometry.Bytes, nextColumn)
+					hSize = math.min(hSize, geometry.Pixels[endGlyph] - origin)
+				end
+			end
 			local lineText = geometry.Text
 			local marks = 0
 			for _, mark in if sourceLine then self.SyntaxRanges or {} else {} do
@@ -1096,7 +1227,7 @@ local function CreateModule()
 				unused = lineFrame:FindFirstChild("SyntaxUnderline" .. (marks + 1))
 			end
 			local guideHost = lineFrame:FindFirstChild("IndentGuides")
-			if self.ShowIndentGuides then
+			if self.ShowIndentGuides and not continuation then
 				if not guideHost then
 					guideHost = Instance.new("Frame")
 					guideHost.Name = "IndentGuides"
@@ -1226,6 +1357,7 @@ local function CreateModule()
 			end
 			local ranges = selections and selections[rowIndex] or primaryRanges
 			if #ranges > 1 then
+				if model.starts then ranges = table.clone(ranges) end
 				ClipSelections(ranges, rowIndex, geometry, firstGlyph, origin, hSize)
 			end
 			local rectangles = lineFrame:FindFirstChild("ExtraSelections")
@@ -1306,7 +1438,7 @@ local function CreateModule()
 					end
 				end
 			end
-			DrawLineText(self, lineFrame, rowIndex, geometry, ranges, firstGlyph, origin, hSize, syntax)
+			DrawLineText(self, lineFrame, rowIndex, geometry, ranges, firstGlyph, origin, hSize, syntax, endGlyph)
 		end
 
 		for i = maxLines + 1, #self.LineFrames do
@@ -1349,16 +1481,16 @@ local function CreateModule()
 		local thickness = self.ScrollBarThickness or 10
 		local lineHeight = self.SnippetLineHeight or self.FontSize
 		local vertical = #model.display * lineHeight > height
-		local horizontal = self.MaxTextCols * fontWidth > width - (vertical and thickness or 0)
+		local horizontal = not self.TextWrapping and self.MaxTextCols * fontWidth > width - (vertical and thickness or 0)
 		vertical = #model.display * lineHeight > height - (horizontal and thickness or 0)
-		horizontal = self.MaxTextCols * fontWidth > width - (vertical and thickness or 0)
+		horizontal = not self.TextWrapping and self.MaxTextCols * fontWidth > width - (vertical and thickness or 0)
 		local right = vertical and thickness or 0
 		local bottom = horizontal and thickness or 0
 		local scrollV, scrollH = self.ScrollV, self.ScrollH
 		scrollV.VisibleSpace = math.max(0, math.floor((height - bottom) / lineHeight))
 		scrollV.TotalSpace = #model.display
 		scrollH.VisibleSpace = math.max(0, math.floor((width - right) / fontWidth))
-		scrollH.TotalSpace = self.MaxTextCols
+		scrollH.TotalSpace = if self.TextWrapping then 0 else self.MaxTextCols
 		scrollV.Gui.Visible = vertical
 		scrollH.Gui.Visible = horizontal
 		scrollV.Gui.Position = UDim2.new(1, -thickness, 0, 0)
@@ -1388,7 +1520,7 @@ local function CreateModule()
 		self.Frame.LineNumbers.Size = UDim2.new(0, gutter - leading - trailing, 1, -bottom)
 		self.Frame.LineNumbers.TextSize = self.FontSize
 		scrollV:ScrollTo(self.ViewY, true)
-		scrollH:ScrollTo(self.ViewX, true)
+		scrollH:ScrollTo(if self.TextWrapping then 0 else self.ViewX, true)
 		self.ViewY = scrollV.Index
 		self.ViewX = scrollH.Index
 	end

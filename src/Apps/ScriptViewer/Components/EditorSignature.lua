@@ -453,7 +453,7 @@ local function Main()
 				- Apps.CodeViewport.ScrollPixelX(cf)
 			local y = lines.AbsolutePosition.Y
 				- content.AbsolutePosition.Y
-				+ ((cf:SourceToDisplay(cf.CursorY) or cf.CursorY) - cf.ViewY) * fontSize
+				+ ((cf:SourceToDisplay(cf.CursorY, cf.CursorX) or cf.CursorY) - cf.ViewY) * fontSize
 			local aboveRoom = math.max(0, math.floor(y) - 2)
 			local belowRoom = math.max(0, math.floor(content.AbsoluteSize.Y - y - fontSize) - 2)
 			local above = height <= aboveRoom or aboveRoom >= belowRoom

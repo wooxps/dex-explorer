@@ -501,6 +501,7 @@ end
 function Lib.IsShiftDown()
 	return keys.LeftShift
 end
+function Lib.ShortcutText(value) return value end
 function Lib.IsCtrlDown()
 	return keys.LeftControl
 end

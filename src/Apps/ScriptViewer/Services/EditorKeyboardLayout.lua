@@ -37,7 +37,7 @@ local function CreateModule()
 			end
 
 			local function RevealCaret(): ()
-				local row = codeFrame:SourceToDisplay(codeFrame.CursorY)
+				local row = codeFrame:SourceToDisplay(codeFrame.CursorY, codeFrame.CursorX)
 				local lines = codeFrame.GuiElems.LinesFrame or codeFrame.Frame
 				local rows = math.floor(lines.AbsoluteSize.Y / codeFrame.FontSize)
 				if row == nil or rows < 1 then return end

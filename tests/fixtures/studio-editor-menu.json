@@ -54,7 +54,5 @@
       "showScriptInExplorerAction"
     ]
   ],
-  "excluded": {
-    "RENAMEDOCSYMBOL": "No semantic cross-document symbol rename service; textual replacement is not equivalent."
-  }
+  "excluded": {}
 }

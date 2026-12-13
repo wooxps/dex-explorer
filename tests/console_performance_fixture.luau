@@ -142,6 +142,8 @@ end
 
 local LogService = { MessageOut = signal() }
 local input = { InputBegan = signal(), InputEnded = signal(), InputChanged = signal() }
+function input:IsClient() return true end
+function input:GetFocusedTextBox() return nil end
 function input:IsKeyDown()
 	return false
 end
@@ -177,6 +179,9 @@ local window = {
 	Resize = function() end,
 }
 local lib = {
+	ShortcutText = function(value) return value end,
+	IsCtrlDown = function() return true end,
+	CheckMouseInGui = function() return false end,
 	Window = {
 		new = function()
 			return window
@@ -203,7 +208,7 @@ end
 function menu:Destroy()
 	self.destroyed = true
 end
-local apps = { ContextMenu = {
+local apps = { PluginRuntime = { OutputChanged = signal() }, ContextMenu = {
 	new = function()
 		return menu
 	end,
@@ -310,6 +315,29 @@ LogService.MessageOut:Fire("pending [marker]", Enum.MessageType.MessageWarning)
 named("Clear").Activated:Fire()
 drain()
 assert(#rows() == 0 and output.CanvasPosition.Y == 0, "clear discards pending output too")
+menu.items["Show Source"].OnClick()
+local details = { Source = "Panel<Core>", Line = 12, Values = { Color = "<red>" } }
+details.Self = details
+LogService.MessageOut:Fire("data [marker]", Enum.MessageType.MessageWarning, details)
+LogService.MessageOut:Fire("text [marker]", Enum.MessageType.MessageWarning)
+drain()
+assert(#rows() == 2 and rows()[1].Text:find("Panel&lt;Core&gt;:12", 1, true))
+named("ExpandContext").Activated:Fire()
+assert(rows()[1].Text:find("&lt;red&gt;", 1, true))
+apps.PluginRuntime.OutputChanged:Fire("id", { Message = "plugin [marker]", Timestamp = 1, Level = "Warning", Line = 24 }, "Tool")
+menu:Hide()
+named("MessageType").Activated:Fire()
+menu.items["User Plugin"].OnClick()
+drain()
+assert(#rows() == 1 and rows()[1].Text:find("Tool:24", 1, true) and rows()[1].Text:find("User Plugin", 1, true))
+apps.PluginRuntime.OutputChanged:Fire("id")
+assert(#rows() == 0)
+menu.items.Client.OnClick()
+drain()
+assert(#rows() == 2)
+main.ActiveFocusOwner = window
+input.InputBegan:Fire({ KeyCode = Enum.KeyCode.K })
+assert(#rows() == 0, "focused Output can clear with the pointer elsewhere")
 visible = false
 LogService.MessageOut:Fire("pending at close", Enum.MessageType.MessageWarning)
 main.Alive = false

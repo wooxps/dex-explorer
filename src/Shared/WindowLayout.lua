@@ -1,11 +1,11 @@
 --!strict
 
-local Main, Lib, service, env
+local Main, Lib, service, env, Settings
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
-	Main, Lib, service, env = d.Main, d.Lib, d.service, d.env
+	Main, Lib, service, env = d.Main, d.Lib, d.service, d.env, d.Settings
 end
 ------------------------------ Module ------------------------------
 
@@ -36,6 +36,7 @@ local function CreateModule()
 				or type(panel.Closed) ~= "boolean"
 				or type(panel.Minimized) ~= "boolean"
 				or (panel.Dock ~= nil and panel.Dock ~= "left" and panel.Dock ~= "right")
+				or (panel.Tabs ~= nil and type(panel.Tabs) ~= "table")
 				or (panel.Order ~= nil and (not finite(panel.Order, 1, 10000) or panel.Order % 1 ~= 0))
 			then
 				return false
@@ -48,22 +49,39 @@ local function CreateModule()
 				or not finite(side.Width, 200, 100000)
 				or type(side.Hidden) ~= "boolean"
 				or type(side.Panels) ~= "table"
+				or (side.Edges ~= nil and type(side.Edges) ~= "table")
 			then
 				return false
 			end
-			for index, id in pairs(side.Panels) do
-				if
-					not finite(index, 1, #side.Panels)
-					or index % 1 ~= 0
-					or type(id) ~= "string"
-					or seen[id]
-					or not data.Panels[id]
-					or data.Panels[id].Closed
-				then
-					return false
+			for _, list in { side.Panels, side.Edges or {} } do
+				for index, id in list do
+					local panel = data.Panels[id]
+					if not finite(index, 1, #list) or index % 1 ~= 0 or seen[id] or not panel or panel.Closed then
+						return false
+					end
+					seen[id] = true
+					if panel.Tabs then
+						local active = false
+						for position, member in panel.Tabs do
+							local tab = data.Panels[member]
+							if not finite(position, 1, #panel.Tabs) or position % 1 ~= 0 or not tab or tab.Closed then
+								return false
+							end
+							if member == id and not active then
+								active = true
+							elseif seen[member] or tab.Tabs then
+								return false
+							else
+								seen[member] = true
+							end
+						end
+						if not active then return false end
+					end
 				end
-				seen[id] = true
 			end
+		end
+		for id, panel in data.Panels do
+			if panel.Tabs and not seen[id] then return false end
 		end
 		return true
 	end
@@ -94,7 +112,21 @@ local function CreateModule()
 					children[#children + 1] = ids[window]
 				end
 			end
-			data.Sides[name] = { Width = side.Width, Hidden = side.Hidden, Panels = children }
+			local edges = {}
+			for _, slot in side.Edges or {} do
+				table.insert(edges, ids[slot.Active])
+			end
+			data.Sides[name] = { Width = side.Width, Hidden = side.Hidden, Panels = children, Edges = edges }
+		end
+		for id, window in windows do
+			local slot = window.DockSlot
+			if slot and window == slot.Active and #slot.Tabs > 1 then
+				local tabs = {}
+				for _, member in slot.Tabs do
+					table.insert(tabs, ids[member])
+				end
+				data.Panels[id].Tabs = tabs
+			end
 		end
 		return data
 	end
@@ -105,6 +137,7 @@ local function CreateModule()
 		for id, panel in pairs(data.Panels) do
 			local window = windows[id]
 			if window then
+				if window.DockSlot then window.Dock:Detach(window, true) end
 				window:StopTweens()
 				if window.Aligned then
 					window:SetAligned(false)
@@ -143,12 +176,32 @@ local function CreateModule()
 					window:AlignTo(side, #side.Windows + 1, data.Panels[id].Height, true)
 				end
 			end
+			for _, id in saved.Edges or {} do
+				local window = windows[id]
+				if window and window.Alignable and window.Dock then
+					window:SetAligned(true)
+					window.Side = side
+					window.SidePos = data.Panels[id].Order or 1
+					window.Dock:Park(window, true)
+				end
+			end
 			side.Hidden = saved.Hidden
+		end
+		for id, panel in data.Panels do
+			local window = windows[id]
+			if panel.Tabs and window and window.Dock and window.Side then
+				for index, member in panel.Tabs do
+					local tab = windows[member]
+					if tab and tab ~= window and tab.Alignable then
+						window.Dock:Join(tab, window, index, true)
+					end
+				end
+			end
 		end
 		update(true)
 		for _, window in pairs(windows) do
 			if not window.Closed then
-				if window.Side and window.Side.Hidden then
+				if window.Side and (window.Side.Hidden or (window.DockSlot and (window.DockSlot.Edge or window.DockSlot.Active ~= window))) then
 					window.OnDeactivate:Fire()
 				elseif window.Minimized then
 					window.OnMinimize:Fire()
@@ -159,6 +212,269 @@ local function CreateModule()
 		end
 		return true
 	end
+
+	local PanelNames = table.freeze({ ScriptViewer = "Script Editor", SaveInstance = "Save Instance", ModelViewer = "3D Preview" })
+
+	local function GetSlot(window: any): any
+		if not window.DockSlot then
+			window.DockSlot = { Active = window, Tabs = { window } }
+		end
+		return window.DockSlot
+	end
+
+	local function SetPanelVisible(window: any, visible: boolean): ()
+		if window.GuiElems then window.GuiElems.Main.Visible = visible end
+	end
+
+	local function ClearTabs(window: any): ()
+		if not window.TabStrip then return end
+		window.TabStrip:Destroy()
+		window.TabStrip = nil
+		window.GuiElems.Title.Visible = true
+	end
+
+	local function EdgeOffset(side: any): number
+		return if side.Hidden or #side.Windows == 0 then 0 else side.Width + 6
+	end
+
+	function Layout.ConnectPanels(windows: any, sides: any, update: (boolean) -> (), screen: ScreenGui?, schedule: () -> ()): any
+		local dock = {}
+		local layer, peeking
+		local function DrawTabs(slot: any): ()
+			local active = slot.Active
+			ClearTabs(active)
+			if not screen or #slot.Tabs < 2 then return end
+			active.GuiElems.Title.Visible = false
+			local strip = Instance.new("Frame")
+			strip.Name = "PanelTabs"
+			strip.BackgroundTransparency = 1
+			strip.Size = UDim2.new(1, -46, 1, 0)
+			strip.ZIndex = active.GuiElems.TopBar.ZIndex + 1
+			strip.Parent = active.GuiElems.TopBar
+			active.TabStrip = strip
+			for i, tab in slot.Tabs do
+				local button = Instance.new("TextButton")
+				Lib.StudioText(button)
+				button.Name = tab.PanelName
+				button.Text = tab.PanelName
+				button.TextTruncate = Enum.TextTruncate.AtEnd
+				button.Size = UDim2.new(1 / #slot.Tabs, -2, 1, 0)
+				button.Position = UDim2.fromScale((i - 1) / #slot.Tabs, 0)
+				button.BackgroundColor3 = if tab == active then Settings.Theme.Main2 else Settings.Theme.Main1
+				button.TextColor3 = if tab == active then Settings.Theme.Text else Settings.Theme.PlaceholderText
+				button.BorderSizePixel = 0
+				button.ZIndex = strip.ZIndex
+				button.Activated:Connect(function()
+					if not active.Dragging and tab.DockSlot == slot then dock:Select(tab) end
+				end)
+				button.Parent = strip
+			end
+		end
+
+		function dock:PositionEdges(): ()
+			if not layer then return end
+			for _, side in sides do
+				local left = side == sides.left
+				local x = EdgeOffset(side)
+				local height = math.min(114, math.floor(screen.AbsoluteSize.Y / math.max(1, #side.Edges)))
+				for i, slot in side.Edges do
+					local button = slot.Button
+					button.Position = UDim2.new(if left then 0 else 1, if left then x + 12 else -x - 12, 0, (i - 0.5) * height)
+					button.Size = UDim2.fromOffset(math.max(1, height - 2), 24)
+					button.Text = slot.Active.PanelName
+					if slot == peeking then
+						local main = slot.Active.GuiElems.Main
+						local width = math.min(side.Width, math.max(1, screen.AbsoluteSize.X - x - 24))
+						main.Position = UDim2.new(if left then 0 else 1, if left then x + 24 else -x - 24 - width, 0, 0)
+						main.Size = UDim2.new(0, width, 1, 0)
+					end
+				end
+			end
+		end
+
+		function dock:Collapse(silent: boolean?): ()
+			if not peeking then return end
+			local window = peeking.Active
+			peeking = nil
+			SetPanelVisible(window, false)
+			if not silent then window.OnDeactivate:Fire() end
+		end
+
+		function dock:Peek(slot: any): ()
+			if peeking == slot or not slot.Edge then return end
+			self:Collapse()
+			peeking = slot
+			local window = slot.Active
+			self:PositionEdges()
+			SetPanelVisible(window, true)
+			window.OnActivate:Fire()
+		end
+
+		function dock:IsVisible(window: any): boolean
+			local slot = window.DockSlot
+			return slot.Active == window and (if slot.Edge then peeking == slot else not window.Side.Hidden)
+		end
+
+		function dock:Select(window: any, silent: boolean?): ()
+			local slot = window.DockSlot
+			local active = slot.Active
+			if active == window then
+				if slot.Edge and not silent then self:Peek(slot) end
+				return
+			end
+			local side = active.Side
+			local index = table.find(side.Windows, active)
+			if index then side.Windows[index] = window end
+			window.SidePos, window.SizeX, window.SizeY = active.SidePos, active.SizeX, active.SizeY
+			if window.Gui then window.Gui.DisplayOrder = active.Gui.DisplayOrder end
+			ClearTabs(active)
+			SetPanelVisible(active, false)
+			slot.Active = window
+			DrawTabs(slot)
+			SetPanelVisible(window, not slot.Edge or peeking == slot)
+			if silent then return end
+			if not slot.Edge or peeking == slot then
+				update(true)
+				active.OnDeactivate:Fire()
+				if self:IsVisible(window) then window.OnActivate:Fire() end
+			else
+				self:Peek(slot)
+			end
+			schedule()
+		end
+
+		function dock:Join(window: any, target: any, position: number?, silent: boolean?): ()
+			if window == target or window.Closed or not target.Side or window.Aligned then return end
+			local slot = GetSlot(target)
+			window:StopTweens()
+			window:SetAligned(true)
+			window.Side, window.DockSlot = target.Side, slot
+			table.insert(slot.Tabs, math.min(position or math.huge, #slot.Tabs + 1), window)
+			if silent then
+				SetPanelVisible(window, false)
+				DrawTabs(slot)
+			else
+				self:Select(window)
+			end
+		end
+
+		local function RemoveEdge(slot: any): ()
+			local edges = slot.Active.Side.Edges
+			table.remove(edges, table.find(edges, slot))
+			if slot.Button then
+				slot.Button:Destroy()
+				slot.Button = nil
+			end
+			if peeking == slot then peeking = nil end
+			slot.Edge = nil
+		end
+
+		function dock:Detach(window: any, silent: boolean?): ()
+			local slot = window.DockSlot
+			local index = table.find(slot.Tabs, window)
+			if slot.Edge and window.GuiElems then
+				window.GuiElems.Main.Size = UDim2.fromOffset(window.SizeX, window.SizeY)
+			end
+			table.remove(slot.Tabs, index)
+			if #slot.Tabs == 0 then
+				if slot.Edge then RemoveEdge(slot) end
+			elseif slot.Active == window then
+				self:Select(slot.Tabs[math.min(index, #slot.Tabs)], true)
+				if not silent and self:IsVisible(slot.Active) then slot.Active.OnActivate:Fire() end
+			else
+				DrawTabs(slot)
+			end
+			if #slot.Tabs == 1 and not slot.Edge then slot.Active.DockSlot = nil end
+			window.DockSlot = nil
+			ClearTabs(window)
+			SetPanelVisible(window, true)
+			if not silent then schedule() end
+		end
+
+		function dock:Park(window: any, silent: boolean?): ()
+			local side = window.Side
+			local index = table.find(side.Windows, window)
+			if index then table.remove(side.Windows, index) end
+			local slot = GetSlot(window)
+			slot.Edge = true
+			table.insert(side.Edges, slot)
+			SetPanelVisible(window, false)
+			if screen then
+				if not layer then
+					layer = Instance.new("ScreenGui")
+					layer.DisplayOrder = Main.DisplayOrders.SideWindow + 1
+					Lib.ShowGui(layer)
+				end
+				local button = Instance.new("TextButton")
+				Lib.StudioText(button)
+				button.Name = "EdgeTab"
+				button.Rotation = if side == sides.left then -90 else 90
+				button.AnchorPoint = Vector2.new(0.5, 0.5)
+				button.BackgroundColor3 = Settings.Theme.Main1
+				button.BorderSizePixel = 0
+				button.TextTruncate = Enum.TextTruncate.AtEnd
+				button.Activated:Connect(function() self:Peek(slot) end)
+				button.Parent = layer
+				slot.Button = button
+				window.Gui.DisplayOrder = Main.DisplayOrders.SideWindow + 1
+			end
+			if not silent then
+				update(true)
+				window.OnDeactivate:Fire()
+				schedule()
+			end
+		end
+
+		function dock:Pin(window: any): ()
+			local slot = window.DockSlot
+			if not slot or not slot.Edge then
+				self:Park(window)
+				return
+			end
+			local side = window.Side
+			if side.Hidden and not Lib.Window.SetSideVisible(side, true) then return end
+			local wasVisible = peeking == slot
+			RemoveEdge(slot)
+			if #slot.Tabs == 1 then window.DockSlot = nil end
+			SetPanelVisible(window, true)
+			local index = math.min(window.SidePos or 1, #side.Windows + 1)
+			if screen then
+				local available = screen.AbsoluteSize.Y - 4 * #side.Windows
+				local total = 0
+				for _, peer in side.Windows do total += peer.SizeY end
+				local ratio = math.max(0, available - window.SizeY) / math.max(1, total)
+				for _, peer in side.Windows do peer.SizeY *= ratio end
+			end
+			table.insert(side.Windows, index, window)
+			update(true)
+			if not wasVisible then window.OnActivate:Fire() end
+			schedule()
+		end
+
+		for id, window in windows do
+			window.PanelName = PanelNames[id] or id
+			window.Dock = dock
+		end
+		for _, side in sides do side.Edges = {} end
+		if screen then
+			Main.TrackSignal(service.UserInputService.InputBegan, function(input: InputObject)
+				if not peeking then return end
+				local kind = input.UserInputType
+				if input.KeyCode == Enum.KeyCode.Escape and not service.UserInputService:GetFocusedTextBox() then
+					dock:Collapse()
+				elseif kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+					local main = peeking.Active.GuiElems.Main
+					local point = input.Position
+					local pos, size = main.AbsolutePosition, main.AbsoluteSize
+					if point.X < pos.X or point.Y < pos.Y or point.X >= pos.X + size.X or point.Y >= pos.Y + size.Y then
+						dock:Collapse()
+					end
+				end
+			end)
+		end
+		return dock
+	end
+
 	function Layout.Create(windows, sides, update)
 		local self = { Path = "dex-explorer/window-layout.json", Restoring = false }
 		local previous, scheduled, stopped = nil, false, false
