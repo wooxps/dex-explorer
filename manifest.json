@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "2b19321705f3fc31d1bd",
+  "release": "821d316e8b247f196eee",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -112,6 +112,7 @@
     "Properties": "src/Apps/Properties/Properties.lua",
     "PropertySchema": "src/Apps/Properties/Util/PropertySchema.lua",
     "PropertyValueCodec": "src/Apps/Properties/Util/PropertyValueCodec.lua",
+    "PropertyVisibility": "src/Apps/Properties/Util/PropertyVisibility.lua",
     "ExplorerInferenceOverlay": "src/Apps/Reconstructor/Adapters/ExplorerInferenceOverlay.lua",
     "Reconstructor": "src/Apps/Reconstructor/Reconstructor.lua",
     "BytecodePaths": "src/Apps/Reconstructor/Services/BytecodePaths.lua",
@@ -706,9 +707,9 @@
       "sha256": "9678d714c998ed58e45a0935cef8aaf7cc68c5434f9319361426940fa0ebcb4e"
     },
     "src/Apps/Properties/Properties.lua": {
-      "bytes": 88386,
-      "checksum": 1853597947,
-      "sha256": "e4bceb4a6f6a4b60862e03ed62f0b1f33ac89b139970ea4b2be9ad235db16d8c"
+      "bytes": 88811,
+      "checksum": 1533098752,
+      "sha256": "b3b59625c3dccf48cd0b2a176865db9e3524b8cf21b8b5c76c1409e31e6d3ef2"
     },
     "src/Apps/Properties/Util/PropertySchema.lua": {
       "bytes": 5755,
@@ -719,6 +720,11 @@
       "bytes": 3436,
       "checksum": 1347365598,
       "sha256": "d1080385409273a7b6b39f7016bd7aaf30e15daee9856de17d0632ffe955103e"
+    },
+    "src/Apps/Properties/Util/PropertyVisibility.lua": {
+      "bytes": 7621,
+      "checksum": 2045052429,
+      "sha256": "c53c68b7c95f54d4fa78c9ecff4655eae1764ccd86dc5f2a874baa95af49e674"
     },
     "src/Apps/Reconstructor/Adapters/ExplorerInferenceOverlay.lua": {
       "bytes": 5215,
@@ -1166,9 +1172,9 @@
       "sha256": "403ef993a4be8ed8c91cb5e06c8ede1aa38fceb9f6532a3c830abf086b0961a0"
     },
     "main.lua": {
-      "bytes": 101160,
-      "checksum": 724102979,
-      "sha256": "ee33b9a601ec1d976b46fc4aa45e01b51c047aff478d948f8d1b7940d4472ef2"
+      "bytes": 101184,
+      "checksum": 2906584924,
+      "sha256": "e1a4e5cd41ce7acfea865f13969c4d2bb3e548b142a9b5992c8162d1c086ae3c"
     },
     "studio_assets.lua": {
       "bytes": 1135161,

@@ -3,6 +3,7 @@ import subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[1]
 lib=(ROOT/'src/Shared/Lib.lua').read_text()
 loader=(ROOT/'main.lua').read_text(encoding='utf-8')
+visibility=(ROOT/'src/Apps/Properties/Util/PropertyVisibility.lua').read_text(encoding='utf-8')
 schema=(ROOT/'src/Apps/Properties/Util/PropertySchema.lua').read_text(encoding='utf-8')
 props=(ROOT/'src/Apps/Properties/Properties.lua').read_text()
 view=(ROOT/'src/Apps/Properties/Components/StudioPropertiesView.lua').read_text()
@@ -411,6 +412,9 @@ local game={GetAttributes=function(obj) return obj.Attributes end}
 local getAttribute=function(obj,name) return obj.Attributes[name] end
 local service={CollectionService={GetTags=function(_, obj) return obj.Tags end}}
 local Apps={ReflectionService={IsVisible=function() return true end}}
+Apps.PropertyVisibility=(function()
+""" + visibility + r"""
+end)().Main()
 Apps.PropertySchema=(function()
 """ + schema + r"""
 end)().Main()
@@ -438,16 +442,68 @@ do
  API.Classes.Sound={Name="Sound"}
  assert(categoryOrder.Asset==nil and categoryOrder.Emitter==nil)
  local soundProps={}
+ local function visible(name)
+  for _,row in viewList do
+   if row.CategoryName==name or row.Name==name then return true end
+  end
+  return false
+ end
  for _,name in {"SoundId","TimeLength","IsLoaded","AudioContent","RollOffMode","LoopRegion"} do
   table.insert(soundProps,{Name=name,Class="Sound",ValueType={Name="Content"},Tags={},
    Category=name=="RollOffMode" and "Emitter" or name=="LoopRegion" and "Regions" or "Asset"})
  end
+ table.insert(soundProps,{Name="PlaybackRegion",Class="Sound",ValueType={Name="NumberRange"},Tags={},Category="Regions"})
  outer.GetIndexableProps=function() return soundProps end
- Explorer.Selection.List={{Obj={ClassName="Sound",Attributes={},Tags={}}}}
+ local function sound(enabled)
+  local events=signal()
+  return {ClassName="Sound",Attributes={},Tags={},PlaybackRegionsEnabled=enabled,Events=events,
+   GetPropertyChangedSignal=function(_,key) assert(key=="PlaybackRegionsEnabled") return events end}
+ end
+ local first=sound(false)
+ Explorer.Selection.List={{Obj=first}}
  outer.ShowExplorerProps()
  assert(viewList[1].CategoryName=="Asset" and viewList[2].Name=="AudioContent")
  assert(viewList[3].Name=="Preview" and viewList[3].Depth==2 and viewList[4].Name=="IsLoaded")
  assert(viewList[5].Name=="TimeLength" and viewList[6].CategoryName=="Emitter")
+ assert(not visible("Regions") and not visible("LoopRegion") and not visible("PlaybackRegion"))
+ assert(#first.Events.handlers==1,"two region rows share one listener")
+ first.PlaybackRegionsEnabled=true
+ first.Events:Fire()
+ flushTasks()
+ assert(visible("Regions") and visible("LoopRegion") and visible("PlaybackRegion"))
+ expanded.CAT_Regions=false
+ first.PlaybackRegionsEnabled=false
+ first.Events:Fire()
+ flushTasks()
+ assert(not visible("Regions"))
+ first.PlaybackRegionsEnabled=true
+ first.Events:Fire()
+ flushTasks()
+ assert(visible("Regions") and not visible("LoopRegion"),"collapsed state survives a hide and show")
+ expanded.CAT_Regions=true
+ first.PlaybackRegionsEnabled=false
+ first.Events:Fire()
+ local second=sound(true)
+ Explorer.Selection.List={{Obj=first},{Obj=second}}
+ outer.ShowExplorerProps()
+ flushTasks()
+ assert(visible("PlaybackRegion"),"one applicable sound keeps the row available")
+ second.PlaybackRegionsEnabled=false
+ second.Events:Fire()
+ flushTasks()
+ assert(not visible("Regions"))
+ Properties.SearchText="region"
+ Properties.Update()
+ assert(not visible("LoopRegion") and not visible("Regions"))
+ Settings.Properties.ShowHidden=true
+ outer.ShowExplorerProps()
+ assert(visible("Regions") and visible("PlaybackRegion"))
+ Settings.Properties.ShowHidden=false
+ Properties.SearchText=""
+ Explorer.Selection.List={{Obj=first}}
+ outer.ShowExplorerProps()
+ assert(not visible("Regions"))
+ print("PASS: Sound visibility, category collapse, search, Show Hidden and mixed selections")
  expanded["Sound.AudioContent"]=false
  Properties.Update()
  assert(viewList[3].Name=="IsLoaded")
@@ -537,6 +593,75 @@ do
  assert(#schema.GetReadableProperties({},cls,{},provider)==4)
  assert(#schema.GetReadableProperties({},cls,{Blocked=true},{})==3)
  print("PASS: reflected classes, typed properties, inherited fallback, priority groups and visibility")
+end
+do
+ local changes=0
+ local function object(values)
+  local events={}
+  function values:GetPropertyChangedSignal(name)
+   if not events[name] then events[name]=signal() end
+   return events[name]
+  end
+  function values:set(name,value)
+   self[name]=value
+   self:GetPropertyChangedSignal(name):Fire()
+  end
+  return values
+ end
+ local audio=object({AcousticSimulationEnabled=false})
+ local visibility=Apps.PropertyVisibility.Create({SoundService=audio},function() changes+=1 end)
+ local function bind(class,items,fields)
+  visibility.Clear()
+  local props={}
+  for _,name in fields do table.insert(props,{Class=class,Name=name}) end
+  visibility.Bind(props,{[class]=items})
+  return function(i) return not visibility.Hidden[props[i]] end
+ end
+ local h=object({UseJumpPower=false})
+ local visible=bind("Humanoid",{h},{"JumpHeight","JumpPower","Health"})
+ assert(visible(1) and not visible(2) and visible(3))
+ h:set("UseJumpPower",true)
+ h:set("UseJumpPower",false)
+ h:set("UseJumpPower",true)
+ flushTasks()
+ assert(changes==1 and not visible(1) and visible(2))
+ h:set("UseJumpPower",false)
+ local image=object({ScaleType="Tile"})
+ visible=bind("ImageButton",{image},{"SliceCenter","SliceScale","TileSize"})
+ flushTasks()
+ assert(changes==1 and visible(3) and not visible(1) and not visible(2))
+ image:set("ScaleType","Slice")
+ flushTasks()
+ assert(changes==2 and not visible(3) and visible(1) and visible(2))
+ local hinge=object({ActuatorType="Motor",LimitsEnabled=false})
+ visible=bind("HingeConstraint",{hinge},{"UpperAngle","TargetAngle","AngularVelocity"})
+ assert(not visible(1) and not visible(2) and visible(3))
+ hinge:set("ActuatorType","Servo")
+ hinge:set("LimitsEnabled",true)
+ flushTasks()
+ assert(visible(1) and visible(2) and not visible(3))
+ local a=object({LimitsEnabled=false,TwistLimitsEnabled=true})
+ local b=object({LimitsEnabled=true,TwistLimitsEnabled=false})
+ visible=bind("BallSocketConstraint",{a,b},{"TwistLimitsEnabled","TwistUpperAngle"})
+ assert(visible(1) and not visible(2),"conditions must hold on the same object")
+ b:set("TwistLimitsEnabled",true)
+ flushTasks()
+ assert(visible(2))
+ visible=bind("AudioListener",{object({})},{"AcousticSimulationEnabled"})
+ assert(not visible(1))
+ audio:set("AcousticSimulationEnabled",true)
+ flushTasks()
+ assert(visible(1))
+ local unknown=setmetatable({},{__index=function() error("denied") end})
+ visible=bind("Sound",{unknown},{"PlaybackRegion"})
+ assert(visible(1),"missing controlling values keep editable rows available")
+ local before=changes
+ visibility.Clear()
+ audio:set("AcousticSimulationEnabled",false)
+ h:set("UseJumpPower",true)
+ flushTasks()
+ assert(changes==before and not next(visibility.Hidden))
+ print("PASS: dynamic jump, image, constraint, service, unreadable data and stale listener handling")
 end
 local list=Explorer.Selection.List
 for _, class in {"Part","Part","MeshPart","Folder","Part","Missing","MeshPart","Folder"} do

@@ -310,6 +310,7 @@ Main = (function()
 		"PropertyColumnSplitter",
 		"PropertyValueCodec",
 		"PropertySchema",
+		"PropertyVisibility",
 		"PropertyReader",
 		"PropertyValueEditors",
 		"PropertyValueCell",

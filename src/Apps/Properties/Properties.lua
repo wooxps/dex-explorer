@@ -483,7 +483,15 @@ local function CreateModule()
 		return emptyAttributes, job
 	end
 
+	local visibility = Apps.PropertyVisibility.Create(service, function()
+		if window and not window:IsContentVisible() then return end
+		Properties.Update()
+		Properties.Refresh()
+	end)
+	Properties.HiddenRows = visibility.Hidden
+
 	Properties.ShowExplorerProps = function()
+		visibility.Clear()
 		if Properties.CancelAttributeRename then
 			Properties.CancelAttributeRename()
 		end
@@ -764,6 +772,7 @@ local function CreateModule()
 		end)
 
 		Properties.ClassLists = classLists
+		if not showHidden then visibility.Bind(props, classLists) end
 		if Properties.PreviewSound then
 			soundPreview.Select(Properties.FindFirstObjWhichIsA("Sound"))
 		end
@@ -958,6 +967,7 @@ local function CreateModule()
 		local function recur(props, depth, parentCategory)
 			for i = 1, #props do
 				local prop = props[i]
+				if depth == 1 and Properties.HiddenRows[prop] then continue end
 				local propName = prop.Name
 				local subName = prop.SubName
 				local category = parentCategory or prop.Category
@@ -2827,12 +2837,14 @@ local function CreateModule()
 		window.OnResizeApplied = resizeProperties
 		local resizeView = Lib.FrameTask(resizeProperties)
 		Main.AddCleanup(function()
+			visibility.Clear()
 			resizeView:Cancel()
 			window.OnResizeApplied = nil
 			soundPreview.Reset()
 			SuspendPropertyRows()
 		end)
 		local function SuspendProperties(): ()
+			visibility.Clear()
 			clearAttributeCache()
 			SuspendPropertyRows()
 		end
