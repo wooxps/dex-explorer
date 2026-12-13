@@ -298,6 +298,8 @@ print("PASS: actual tag menu suggestions, target capture and new-tag entry")
 end
 """]
 parts += [(root / 'tests/color_picker_mock.luau').read_text(), lib[lib.index('\tLib.ColorPicker ='):lib.index('\n\tLib.NumberSequenceEditor')], (root / 'tests/color_picker.spec.luau').read_text()]
+parts += [(root / 'tests/sequence_editors.spec.luau').read_text(encoding='utf-8').replace(
+    'SEQUENCE_EDITORS_SOURCE()', lib[lib.index('\tLib.NumberSequenceEditor ='):lib.index('\tLib.ViewportTextBox =')])]
 parts += ["""
 BrickColor={new=function() return {Name="Medium stone grey"} end,palette=function(i) assert(i<128,"palette index resets for each picker") return {Color=Color3.fromRGB(i,i,i)} end}
 """,lib[lib.index('\tLib.BrickColorPicker ='):lib.index('\n\tLib.ColorPicker =')],"""

@@ -10068,24 +10068,41 @@ local function CreateModule()
 				newMt.OnPreview:Fire(chosenColor)
 			end
 
-			local function handleInputBegan(input, updateFunc)
-				if
-					input.UserInputType == Enum.UserInputType.MouseButton1
-					or input.UserInputType == Enum.UserInputType.Touch
-				then
-					updateFunc()
-					while user:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) do
-						task.wait()
-						if user:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
-							updateFunc()
-						end
-					end
-				end
+			local heldInput, moveEvent, endEvent, focusEvent
+			local function stopInput()
+				heldInput = nil
+				if moveEvent then moveEvent:Disconnect() moveEvent = nil end
+				if endEvent then endEvent:Disconnect() endEvent = nil end
+				if focusEvent then focusEvent:Disconnect() focusEvent = nil end
 			end
 
-			local function colorSpaceInput()
-				local relativeX = mouse.X - colorSpace.AbsolutePosition.X
-				local relativeY = mouse.Y - colorSpace.AbsolutePosition.Y
+			local function beginInput(input, move)
+				local touch = input.UserInputType == Enum.UserInputType.Touch
+				if not touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return false end
+				stopInput()
+				heldInput = input
+				endEvent = user.InputEnded:Connect(function(other)
+					if other == input or (not touch and other.UserInputType == Enum.UserInputType.MouseButton1) then
+						stopInput()
+					end
+				end)
+				focusEvent = user.WindowFocusReleased:Connect(stopInput)
+				if move then
+					moveEvent = user.InputChanged:Connect(function(other)
+						if touch and other == input then
+							move(other.Position)
+						elseif not touch and other.UserInputType == Enum.UserInputType.MouseMovement then
+							move(mouse)
+						end
+					end)
+					move(if touch then input.Position else mouse)
+				end
+				return true
+			end
+
+			local function colorSpaceInput(position)
+				local relativeX = position.X - colorSpace.AbsolutePosition.X
+				local relativeY = position.Y - colorSpace.AbsolutePosition.Y
 
 				if relativeX < 0 then
 					relativeX = 0
@@ -10109,8 +10126,8 @@ local function CreateModule()
 				updateColor()
 			end
 
-			local function colorStripInput()
-				local relativeY = mouse.Y - colorStrip.AbsolutePosition.Y
+			local function colorStripInput(position)
+				local relativeY = position.Y - colorStrip.AbsolutePosition.Y
 
 				if relativeY < 0 then
 					relativeY = 0
@@ -10126,88 +10143,31 @@ local function CreateModule()
 			end
 
 			colorSpace.InputBegan:Connect(function(input)
-				handleInputBegan(input, colorSpaceInput)
+				beginInput(input, colorSpaceInput)
 			end)
 			colorStrip.InputBegan:Connect(function(input)
-				handleInputBegan(input, colorStripInput)
+				beginInput(input, colorStripInput)
 			end)
+			window.OnDeactivate:Connect(stopInput)
+			window.OnMinimize:Connect(stopInput)
 
 			local function hookButtons(frame, func)
+				local function step(input, delta)
+					local value = tonumber(frame.Text)
+					if not value or not beginInput(input) then return end
+					repeat
+						value += delta
+						func(value)
+						task.wait(0.3)
+					until heldInput ~= input
+				end
 				frame.ArrowFrame.Up.InputBegan:Connect(function(input)
-					if
-						input.UserInputType == Enum.UserInputType.MouseButton1
-						or input.UserInputType == Enum.UserInputType.Touch
-					then
-						local releaseEvent, runEvent
-						local startTime = tick()
-						local pressing = true
-						local startNum = tonumber(frame.Text)
-
-						if not startNum then
-							return
-						end
-
-						releaseEvent = user.InputEnded:Connect(function(endInput)
-							if
-								endInput.UserInputType == Enum.UserInputType.MouseButton1
-								or endInput.UserInputType == Enum.UserInputType.Touch
-							then
-								releaseEvent:Disconnect()
-								pressing = false
-							end
-						end)
-
-						startNum = startNum + 1
-						func(startNum)
-						while pressing do
-							if tick() - startTime > 0.3 then
-								startNum = startNum + 1
-								func(startNum)
-								startTime = tick()
-							end
-							task.wait(0.1)
-						end
-					end
+					step(input, 1)
 				end)
-
 				frame.ArrowFrame.Down.InputBegan:Connect(function(input)
-					if
-						input.UserInputType == Enum.UserInputType.MouseButton1
-						or input.UserInputType == Enum.UserInputType.Touch
-					then
-						local releaseEvent, runEvent
-						local startTime = tick()
-						local pressing = true
-						local startNum = tonumber(frame.Text)
-
-						if not startNum then
-							return
-						end
-
-						releaseEvent = user.InputEnded:Connect(function(endInput)
-							if
-								endInput.UserInputType == Enum.UserInputType.MouseButton1
-								or endInput.UserInputType == Enum.UserInputType.Touch
-							then
-								releaseEvent:Disconnect()
-								pressing = false
-							end
-						end)
-
-						startNum = startNum - 1
-						func(startNum)
-						while pressing do
-							if tick() - startTime > 0.3 then
-								startNum = startNum - 1
-								func(startNum)
-								startTime = tick()
-							end
-							task.wait(0.1)
-						end
-					end
+					step(input, -1)
 				end)
 			end
-
 
 			local function updateHue(str)
 				local num = tonumber(str)
@@ -10721,7 +10681,6 @@ local function CreateModule()
 			end
 			local gui = window.Gui
 			local pickerGui = gui.Main
-			local pickerTopBar = pickerGui.TopBar
 			local pickerFrame = pickerGui.Content
 			pickerFrame.BackgroundColor3 = Settings.Theme.Main1
 			for _, child in ipairs(pickerFrame:GetDescendants()) do
@@ -10746,7 +10705,6 @@ local function CreateModule()
 			local deleteButton = pickerFrame.Delete
 			local resetButton = pickerFrame.Reset
 			local closeButton = pickerFrame.Close
-			local topClose = pickerTopBar.Close
 
 			local points = { { 1, 0, 3 }, { 8, 0.05, 1 }, { 5, 0.6, 2 }, { 4, 0.7, 4 }, { 6, 1, 4 } }
 			local lines = {}
@@ -11098,7 +11056,7 @@ local function CreateModule()
 					local toPoint = points[i + 1]
 					local deltaY = toPoint[4].Position.Y.Offset - fromPoint[4].Position.Y.Offset
 					local deltaX = toPoint[4].Position.X.Offset - fromPoint[4].Position.X.Offset
-					local slope = deltaY / deltaX
+					local slope = if deltaX == 0 then deltaY else deltaY / deltaX
 
 					local fromEnvelope = fromPoint[3]
 					local nextEnvelope = toPoint[3]
@@ -11108,9 +11066,6 @@ local function CreateModule()
 					local maxRise = math.abs(toPoint[4].Position.Y.Offset - fromPoint[4].Position.Y.Offset)
 
 					for lineCount = math.min(fromPoint[4].Position.X.Offset + 1, toPoint[4].Position.X.Offset), toPoint[4].Position.X.Offset do
-						if deltaX == 0 and deltaY == 0 then
-							return
-						end
 						local riseNow = math.floor(currentRise)
 						local line = lines[lineCount + 3]
 						if line then
@@ -11133,8 +11088,7 @@ local function CreateModule()
 						totalRise = totalRise + riseNow
 						currentRise = currentRise - riseNow + math.abs(slope)
 
-						local envPercent = (lineCount - fromPoint[4].Position.X.Offset)
-							/ (toPoint[4].Position.X.Offset - fromPoint[4].Position.X.Offset)
+						local envPercent = if deltaX == 0 then 1 else (lineCount - fromPoint[4].Position.X.Offset) / deltaX
 						local envLerp = fromEnvelope + (nextEnvelope - fromEnvelope) * envPercent
 						local relativeSize = (envLerp / 10) * numberLineSize.Y
 
@@ -11170,6 +11124,9 @@ local function CreateModule()
 				beginPoint = points[1]
 				endPoint = points[#points]
 				currentlySelected = nil
+				currentPoint = nil
+				newMt.Sequence = seq
+				timeBox.Text, valueBox.Text, envelopeBox.Text = "", "", ""
 				redraw()
 				envelopeDragTop.Visible = false
 				envelopeDragBottom.Visible = false
@@ -11298,7 +11255,7 @@ local function CreateModule()
 			resetButton.MouseButton1Click:Connect(function()
 				if resetSequence then
 					newMt:SetSequence(resetSequence)
-					buildSequence()
+					newMt.OnSelect:Fire(resetSequence)
 				end
 			end)
 
@@ -11603,7 +11560,6 @@ local function CreateModule()
 			end
 			local gui = window.Gui
 			local pickerGui = gui.Main
-			local pickerTopBar = pickerGui.TopBar
 			local pickerFrame = pickerGui.Content
 			pickerFrame.BackgroundColor3 = Settings.Theme.Main1
 			for _, child in ipairs(pickerFrame:GetDescendants()) do
@@ -11630,7 +11586,6 @@ local function CreateModule()
 			local deleteButton = pickerFrame.Delete
 			local resetButton = pickerFrame.Reset
 			local closeButton = pickerFrame.Close
-			local topClose = pickerTopBar.Close
 
 			local user = service.UserInputService
 			local mouse = service.Players.LocalPlayer:GetMouse()
@@ -11776,7 +11731,16 @@ local function CreateModule()
 			end
 			newMt.Redraw = redraw
 
+			local pickerPoint
+			local function closePicker()
+				pickerPoint = nil
+				local picker = newMt.ColorPicker
+				if picker and not picker.Window.Closed then picker.Window:Close(true) end
+			end
+			window.OnDeactivate:Connect(closePicker)
+
 			local function loadSequence(self, seq)
+				closePicker()
 				resetSequence = seq
 				for i, v in pairs(colors) do
 					if v[3] then
@@ -11834,17 +11798,22 @@ local function CreateModule()
 						relativeX = maxSize
 					end
 
+					if maxSize <= 0 then return end
 					local raw = relativeX / maxSize
 					local fromColor = nil
 					local toColor = nil
 					for i, col in pairs(colors) do
-						if col[2] >= raw then
-							fromColor = colors[math.max(i - 1, 1)]
+						if col[2] == raw then
+							updateInputs(col)
+							return
+						end
+						if col[2] > raw then
+							fromColor = colors[i - 1]
 							toColor = colors[i]
 							break
 						end
 					end
-					local lerpColor = fromColor[1]:lerp(toColor[1], (raw - fromColor[2]) / (toColor[2] - fromColor[2]))
+					local lerpColor = fromColor[1]:Lerp(toColor[1], (raw - fromColor[2]) / (toColor[2] - fromColor[2]))
 					local newPoint = { lerpColor, raw }
 					newPoint[3] = placeArrow(newPoint[2], newPoint)
 					table.insert(colors, newPoint)
@@ -11891,6 +11860,7 @@ local function CreateModule()
 			end)
 
 			timeBox:GetPropertyChangedSignal("Text"):Connect(function()
+				if not timeBox:IsFocused() then return end
 				local point = currentPoint
 				local num = tonumber(timeBox.Text)
 				if point and num and point ~= beginPoint and point ~= endPoint then
@@ -11906,15 +11876,18 @@ local function CreateModule()
 					input.UserInputType == Enum.UserInputType.MouseButton1
 					or input.UserInputType == Enum.UserInputType.Touch
 				then
+					if not currentPoint then return end
 					local editor = newMt.ColorPicker
 					if not editor then
 						editor = Lib.ColorPicker.new()
 						editor.Window:SetTitle("ColorSequence Color Picker")
 
 						editor.OnSelect:Connect(function(col)
-							if currentPoint then
-								currentPoint[1] = col
-							end
+							local target = pickerPoint
+							pickerPoint = nil
+							if not target or not table.find(colors, target) then return end
+							target[1] = col
+							if currentPoint == target then colorBox.BackgroundColor3 = col end
 							buildSequence()
 							redraw()
 						end)
@@ -11922,12 +11895,15 @@ local function CreateModule()
 						newMt.ColorPicker = editor
 					end
 
+					pickerPoint = currentPoint
+					editor:SetColor(pickerPoint[1])
 					editor.Window:ShowAndFocus()
 				end
 			end)
 
 			deleteButton.MouseButton1Click:Connect(function()
 				if currentPoint and currentPoint ~= beginPoint and currentPoint ~= endPoint then
+					if pickerPoint == currentPoint then closePicker() end
 					for i, v in pairs(colors) do
 						if v == currentPoint then
 							v[3]:Destroy()
@@ -11936,7 +11912,7 @@ local function CreateModule()
 						end
 					end
 					currentlySelected = nil
-					updateInputs(colors[1])
+					updateInputs(beginPoint)
 					buildSequence()
 					redraw()
 				end
@@ -11945,14 +11921,11 @@ local function CreateModule()
 			resetButton.MouseButton1Click:Connect(function()
 				if resetSequence then
 					newMt:SetSequence(resetSequence)
+					newMt.OnSelect:Fire(resetSequence)
 				end
 			end)
 
 			closeButton.MouseButton1Click:Connect(function()
-				window:Close()
-			end)
-
-			topClose.MouseButton1Click:Connect(function()
 				window:Close()
 			end)
 
