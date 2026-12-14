@@ -1,6 +1,6 @@
 --!strict
 
-local ref="c3896b64e62189dfed9895698ae8c905cf037479"
+local ref="5a754ecb078c3c89f19a0df41108ca2e3306cc2a"
 local base="https://raw.githubusercontent.com/wooxps/dex-explorer/"..ref.."/"
 local path="dex-explorer/runtime/"..ref..".lua"
 local chunk
