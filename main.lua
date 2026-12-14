@@ -1849,21 +1849,21 @@ Main = (function()
 	end
 
 	local menuTools = {
-		["Explorer"] = { Order = 1 },
-		["Properties"] = { Order = 2 },
-		["Click part to select"] = { Order = 3 },
-		["Click UI to select"] = { Order = 4 },
-		["Transform Tools"] = { Order = 5 },
-		["Script Editor"] = { Order = 6 },
-		["Find in Place"] = { Order = 7 },
-		["Console"] = { Order = 8 },
-		["Asset Manager"] = { Order = 9 },
-		["3D Viewer"] = { Order = 10 },
-		["Reconstructor"] = { Order = 11 },
+		["Explorer"] = { Order = 1, LegacyIcon = "Explorer" },
+		["Properties"] = { Order = 2, LegacyIcon = "Properties" },
+		["Click part to select"] = { Order = 3, Label = "Part" },
+		["Click UI to select"] = { Order = 4, Label = "UI" },
+		["Transform Tools"] = { Order = 5, Label = "Move" },
+		["Script Editor"] = { Order = 6, LegacyIcon = "Script_Viewer" },
+		["Find in Place"] = { Order = 7, Label = "Find" },
+		["Console"] = { Order = 8, LegacyIcon = "Output" },
+		["Asset Manager"] = { Order = 9, Label = "Assets" },
+		["3D Viewer"] = { Order = 10, Label = "3D" },
+		["Reconstructor"] = { Order = 11, Label = "Build" },
 		["Spy"] = { Order = 12 },
-		["Save Instance"] = { Order = 13 },
-		["Dex MCP"] = { Order = 14 },
-		["Input Macros"] = { Order = 15 },
+		["Save Instance"] = { Order = 13, Label = "Save" },
+		["Dex MCP"] = { Order = 14, Label = "MCP" },
+		["Input Macros"] = { Order = 15, Label = "Input" },
 	}
 
 	Main.CreateApp = function(data)
@@ -1888,8 +1888,15 @@ Main = (function()
 			app.Main.Icon.ImageRectOffset = Vector2.new(0, 0)
 			app.Main.Icon.ImageRectSize = Vector2.new(0, 0)
 			app.Main.Icon.ScaleType = Enum.ScaleType.Fit
+		elseif menuTool and menuTool.LegacyIcon then
+			Main.LargeIcons:DisplayByKey(app.Main.Icon, menuTool.LegacyIcon)
 		else
 			app.Main.Icon.Image = ""
+			if menuTool then
+				Lib.StudioText(app.Main)
+				app.Main.TextSize = 12
+				app.Main.Text = menuTool.Label or data.Name
+			end
 		end
 
 		local function updateState()
@@ -2416,7 +2423,7 @@ Main = (function()
 				ScaleType = Enum.ScaleType.Fit,
 			})
 			if not asset then
-				b.Text = text == "Undo" and "↶" or "↷"
+				Main.MiscIcons:DisplayByKey(b.Icon, text)
 			end
 			b.MouseEnter:Connect(function()
 				if b.Interactable then
@@ -2457,7 +2464,8 @@ Main = (function()
 		Lib.StudioText(openButton)
 		openButton.Size = UDim2.fromOffset(32, 32)
 		openButton.Position = UDim2.new(0.5, 0, 0, 8)
-		openButton.Text = ""
+		local launcherIcon = Main.GetStudioAsset("branding/dex/toolbar-white-v1")
+		openButton.Text = launcherIcon and "" or "Dex"
 		createSimple("ImageLabel", {
 			Name = "DexIcon",
 			Parent = openButton,
@@ -2465,7 +2473,7 @@ Main = (function()
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromOffset(26, 26),
-			Image = Main.GetStudioAsset("branding/dex/toolbar-white-v1") or "",
+			Image = launcherIcon or "",
 			ScaleType = Enum.ScaleType.Fit,
 		})
 		openButton.TextSize = 13
@@ -3443,6 +3451,72 @@ Main = (function()
 	end
 
 	Main.StudioAssets = {}
+	local PlayerTextures = table.freeze({
+		["explorer/collapsed"] = "collapsibleArrowRight",
+		["explorer/expanded"] = "collapsibleArrowDown",
+		["explorer/history"] = "StudioSharedUI/Undo",
+		["explorer/options"] = "StudioSharedUI/MeatballMenu",
+		["explorer/clear"] = "StudioSharedUI/close",
+		["explorer/previous"] = "ui/MenuBar/arrow_up",
+		["explorer/next"] = "ui/MenuBar/arrow_down",
+		["explorer/selectall"] = "StudioSharedUI/list",
+		["explorer/refresh"] = "ui/LoadingScreen/LoadingSpinner",
+		["explorer/loadingSpinner"] = "ui/LoadingScreen/LoadingSpinner",
+		["native/explorer/checked"] = "FaceControlsEditor/checkbox_checked",
+		["native/explorer/unchecked"] = "FaceControlsEditor/checkbox_unchecked",
+		["native/scroll/up"] = "ui/MenuBar/arrow_up",
+		["native/scroll/down"] = "ui/MenuBar/arrow_down",
+		["native/panel-v2/close-dark"] = "StudioSharedUI/close",
+		["native/panel-v2/close-light"] = "StudioSharedUI/close",
+		["native/panel-v2/dropdown-dark"] = "DevConsole/ArrowDown",
+		["native/panel-v2/dropdown-light"] = "DevConsole/ArrowDown",
+		["native/editor/submenu"] = "collapsibleArrowRight",
+		["nav/settings"] = "ui/Settings/MenuBarIcons/GameSettingsTab",
+		["prop/checkbox_on"] = "FaceControlsEditor/checkbox_checked",
+		["prop/checkbox_off"] = "FaceControlsEditor/checkbox_unchecked",
+		["prop/checkbox_mix"] = "DevConsole/Minimize",
+	})
+	local warnedAboutIcons = false
+
+	local function CachedIconMatches(path: string, data: string): boolean
+		if env.readfile then
+			local ok, contents = pcall(env.readfile, path)
+			return ok and contents == data
+		end
+		if env.isfile then
+			local ok, exists = pcall(env.isfile, path)
+			return ok and exists == true
+		end
+		return false
+	end
+
+	local function LoadStudioIcon(path: string, data: string): (string?, string?)
+		if not env.getcustomasset then
+			return nil, "getcustomasset unavailable"
+		end
+		local cached = CachedIconMatches(path, data)
+		if not cached then
+			if not env.writefile then
+				return nil, "writefile unavailable"
+			end
+			local ok, written = pcall(env.writefile, path, data)
+			if not ok or written == false then
+				return nil, "could not write icon cache"
+			end
+		end
+		for attempt = 1, 2 do
+			-- If only the file's existence was checked, refresh it before retrying.
+			if attempt == 2 and cached and not env.readfile and env.writefile then
+				pcall(env.writefile, path, data)
+			end
+			local ok, asset = pcall(env.getcustomasset, path)
+			if ok and type(asset) == "string" and asset ~= "" then
+				return asset, nil
+			end
+		end
+		return nil, "getcustomasset failed"
+	end
+
 	Main.SetupStudioAssets = function()
 		if not StudioAssetData or not StudioAssetData.files or not env.writefile or not env.getcustomasset then
 			return
@@ -3453,15 +3527,12 @@ Main = (function()
 			end
 		end
 	end
-	Main.GetStudioAsset = function(key)
+	Main.GetStudioAsset = function(key: string): string?
 		local cached = Main.StudioAssets[key]
 		if cached ~= nil then
 			return cached or nil
 		end
-		if not StudioAssetData or not env.writefile or not env.getcustomasset then
-			return nil
-		end
-		local data = StudioAssetData.files[key]
+		local data = StudioAssetData and StudioAssetData.files and StudioAssetData.files[key]
 		if not data then
 			return nil
 		end
@@ -3470,18 +3541,17 @@ Main = (function()
 			then "studio-750" else StudioAssetData.version
 		local filename = (version .. "_" .. key):gsub("[^%w%._%-]", "_") .. ".png"
 		local path = "dex-explorer/assets/studio/" .. filename
-		local ok, asset = pcall(function()
-			if not env.isfile or not env.isfile(path) then
-				env.writefile(path, data)
+		local asset, reason = LoadStudioIcon(path, data)
+		if not asset then
+			if not warnedAboutIcons then
+				warnedAboutIcons = true
+				warn("[Dex Explorer] " .. tostring(reason) .. " (" .. key .. "). Using fallback icons where available.")
 			end
-			return env.getcustomasset(path)
-		end)
-		if ok and type(asset) == "string" and asset ~= "" then
-			Main.StudioAssets[key] = asset
-			return asset
+			local texture = PlayerTextures[key]
+			asset = texture and "rbxasset://textures/" .. texture .. ".png"
 		end
-		Main.StudioAssets[key] = false
-		return nil
+		Main.StudioAssets[key] = asset or false
+		return asset
 	end
 
 	Main.SetupFilesystem = function()

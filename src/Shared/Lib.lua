@@ -8109,9 +8109,11 @@ local function CreateModule()
 		end
 
 		local function SetStateImage(self: any, key: string): ()
-			local asset = Main.GetStudioAsset and Main.GetStudioAsset(key)
+			local disabled = self.Disabled and Main.GetStudioAsset and Main.GetStudioAsset(key .. "_disabled")
+			local asset = disabled or (Main.GetStudioAsset and Main.GetStudioAsset(key))
 			if asset then
 				self.GuiElems.StateImage.Image = asset
+				self.GuiElems.StateImage.ImageTransparency = if self.Disabled and not disabled then 0.5 else 0
 				self.PendingImage = nil
 			else
 				self.PendingImage = key
@@ -8162,7 +8164,7 @@ local function CreateModule()
 					if not isUnchecked then
 						local key = if self.Toggled == true then "prop/checkbox_on"
 							elseif self.Toggled == nil then "prop/checkbox_mix" else "prop/checkbox_off"
-						SetStateImage(self, self.Disabled and key .. "_disabled" or key)
+						SetStateImage(self, key)
 					end
 				end
 			end

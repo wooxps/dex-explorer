@@ -39,6 +39,16 @@ assert(box.PendingImage == "prop/checkbox_on" and paints == before)
 Main.GetStudioAsset = getAsset
 box:SetState(true)
 assert(not box.PendingImage and box.GuiElems.StateImage.Image == getAsset("prop/checkbox_on"))
+Main.GetStudioAsset = function(key)
+	return if key:match("_disabled$") then nil else getAsset(key)
+end
+box.Disabled = true
+box:SetState(nil)
+assert(box.GuiElems.StateImage.Image == getAsset("prop/checkbox_mix") and box.GuiElems.StateImage.ImageTransparency == 0.5)
+box.Disabled = false
+box:SetState(true)
+assert(box.GuiElems.StateImage.ImageTransparency == 0)
+Main.GetStudioAsset = getAsset
 local animated = Lib.Checkbox.new()
 animated:SetState(true, true)
 animated:SetState(false)

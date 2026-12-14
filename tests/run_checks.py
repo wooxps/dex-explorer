@@ -592,6 +592,22 @@ screen.ViewportSize=nil
 screen:GetPropertyChangedSignal("AbsoluteSize"):Fire()
 footer.Information.MouseButton1Click:Fire()
 assert(not menu.Credits.Visible and Main.AppsFrame.Visible,"Back returns to tools")
+do
+ local native,large,misc=Main.GetStudioAsset,Main.LargeIcons,Main.MiscIcons
+ local legacy={DisplayByKey=function(_,icon,key) icon.Image="legacy://"..key end}
+ Main.GetStudioAsset=function() return nil end
+ Main.LargeIcons,Main.MiscIcons,Main.MenuApps=legacy,legacy,{}
+ Main.CreateMainGui()
+ local launcher=Main.MainGui.OpenButton
+ assert(launcher.Text=="Dex" and launcher.DexIcon.Image=="")
+ local buttons=launcher.MainFrame.BottomFrame
+ assert(buttons.Undo.Icon.Image=="legacy://Undo" and buttons.Redo.Icon.Image=="legacy://Redo")
+ for name in menuTools do
+  local button=Main.AppsContainer[name].Main
+  assert(button.Icon.Image:match("^legacy://") or #button.Text>0,"missing fallback for "..name)
+ end
+ Main.GetStudioAsset,Main.LargeIcons,Main.MiscIcons=native,large,misc
+end
 instMT.__index=originalIndex
 print("PASS: actual main-menu construction, icon grid, window state, persistent toggles, native history icons, inline credits, Escape and outside right-click")
 end
@@ -602,6 +618,10 @@ parts += ['do\nlocal writes,handles=0,0\nlocal disk={}\nlocal env={makefolder=fu
  'local splashControl=(function()\n'+module_file('LoadingSplash').read_text(encoding='utf-8')+'\nend)()\nsplashControl.InitDeps({Main=Main,Settings=Settings,service={},createSimple=createSimple})\nlocal splash=splashControl.Main()\nMain.LoadModule=function(name) assert(name=="LoadingSplash") return splash end\n',
  main_source[main_source.index('\tMain.CreateIntro = function'):main_source.index('\n\tMain.CreateApp')],
  'Main.SetupStudioAssets()\nassert(writes==0 and handles==0,"asset setup does no eager file or handle work")\nassert(Main.GetStudioAsset("used"))\nassert(Main.GetStudioAsset("used"))\nassert(writes==1 and handles==1,"requested asset materializes once")\nMain.GetStudioAsset("other")\nassert(writes==2 and handles==2,"unused assets remain untouched")\nlocal status=Main.CreateIntro("Loading")\nlocal card=securedGui.Status\nassert(card.AnchorPoint.X==.5 and card.AnchorPoint.Y==.5 and card.Position==UDim2.fromScale(.5,.5),"splash is centered")\nlocal constraint=card:FindFirstChildOfClass("UISizeConstraint")\nassert(constraint.MaxSize.X==488 and constraint.MaxSize.Y==280 and card.Size.X.Scale==1 and card.Size.X.Offset==-32,"compact card fits narrow screens")\nassert(card.Brand.Reveal.LogoFallback and card.Message.Text=="Loading","branding fallback works without asset APIs")\nstatus.SetProgress("Loading tools",.75)\nassert(card.Message.Text=="Loading tools" and card.Percent.Text=="75%" and card.Progress.Fill.Size.X.Scale==.75,"real stages update progress")\nstatus.SetProgress(nil,.2) status.SetProgress(nil,0/0) status.SetProgress(nil,math.huge)\nassert(card.Percent.Text=="75%","invalid or older values cannot reverse progress")\nstatus.SetProgress("Ready",2)\nassert(card.Percent.Text=="100%" and card.Progress.Fill.Size.X.Scale==1,"progress is clamped")\nstatus.Close() status.Close() status.SetProgress("Late",0)\nassert(securedGui.Destroyed and card.Message.Text=="Ready","close is idempotent and late updates are ignored")\nStudioAssetData.files["branding/dex/toolbar-white-v1"]="logo"\nlocal again=Main.CreateIntro("Loading")\nassert(securedGui.Status.Brand.Reveal.Logo and not securedGui.Status.Brand.Reveal:FindFirstChild("LogoFallback"),"existing Dex mark is used when available")\ncleanup() again.Close()\nassert(securedGui.Destroyed,"shutdown owns splash cleanup")\nprint("PASS: lazy assets, centered compact splash, branding fallback, real bounded progress and close/shutdown cleanup")\nend']
+parts += ['do\nlocal function CreateAssetLoader(env, StudioAssetData, warn)\nlocal Main = {}\n',
+          main_source[main_source.index('\tMain.StudioAssets = {}'):main_source.index('\n\tMain.SetupFilesystem')],
+          'Main.SetupStudioAssets()\nreturn Main.GetStudioAsset\nend\n',
+          (root/'tests/studio_assets.spec.luau').read_text(encoding='utf-8'), 'end']
 parts += [r'''
 do
 local Main = {}
