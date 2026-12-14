@@ -56,10 +56,10 @@ local function CreateModule()
 				colorPreview.BorderColor3 = (typeName == "ColorSequence" and Color3.new(1, 1, 1) or Color3.new(0, 0, 0))
 				offset = 22
 				endOffset = 24 + (typeName == "ColorSequence" and 20 or 0)
-			elseif typeData.Category == "Enum" or typeName == "Font" or (prop.FontRoot and typeName == "FontWeight") then
+			elseif Apps.PropertyDropdown.Supports(prop) then
 				colorButton.Visible = false
-				enumArrow.Visible = not tags.ReadOnly and not prop.MultiType
-				endOffset = 22
+				enumArrow.Visible = inputProp == prop and not tags.ReadOnly and not prop.MultiType
+				if enumArrow.Visible then endOffset = 22 end
 			elseif (gName == inputFullName and typeData.Category == "Class") or typeName == "NumberSequence" then
 				colorButton.Visible = false
 				enumArrow.Visible = false
@@ -135,7 +135,7 @@ local function CreateModule()
 			if typeName == "SoundPlayer" then return end
 			local propObj = autoUpdateObjs[gName]
 			local propVal = options.ReadValue(prop, propObj)
-			if typeName == "Font" and not prop.MultiType then
+			if typeName == "Font" and prop.ValueType.Category ~= "Enum" and not prop.MultiType then
 				if not propVal then
 					local shared = options.ReadValue(prop, autoUpdateObjs[gName .. ".Family"])
 					if shared then propVal = Font.new(shared.Family) end

@@ -16,6 +16,12 @@ local MaxRows = 21
 
 ------------------------------ Module ------------------------------
 
+local function Supports(prop: any): boolean
+	local valueType = prop.ValueType
+	return valueType ~= nil and (valueType.Category == "Enum" or valueType.Name == "Font"
+		or (prop.FontRoot ~= nil and valueType.Name == "FontWeight"))
+end
+
 local function CreateMenu(colors: any): any
 	local fonts = Apps.PropertyFontFace
 	local gui = Create("ScreenGui", {
@@ -25,7 +31,7 @@ local function CreateMenu(colors: any): any
 	})
 	local menu = { Gui = gui }
 	local panel = Create("Frame", {
-		Name = "FontMenu", Parent = gui, Active = true, BackgroundColor3 = colors.Surface,
+		Name = "PropertyDropdown", Parent = gui, Active = true, BackgroundColor3 = colors.Surface,
 		BorderColor3 = colors.Grid, BorderSizePixel = 1, BorderMode = Enum.BorderMode.Inset,
 	})
 	local list = Create("ScrollingFrame", {
@@ -182,17 +188,18 @@ local function CreateMenu(colors: any): any
 
 	function menu:Show(
 		anchor: Frame,
-		weightMenu: boolean,
+		valueType: any,
+		_current: any,
 		_family: string?,
-		_weight: Enum.FontWeight?,
 		onChoose: (any) -> (),
 		onCancel: () -> ()
 	): ()
 		self:Hide()
 		choose, cancel, owner = onChoose, onCancel, anchor
-		rowHeight = if weightMenu then 15 else 16
+		local familyMenu = valueType.Category ~= "Enum" and valueType.Name == "Font"
+		rowHeight = if familyMenu then 16 else 15
 		highlight, selected = 0, 0
-		footer.Visible, asset.Visible = not weightMenu, false
+		footer.Visible, asset.Visible = familyMenu, false
 		table.clear(changes)
 		local function Add(label: string, change: any, current: boolean): ()
 			local index = #changes + 1
@@ -200,7 +207,7 @@ local function CreateMenu(colors: any): any
 			local button = Row(index)
 			button.Position = UDim2.fromOffset(0, (index - 1) * rowHeight)
 			button.Size = UDim2.new(1, 0, 0, rowHeight)
-			if change.Family then
+			if familyMenu then
 				local family = fonts.Lookup(change.Family)
 				button.FontFace = Font.new(change.Family)
 				button.TextSize = if family then family.TextSize else 14
@@ -213,12 +220,20 @@ local function CreateMenu(colors: any): any
 			Paint(index)
 		end
 		local path = _family or ""
-		local current = fonts.Lookup(path)
-		if weightMenu then
-			for _, item in fonts.Weights(path, _weight) do
-				Add(fonts.WeightName(item), { Weight = item }, item == _weight)
+		if valueType.Category == "Enum" then
+			local items = Enum[valueType.Name]:GetEnumItems()
+			table.sort(items, function(left: EnumItem, right: EnumItem): boolean
+				return left.Name < right.Name
+			end)
+			for _, item in items do
+				Add(item.Name, item, item == _current)
+			end
+		elseif not familyMenu then
+			for _, item in fonts.Weights(path, _current) do
+				Add(fonts.WeightName(item), { Weight = item }, item == _current)
 			end
 		else
+			local current = fonts.Lookup(path)
 			if _family and not current then
 				Add(fonts.DisplayName(path), { Family = path }, true)
 			end
@@ -230,7 +245,7 @@ local function CreateMenu(colors: any): any
 		if not gui.Parent then Lib.ShowGui(gui) end
 		gui.Enabled = true
 		local pos, size, screen = anchor.AbsolutePosition, anchor.AbsoluteSize, gui.AbsoluteSize
-		local extra = 2 + (if weightMenu then 0 else FooterHeight)
+		local extra = 2 + (if familyMenu then FooterHeight else 0)
 		local below = screen.Y - pos.Y - size.Y
 		local rows = math.min(#changes, MaxRows)
 		local above = rows * rowHeight + extra > below and pos.Y > below
@@ -257,7 +272,7 @@ local function CreateMenu(colors: any): any
 end
 
 local function CreateModule(): any
-	return table.freeze({ Create = CreateMenu })
+	return table.freeze({ Create = CreateMenu, Supports = Supports })
 end
 
 return table.freeze({ InitDeps = InitDeps, Main = CreateModule })

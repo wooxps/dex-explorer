@@ -33,11 +33,8 @@ local function CreateModule()
 		local editors = {}
 		local factories = options.Factories
 			or {
-				Font = function(): any
-					return Apps.PropertyFontMenu.Create(options.Colors)
-				end,
-				Enum = function()
-					return Lib.ContextMenu.new()
+				Dropdown = function(): any
+					return Apps.PropertyDropdown.Create(options.Colors)
 				end,
 				BrickColor = function()
 					return Lib.BrickColorPicker.new()
@@ -75,7 +72,7 @@ local function CreateModule()
 			end
 			local widget = factories[kind]()
 			widgets[kind] = widget
-			if kind ~= "Enum" and kind ~= "Font" then
+			if kind ~= "Dropdown" then
 				table.insert(
 					connections,
 					widget.OnSelect:Connect(function(value)
@@ -139,42 +136,14 @@ local function CreateModule()
 			return active, getWidget(kind)
 		end
 
-		function editors.ShowEnum(entryIndex)
-			local property = options.GetInputProp()
-			if not property or property.ValueType.Category ~= "Enum" then
-				return
-			end
-			local enum = Enum[property.ValueType.Name]
-			if not enum then
-				return
-			end
-			local binding, menu = beginEdit("Enum", property)
-			menu.Iconless, menu.MaxHeight, menu.ReverseYOffset = true, 200, 22
-			menu:Clear()
-			local items = enum:GetEnumItems()
-			table.sort(items, function(left, right)
-				return left.Name < right.Name
-			end)
-			for _, item in ipairs(items) do
-				menu:Add({
-					Name = item.Name,
-					OnClick = function()
-						commit(binding, item)
-					end,
-				})
-			end
-			local frame = options.Entries[entryIndex].GuiElems.ValueFrame
-			menu.Width = frame.AbsoluteSize.X
-			menu:Show(frame.AbsolutePosition.X, frame.AbsolutePosition.Y + 22)
+		function editors.DropdownOpen(): boolean
+			return active ~= nil and active.Kind == "Dropdown"
 		end
 
-		function editors.FontOpen(): boolean
-			return active ~= nil and active.Kind == "Font"
-		end
-
-		function editors.ShowFont(property: any, entryIndex: number, _family: string?, _weight: Enum.FontWeight?): ()
-			local binding, menu = beginEdit("Font", property)
+		function editors.ShowDropdown(property: any, entryIndex: number, _current: any, _family: string?): ()
 			local row = options.Entries[entryIndex]
+			if not row or row.BoundProperty ~= property or options.GetInputProp() ~= property then return end
+			local binding, menu = beginEdit("Dropdown", property)
 			local function Finish(_change: any): ()
 				if not isCurrent(binding) or options.GetInputProp() ~= property then return end
 				editors.Cancel()
@@ -185,7 +154,7 @@ local function CreateModule()
 					options.Refresh()
 				end
 			end
-			menu:Show(row.GuiElems.ValueFrame, property.ValueType.Name == "FontWeight", _family, _weight, Finish, function(): ()
+			menu:Show(row.GuiElems.ValueFrame, property.ValueType, _current, _family, Finish, function(): ()
 				Finish(nil)
 			end)
 		end

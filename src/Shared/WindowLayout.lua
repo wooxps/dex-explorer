@@ -10,7 +10,7 @@ end
 ------------------------------ Module ------------------------------
 
 local function CreateModule()
-	local Layout = {}
+	local Layout = { MaxPanes = 3 }
 	local function finite(value, min, max)
 		return type(value) == "number" and value == value and value >= min and value <= max
 	end
@@ -975,6 +975,26 @@ local function CreateModule()
 			end
 		end
 
+		function dock:InsertPane(window: any, index: number): ()
+			local panes = window.Side.Windows
+			if #panes < Layout.MaxPanes then
+				table.insert(panes, index, window)
+				return
+			end
+
+			local target = panes[math.min(index, #panes)]
+			if not target.Dock then self:Attach(target) end
+			local group = GetSlot(target)
+			local tabs = if window.DockSlot then window.DockSlot.Tabs else { window }
+			for _, member in tabs do
+				if not member.Dock then self:Attach(member) end
+				member.DockSlot = group
+				table.insert(group.Tabs, member)
+			end
+			self:Select(window, true)
+			target.OnDeactivate:Fire()
+		end
+
 		function dock:Pin(window: any): ()
 			local slot = window.DockSlot
 			if not slot or not slot.Edge then
@@ -998,17 +1018,21 @@ local function CreateModule()
 				slot.Tabs, slot.EdgeGroup = tabs, nil
 			end
 			RemoveEdge(slot)
-			if #slot.Tabs == 1 then window.DockSlot = nil else DrawTabs(slot) end
+			if #slot.Tabs == 1 then
+				window.DockSlot = nil
+			elseif #side.Windows < Layout.MaxPanes then
+				DrawTabs(slot)
+			end
 			SetPanelVisible(window, true)
 			local index = math.min(window.SidePos or 1, #side.Windows + 1)
-			if screen then
+			if screen and #side.Windows < Layout.MaxPanes then
 				local available = screen.AbsoluteSize.Y - 4 * #side.Windows
 				local total = 0
 				for _, peer in side.Windows do total += peer.SizeY end
 				local ratio = math.max(0, available - window.SizeY) / math.max(1, total)
 				for _, peer in side.Windows do peer.SizeY *= ratio end
 			end
-			table.insert(side.Windows, index, window)
+			self:InsertPane(window, index)
 			update(true)
 			if not wasVisible then window.OnActivate:Fire() end
 			schedule()

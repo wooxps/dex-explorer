@@ -3646,6 +3646,7 @@ local function CreateModule()
 		end
 
 		local function sideHasRoom(side, neededSize)
+			if #side.Windows >= Apps.WindowLayout.MaxPanes then return false end
 			local maxY = sidesGui.AbsoluteSize.Y - (#side.Windows * 4)
 			local inc = 0
 			for i, v in pairs(side.Windows) do
@@ -4963,7 +4964,11 @@ local function CreateModule()
 			end
 			pos = math.min(#side.Windows + 1, pos or 1)
 			self.SidePos = pos
-			table.insert(side.Windows, pos, self)
+			if side.Dock then
+				side.Dock:InsertPane(self, pos)
+			else
+				table.insert(side.Windows, pos, self)
+			end
 
 			if not silent then
 				side.Hidden = false

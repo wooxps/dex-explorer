@@ -272,10 +272,16 @@ do
 	local first = { Name = "First", ValueType = { Name = "ModuleBoundaryTest", Category = "Enum" } }
 	local second = { Name = "Second", ValueType = first.ValueType }
 	local active, saved = first, {}
+	local row = { GuiElems = { ValueFrame = frame }, BoundProperty = first }
 	local enumMenu, sequenceWidget
 	local factories = {
-		Enum = function()
-			enumMenu = Lib.ContextMenu.new()
+		Dropdown = function()
+			enumMenu = { Gui = Instance.new("Frame") }
+			function enumMenu:Show(anchor, valueType, current, family, choose)
+				assert(anchor == frame and valueType == first.ValueType)
+				self.Choose = choose
+			end
+			function enumMenu:Hide() self.Choose = nil end
 			return enumMenu
 		end,
 		NumberSequence = function()
@@ -293,7 +299,7 @@ do
 		end,
 	}
 	local editors = Apps.PropertyValueEditors.Create({
-		Entries = { { GuiElems = { ValueFrame = frame } } },
+		Entries = { row },
 		GetInputProp = function()
 			return active
 		end,
@@ -309,16 +315,15 @@ do
 		Factories = factories,
 	})
 	assert(enumMenu == nil and sequenceWidget == nil, "widgets are lazy")
-	editors.ShowEnum(1)
-	assert(enumMenu.Items[1].Name == "Alpha", "enum options stay sorted")
-	local stale = enumMenu.Items[1].OnClick
-	active = second
-	stale()
+	editors.ShowDropdown(first, 1)
+	local stale = enumMenu.Choose
+	active, row.BoundProperty = second, second
+	stale(zeta)
 	assert(#saved == 0 and active == second, "old callback cannot edit another property")
-	editors.ShowEnum(1)
-	stale()
+	editors.ShowDropdown(second, 1)
+	stale(zeta)
 	assert(#saved == 0, "superseded edit is invalid even after reopening the same widget")
-	enumMenu.Items[1].OnClick()
+	enumMenu.Choose(alpha)
 	assert(saved[1][1] == second and saved[1][2] == alpha and active == nil)
 
 	local sequence = property("Sequence", "NumberSequence")

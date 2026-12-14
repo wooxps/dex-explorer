@@ -1408,7 +1408,12 @@ local function CreateModule()
 			Properties.SetProp(property, value)
 		end,
 	})
-	Properties.DisplayEnumDropdown = valueEditors.ShowEnum
+	Properties.DisplayEnumDropdown = function(entryIndex: number): ()
+		local row = propEntries[entryIndex]
+		if inputProp and inputProp.ValueType.Category == "Enum" and row and row.BoundProperty == inputProp then
+			valueEditors.ShowDropdown(inputProp, entryIndex, Properties.GetPropVal(inputProp, row.BoundObject))
+		end
+	end
 	Properties.DisplayBrickColorEditor = valueEditors.ShowBrickColor
 	Properties.DisplayColorEditor = valueEditors.ShowColor
 	Properties.DisplayNumberSequenceEditor = valueEditors.ShowNumberSequence
@@ -1464,7 +1469,7 @@ local function CreateModule()
 
 	local function disconnectPropertyRow(entry: any, _nextProp: any): ()
 		if inputProp and entry.BoundProperty == inputProp and _nextProp ~= inputProp
-			and (inputProp.FontRoot or inputProp.ValueType.Name == "Font") then
+			and Apps.PropertyDropdown.Supports(inputProp) then
 			valueEditors.Cancel()
 			inputProp, inputSelection = nil, nil
 		end
@@ -1707,17 +1712,16 @@ local function CreateModule()
 						local inputFullName = inputProp
 							and (inputProp.Class .. "." .. inputProp.Name .. (inputProp.SubName or ""))
 						if gName == inputFullName then
-							local fontMenu = typeName == "Font" or prop.FontRoot ~= nil
-							entry.BackgroundColor3 = if fontMenu then Color3.fromRGB(19, 35, 93) else Color3.fromRGB(24, 40, 98)
+							local dropdown = Apps.PropertyDropdown.Supports(prop)
+							entry.BackgroundColor3 = if dropdown then Color3.fromRGB(19, 35, 93) else Color3.fromRGB(24, 40, 98)
 							nameFrame.BackgroundColor3 = entry.BackgroundColor3
 							nameFrame.BackgroundTransparency = 0
 							if
 								typeData.Category == "Class"
-								or typeData.Category == "Enum"
 								or typeName == "BrickColor"
-								or fontMenu
+								or dropdown
 							then
-								valueFrame.BackgroundColor3 = if fontMenu then Colors.Surface else Settings.Theme.TextBox
+								valueFrame.BackgroundColor3 = if dropdown then Colors.Surface else Settings.Theme.TextBox
 								valueFrame.BackgroundTransparency = 0
 								valueBox.Visible = true
 							else
@@ -2078,22 +2082,25 @@ local function CreateModule()
 		local propObj = autoUpdateObjs[fullName]
 		local propVal = Properties.GetPropVal(prop, propObj)
 
-		if prop.Tags.ReadOnly or (typeName == "Font" and prop.MultiType) then
+		local dropdown = Apps.PropertyDropdown.Supports(prop)
+		if prop.Tags.ReadOnly or (dropdown and prop.MultiType) then
 			return
 		end
 
-		local openFontMenu = if inputProp == prop then not valueEditors.FontOpen() else special == "dropdown"
+		local openDropdown = dropdown and inputProp == prop and not valueEditors.DropdownOpen()
 		valueEditors.Cancel()
 		inputProp, inputSelection = prop, Explorer.Selection.List
-		if typeName == "Font" or prop.FontRoot then
-			if openFontMenu then
-				local root = prop.FontRoot or prop
-				local familyObj = autoUpdateObjs[prop.Class .. "." .. prop.Name .. ".Family"]
-				local font = Properties.GetPropVal(root, familyObj)
-				local weight = if prop.FontRoot then propVal else nil
-				valueEditors.ShowFont(prop, entryIndex, if font then font.Family else nil, weight)
+		if dropdown then
+			if openDropdown then
+				local family
+				if typeData.Category ~= "Enum" then
+					local familyObj = autoUpdateObjs[prop.Class .. "." .. prop.Name .. ".Family"]
+					local font = Properties.GetPropVal(prop.FontRoot or prop, familyObj)
+					family = if font then font.Family else nil
+				end
+				valueEditors.ShowDropdown(prop, entryIndex, propVal, family)
 			end
-		elseif special and special ~= "dropdown" then
+		elseif special then
 			if special == "color" then
 				if typeName == "Color3" then
 					inputTextBox.Text = propVal and Properties.ValueToString(prop, propVal) or ""
@@ -2117,8 +2124,6 @@ local function CreateModule()
 			if Properties.IsTextEditable(prop) then
 				inputTextBox.Text = propVal and Properties.ValueToString(prop, propVal) or ""
 				inputTextBox:CaptureFocus()
-			elseif typeData.Category == "Enum" then
-				Properties.DisplayEnumDropdown(entryIndex)
 			elseif typeName == "BrickColor" then
 				Properties.DisplayBrickColorEditor(prop, entryIndex, propVal)
 			end
@@ -2143,12 +2148,12 @@ local function CreateModule()
 			end
 		end)
 		Main.TrackSignal(service.UserInputService.InputBegan, function(input)
-			if inputProp and (inputProp.FontRoot or inputProp.ValueType.Name == "Font") then
-				if valueEditors.FontOpen() then return end
+			if inputProp and Apps.PropertyDropdown.Supports(inputProp) then
+				if valueEditors.DropdownOpen() then return end
 				local kind = input.UserInputType
 				if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.MouseButton2 or kind == Enum.UserInputType.Touch then
 					for _, row in propEntries do
-						if row.BoundProperty == inputProp and Lib.CheckMouseInGui(row.GuiElems.ValueFrame, input.Position) then return end
+						if row.BoundProperty == inputProp and Lib.CheckMouseInGui(row.Gui, input.Position) then return end
 					end
 				elseif input.KeyCode ~= Enum.KeyCode.Escape then
 					return
@@ -2466,7 +2471,7 @@ local function CreateModule()
 					BackgroundTransparency = 1,
 					Name = "EnumArrow",
 					Parent = { 7 },
-					Position = UDim2.new(1, -16, 0, 3),
+					Position = UDim2.new(1, -17, 0, 2),
 					Size = UDim2.new(0, 16, 0, 16),
 					Visible = false,
 				},
@@ -2773,17 +2778,19 @@ local function CreateModule()
 		gear.ScaleType = Enum.ScaleType.Fit
 		Lib.StudioChevron(Properties.EntryTemplate.NameFrame.Expand, false, false)
 		local enumArrow = Properties.EntryTemplate.ValueFrame.EnumArrow
-		for _, child in ipairs(enumArrow:GetChildren()) do
-			child:Destroy()
+		local arrowImage = Lib.PanelAsset("dropdown")
+		if arrowImage then
+			enumArrow:ClearAllChildren()
+			createSimple("ImageLabel", {
+				Name = "Native",
+				Parent = enumArrow,
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(2, 2),
+				Size = UDim2.fromOffset(12, 12),
+				Image = arrowImage,
+				ImageColor3 = Color3.fromRGB(202, 204, 215),
+			})
 		end
-		createSimple("ImageLabel", {
-			Name = "Native",
-			Parent = enumArrow,
-			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 1),
-			Image = Main.GetStudioAsset("nav/dropdown") or "",
-			ScaleType = Enum.ScaleType.Fit,
-		})
 		local rightButton = Properties.EntryTemplate.ValueFrame.RightButton
 		rightButton.Text = ""
 		createSimple("ImageLabel", {

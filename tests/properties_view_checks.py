@@ -1065,8 +1065,11 @@ end
 """
 program += "\ndo\nlocal Properties = {}\nlocal Colors = {Grid=Color3.fromRGB(32,34,39), Surface=Color3.fromRGB(25,26,31)}\n"
 program += props[props.index('\t\tProperties.EntryTemplate = create({'):props.index('\t\tlocal add = Properties.EntryTemplate')]
+program += props[props.index('\t\tlocal enumArrow = Properties.EntryTemplate'):props.index('\t\tlocal rightButton = Properties.EntryTemplate')]
 program += """
 local entry = Properties.EntryTemplate
+local arrow = entry.ValueFrame.EnumArrow
+assert(not arrow.Visible and arrow.Native.Image==Lib.PanelAsset("dropdown") and arrow.Native.Size==UDim2.fromOffset(12,12))
 local controls = entry.ValueFrame.SoundPreview
 assert(controls.ControlButton.Size == UDim2.fromOffset(16,16))
 assert(controls.ControlButton.Icon.Position == UDim2.fromOffset(0,0))
@@ -1094,11 +1097,15 @@ createSimple("TextButton",{Name="TagRemove",Parent=entry})
 local attached=false
 Properties.FullNameFrame={TextLabel={},Visible=false}
 Properties.FullNameFrameAttach={SetData=function() end,Enable=function() attached=true end,Disable=function() attached=false end}
-module.InitDeps({Main=Main,Lib=Lib,Apps={},service=service})
+local dropdown = (function()
+""" + (ROOT/'src/Apps/Properties/Components/PropertyDropdown.lua').read_text(encoding='utf-8') + """
+end)().Main()
+module.InitDeps({Main=Main,Lib=Lib,Apps={PropertyDropdown=dropdown},service=service})
 local items={{CategoryName="Appearance"}}
 Properties.Index=0
 local boxes = {}
-local row=module.Main().Create(Properties,{ViewList=items,Expanded={},Checkboxes=boxes,GetFrame=function() return propsFrame end})(1)
+local selected
+local row=module.Main().Create(Properties,{ViewList=items,Expanded={},Checkboxes=boxes,GetFrame=function() return propsFrame end,GetInputProp=function() return selected end})(1)
 local edits = 0
 Properties.SetProp = function(prop, value)
 	edits += 1
@@ -1138,6 +1145,23 @@ label.Text="Name"
 label.InputBegan:Fire(mouse)
 assert(attached and Properties.FullNameFrame.TextLabel.Text=="Name" and not tooltips[row.GuiElems.NameFrame]())
 print("PASS: clipped category and attribute labels on a recycled Properties row")
+items[1]={Class="TextLabel",Name="TextYAlignment",ValueType={Category="Enum",Name="TextYAlignment"},Tags={}}
+row.BoundProperty=items[1]
+local presses=0
+Properties.SetInputProp=function(prop,index)
+ assert(index==1 and prop==items[1])
+ selected=prop
+ presses+=1
+end
+row.GuiElems.ValueFrame.InputBegan:Fire({UserInputType=Enum.UserInputType.MouseButton1})
+row.GuiElems.ValueBox.MouseButton1Down:Fire()
+assert(presses==1,"one press on a value must not open its dropdown immediately")
+selected=nil
+label.InputBegan:Fire({UserInputType=Enum.UserInputType.Touch})
+assert(presses==2 and selected==items[1])
+row.GuiElems.ValueFrame.InputBegan:Fire({UserInputType=Enum.UserInputType.Touch})
+assert(presses==3)
+print("PASS: filled Studio dropdown arrow and single selection per mouse or touch press")
 end
 """
 with tempfile.TemporaryDirectory() as d:

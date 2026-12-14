@@ -31,7 +31,7 @@ local function CreateModule()
 				local prop = viewList[index + Properties.Index]
 				local readOnly = prop and prop.Tags and prop.Tags.ReadOnly
 				gutter.Visible = hovered and not row.Editing and not not readOnly
-				if base and prop and prop.ValueType and (prop.FontRoot or prop.ValueType.Name == "Font") and not row.Editing and not readOnly then
+				if base and prop and (prop.FontRoot or Apps.PropertyDropdown.Supports(prop)) and not row.Editing and not readOnly then
 					newEntry.BackgroundColor3 = if hovered then Color3.fromRGB(53, 55, 65) else base
 					valueFrame.BackgroundColor3 = Color3.fromRGB(40, 41, 49)
 					valueFrame.BackgroundTransparency = if hovered then 0 else 1
@@ -143,6 +143,11 @@ local function CreateModule()
 				if not prop then
 					return
 				end
+				if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch)
+					and Apps.PropertyDropdown.Supports(prop) and ctx.GetInputProp() ~= prop then
+					Properties.SetInputProp(prop, index)
+					return
+				end
 				if input.UserInputType == Enum.UserInputType.MouseMovement and not nameFrame.PropName.TextFits then
 					local fullNameFrame = Properties.FullNameFrame
 					local label = nameFrame.PropName
@@ -172,7 +177,7 @@ local function CreateModule()
 
 			valueFrame.ValueBox.MouseButton1Down:Connect(function()
 				local prop = viewList[index + Properties.Index]
-				if not prop then
+				if not prop or Apps.PropertyDropdown.Supports(prop) then
 					return
 				end
 				if prop.Name == "Source" and Apps.ScriptViewer then
@@ -185,12 +190,12 @@ local function CreateModule()
 				Properties.SetInputProp(prop, index)
 			end)
 
-			valueFrame.EnumArrow.InputBegan:Connect(function(input: InputObject): ()
+			valueFrame.InputBegan:Connect(function(input: InputObject): ()
 				local kind = input.UserInputType
 				if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
 				local prop = row.BoundProperty
-				if prop and prop.ValueType and (prop.FontRoot or prop.ValueType.Name == "Font" or prop.ValueType.Category == "Enum") then
-					Properties.SetInputProp(prop, index, "dropdown")
+				if prop and Apps.PropertyDropdown.Supports(prop) then
+					Properties.SetInputProp(prop, index)
 				end
 			end)
 

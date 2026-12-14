@@ -65,7 +65,11 @@ do
 	-- Focus and open
 	local function Commit(prop: any, change: any): ()
 		assert(prop == row.BoundProperty)
-		object.FontFace = fonts.Apply(object.FontFace, change)
+		if prop.ValueType.Category == "Enum" then
+			object[prop.Name] = change
+		else
+			object.FontFace = fonts.Apply(object.FontFace, change)
+		end
 	end
 	local opts = {
 		Entries = { row }, Colors = colors, Checkboxes = {}, AutoUpdateObjs = auto,
@@ -76,10 +80,10 @@ do
 	}
 	local render = Apps.PropertyValueCell.Create(opts)
 	render(root, 1)
-	assert(gui.ValueBox.Text == "Source Sans Pro" and not gui.RightButton.Visible and gui.EnumArrow.Visible)
+	assert(gui.ValueBox.Text == "Source Sans Pro" and not gui.RightButton.Visible and not gui.EnumArrow.Visible)
 	valueEditors = Apps.PropertyValueEditors.Create(opts)
 	Properties.SetInputProp(root, 1)
-	assert(inputProp == root and not valueEditors.FontOpen(), "first click focuses the family text")
+	assert(inputProp == root and not valueEditors.DropdownOpen(), "first click focuses the family text")
 	render(root, 1)
 	assert(gui.EnumArrow.Visible)
 	row.BoundProperty = style
@@ -99,7 +103,7 @@ do
 	style.Tags.ReadOnly = nil
 	row.BoundProperty, inputProp = weight, nil
 	render(weight, 1)
-	assert(not buttons.Visible and gui.ValueBox.Text == "Bold" and gui.EnumArrow.Visible)
+	assert(not buttons.Visible and gui.ValueBox.Text == "Bold" and not gui.EnumArrow.Visible)
 	buttons.Italic.Activated:Fire()
 	assert(object.FontFace.Style == Enum.FontStyle.Italic, "reused row ignores hidden style controls")
 	auto[key] = nil
@@ -109,28 +113,31 @@ do
 	render(root, 1)
 	assert(gui.ValueBox.Text == "")
 
-	local menu = Apps.PropertyFontMenu.Create(colors)
-	opts.Factories = { Font = function(): any return menu end }
+	local menu = Apps.PropertyDropdown.Create(colors)
+	opts.Factories = { Dropdown = function(): any return menu end }
 	valueEditors.Destroy()
 	local editors = Apps.PropertyValueEditors.Create(opts)
 	valueEditors = editors
 	auto[key .. ".Family"] = object
-	Properties.SetInputProp(weight, 1, "dropdown")
-	assert(editors.FontOpen(), "the visible Weight arrow opens the dropdown in one click")
-	local panel = menu.Gui.FontMenu
+	Properties.SetInputProp(weight, 1)
+	render(weight, 1)
+	assert(not editors.DropdownOpen() and gui.EnumArrow.Visible, "the first click reveals the Weight arrow")
+	Properties.SetInputProp(weight, 1)
+	assert(editors.DropdownOpen(), "the second click opens Weight")
+	local panel = menu.Gui.PropertyDropdown
 	assert(panel.AbsoluteSize.X == 182 and panel.AbsoluteSize.Y == 92)
-	assert(not panel.AddMoreFonts.Visible and editors.FontOpen())
+	assert(not panel.AddMoreFonts.Visible and editors.DropdownOpen())
 	local choices = panel.Choices:GetChildren()
 	assert(#choices == 6 and choices[6].Text == "Black")
 	choices[6].Activated:Fire()
-	assert(not editors.FontOpen() and object.FontFace.Weight == weights.Heavy and object.FontFace.Style == Enum.FontStyle.Italic)
+	assert(not editors.DropdownOpen() and object.FontFace.Weight == weights.Heavy and object.FontFace.Style == Enum.FontStyle.Italic)
 	row.BoundProperty = root
 	Properties.SetInputProp(root, 1)
-	assert(not editors.FontOpen())
+	assert(not editors.DropdownOpen())
 	Properties.SetInputProp(root, 1)
-	assert(editors.FontOpen(), "second click opens the family list")
+	assert(editors.DropdownOpen(), "second click opens the family list")
 	Properties.SetInputProp(root, 1)
-	assert(not editors.FontOpen() and inputProp == root, "clicking the anchor closes the list and retains focus")
+	assert(not editors.DropdownOpen() and inputProp == root, "clicking the anchor closes the list and retains focus")
 	Properties.SetInputProp(root, 1)
 	assert(panel.AbsoluteSize.Y == 358 and panel.AddMoreFonts.Visible)
 	assert(panel.Choices.CanvasPosition.Y == 208 and #panel.Choices:GetChildren() == 38)
@@ -138,22 +145,56 @@ do
 	assert(first.FontFace.Family == fonts.Families()[1].Path)
 	row.BoundProperty = weight
 	first.Activated:Fire()
-	assert(object.FontFace.Family == source and not editors.FontOpen(), "recycled target cancels the selection")
+	assert(object.FontFace.Family == source and not editors.DropdownOpen(), "recycled target cancels the selection")
 	row.BoundProperty, inputProp = root, root
-	editors.ShowFont(root, 1, source)
+	editors.ShowDropdown(root, 1, nil, source)
 	service.UserInputService.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(900, 700) })
-	assert(not editors.FontOpen() and not menu.Gui.Enabled)
+	assert(not editors.DropdownOpen() and not menu.Gui.Enabled)
 	inputProp = root
-	editors.ShowFont(root, 1, source)
+	editors.ShowDropdown(root, 1, nil, source)
 	panel.AddMoreFonts.Activated:Fire()
 	assert(panel.FontAsset.Visible and service.UserInputService:GetFocusedTextBox() == panel.FontAsset)
 	service.UserInputService.InputBegan:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode.Escape })
-	assert(not editors.FontOpen() and not service.UserInputService:GetFocusedTextBox())
+	assert(not editors.DropdownOpen() and not service.UserInputService:GetFocusedTextBox())
 	inputProp = root
-	editors.ShowFont(root, 1, source)
+	editors.ShowDropdown(root, 1, nil, source)
 	first.Activated:Fire()
 	assert(object.FontFace.Family == first.FontFace.Family and object.FontFace.Weight == weights.Heavy)
 	assert(object.FontFace.Style == Enum.FontStyle.Italic)
+	local previous = rawget(Enum, "TextYAlignment")
+	local top, center, bottom = { Name = "Top" }, { Name = "Center" }, { Name = "Bottom" }
+	Enum.TextYAlignment = { GetEnumItems = function() return { top, bottom, center } end }
+	local alignment = { Class = "TextLabel", Name = "TextYAlignment", Tags = {}, ValueType = { Name = "TextYAlignment", Category = "Enum" } }
+	row.BoundProperty, object.TextYAlignment = alignment, center
+	auto["TextLabel.TextYAlignment"] = object
+	render(alignment, 1)
+	assert(not gui.EnumArrow.Visible and gui.ValueBox.Text == "Center")
+	Properties.SetInputProp(alignment, 1)
+	render(alignment, 1)
+	assert(inputProp == alignment and gui.EnumArrow.Visible and not editors.DropdownOpen())
+	Properties.SetInputProp(alignment, 1)
+	assert(editors.DropdownOpen() and panel.AbsoluteSize.X == 182 and panel.AbsoluteSize.Y == 47)
+	assert(not panel.AddMoreFonts.Visible and not panel:FindFirstChildOfClass("UICorner"))
+	local rows = panel.Choices:GetChildren()
+	assert(rows[1].Text == "Bottom" and rows[2].Text == "Center" and rows[3].Text == "Top" and not rows[4].Visible)
+	assert(rows[2].BackgroundColor3 == colors.Outline and rows[2].Font == Enum.Font.SourceSans)
+	assert(rows[1].Size.Y.Offset == 15 and rows[1].BackgroundColor3 == colors.Surface and not rows[1]:FindFirstChildOfClass("UICorner"))
+	service.UserInputService.InputBegan:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode.Down })
+	service.UserInputService.InputBegan:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode.Return })
+	render(alignment, 1)
+	assert(object.TextYAlignment == top and not gui.EnumArrow.Visible and not editors.DropdownOpen())
+	auto["TextLabel.TextYAlignment"] = nil
+	Properties.SetInputProp(alignment, 1)
+	Properties.SetInputProp(alignment, 1)
+	assert(rows[3].BackgroundColor3 == colors.Surface, "mixed values have no highlighted choice")
+	rows[1].Activated:Fire()
+	assert(object.TextYAlignment == bottom)
+	alignment.Tags.ReadOnly = true
+	Properties.SetInputProp(alignment, 1)
+	render(alignment, 1)
+	assert(not inputProp and not gui.EnumArrow.Visible and not editors.DropdownOpen())
+	Enum.TextYAlignment = previous
+	print("PASS: shared square dropdown, two-click selection, current and mixed values, keyboard and read-only rows")
 	editors.Destroy()
 	Font, Enum.FontWeight = originalFont, originalWeights
 	print("PASS: FontFace previews, supported weights, style controls, mixed edits, menus and row reuse")

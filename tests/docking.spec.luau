@@ -191,6 +191,27 @@
 			top += panel.SizeY + 4
 		end
 		assert(top - 4 == sidesGui.AbsoluteSize.Y)
+		local fourth = makeWindow()
+		local center = editor.GuiElems.Main.AbsolutePosition.Y + math.floor(editor.SizeY / 2)
+		press(fourth, 450, 110)
+		move(930, center - 36)
+		local guide = alignIndicator.Group
+		assert(guide.Visible and not guide.Above.Visible and not guide.Below.Visible and not indicator.Visible,
+			"a fourth pane is unavailable even with vertical space to spare")
+		move(930, center)
+		release()
+		assert(#rightSide.Windows == 3 and fourth.DockSlot == editor.DockSlot and fourth.TabStrip)
+		fourth:SetAligned(false)
+		fourth:AlignTo(rightSide, 4, 100, true)
+		assert(#rightSide.Windows == 3 and fourth.DockSlot == properties.DockSlot and fourth.TabStrip)
+		dock:Pin(fourth)
+		local replacement = makeWindow()
+		replacement:AlignTo(rightSide, 3, 100, true)
+		dock:Pin(fourth)
+		assert(#rightSide.Windows == 3 and #fourth.DockSlot.Tabs == 3 and fourth.DockSlot == replacement.DockSlot,
+			"pinning a group on a full side preserves all tabs and the three-pane limit")
+		fourth:SetAligned(false)
+		replacement:SetAligned(false)
 		assert(layout.Apply(original, windows, sides, updateWindows))
 		explorer.MinY, properties.MinY, editor.MinY = 100, 100, 100
 		print("PASS: three visible dock windows, split previews, minimum heights, dividers and restored order")

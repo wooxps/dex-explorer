@@ -321,7 +321,7 @@ Main = (function()
 		"PropertyVisibility",
 		"PropertyReader",
 		"PropertyFontFace",
-		"PropertyFontMenu",
+		"PropertyDropdown",
 		"PropertyValueEditors",
 		"PropertyValueCell",
 		"PropertySoundPreview",
