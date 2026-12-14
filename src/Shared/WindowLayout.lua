@@ -53,6 +53,7 @@ local function CreateModule()
 				or type(side.Hidden) ~= "boolean"
 				or type(side.Panels) ~= "table"
 				or (side.Edges ~= nil and type(side.Edges) ~= "table")
+				or (side.SelectedEdge ~= nil and (not side.Edges or not table.find(side.Edges, side.SelectedEdge)))
 			then
 				return false
 			end
@@ -121,7 +122,13 @@ local function CreateModule()
 			for _, slot in side.Edges or {} do
 				table.insert(edges, ids[slot.Active])
 			end
-			data.Sides[name] = { Width = side.Width, Hidden = side.Hidden, Panels = children, Edges = edges }
+			data.Sides[name] = {
+				Width = side.Width,
+				Hidden = side.Hidden,
+				Panels = children,
+				Edges = edges,
+				SelectedEdge = side.SelectedEdge and ids[side.SelectedEdge.Active],
+			}
 		end
 		for id, window in windows do
 			local slot = window.DockSlot
@@ -193,6 +200,7 @@ local function CreateModule()
 					window.Side = side
 					window.SidePos = data.Panels[id].Order or 1
 					window.Dock:Park(window, true)
+					if id == saved.SelectedEdge then side.SelectedEdge = window.DockSlot end
 				end
 			end
 			side.Hidden = saved.Hidden
@@ -323,6 +331,104 @@ local function CreateModule()
 			FitTabs()
 		end
 
+		local edgeDrag
+
+		local function PaintEdge(side: any, slot: any): ()
+			local button = slot.Button
+			if not button then return end
+			local selected = side.SelectedEdge == slot
+			button.BackgroundColor3 = if selected or slot.Hovered then PanelStyle.Header else PanelStyle.Surface
+			button.BorderSizePixel = if selected then 0 else 1
+		end
+
+		local function ArrangeEdges(side: any): ()
+			local drag = if edgeDrag and edgeDrag.Side == side and edgeDrag.Moved then edgeDrag else nil
+			local y = 0
+			for _, slot in (if drag then drag.Order else side.Edges) do
+				local inset = if slot == side.SelectedEdge then 0 else 2
+				local moving = drag and drag.Slot == slot
+				local button = slot.Button
+				button.ZIndex = if moving then 2 else 1
+				button.Position = UDim2.fromOffset(if side == sides.left then 0 else inset, if moving then drag.Y else y)
+				button.Size = UDim2.fromOffset(RailWidth - inset, slot.Height)
+				y += slot.Height + 1
+			end
+		end
+
+		local function ToggleEdge(slot: any): ()
+			if peeking == slot then dock:Collapse() else dock:Peek(slot) end
+		end
+
+		local function EndEdgeDrag(cancelled: boolean): ()
+			local drag = edgeDrag
+			if not drag then return end
+			edgeDrag = nil
+			for _, connection in drag.Connections do connection:Disconnect() end
+			local slot, side = drag.Slot, drag.Side
+			if cancelled then slot.SuppressClick = true end
+			if not drag.Moved then return end
+			if not cancelled then
+				side.Edges = drag.Order
+				ToggleEdge(slot)
+				schedule()
+			end
+			ArrangeEdges(side)
+		end
+
+		local function MoveEdgeDrag(pointerY: number): ()
+			local drag = edgeDrag
+			local delta = pointerY - drag.Start
+			if not drag.Moved then
+				if math.abs(delta) <= (Settings.Window.DragThreshold or Lib.Window.DragThreshold or 7) then return end
+				drag.Moved = true
+				drag.Slot.SuppressClick = true
+				drag.Order = table.clone(drag.Side.Edges)
+			end
+			local order, slot = drag.Order, drag.Slot
+			table.remove(order, table.find(order, slot))
+			local top = drag.Origin + delta
+			local index, y = 1, 0
+			for _, peer in order do
+				if top > y + peer.Height / 2 then index += 1 end
+				y += peer.Height + 1
+			end
+			table.insert(order, index, slot)
+			drag.Y = math.clamp(math.round(top), 0, y)
+			ArrangeEdges(drag.Side)
+		end
+
+		local function BeginEdgeDrag(side: any, slot: any, input: InputObject): ()
+			local touch = input.UserInputType == Enum.UserInputType.Touch
+			if not touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+			if edgeDrag then return end
+			slot.SuppressClick = false
+			if #side.Edges < 2 then return end
+			local inputService = service.UserInputService
+			local drag = {
+				Side = side,
+				Slot = slot,
+				Start = input.Position.Y,
+				Origin = slot.Button.Position.Y.Offset,
+				Connections = {},
+			}
+			edgeDrag = drag
+			drag.Connections[1] = Main.TrackSignal(inputService.InputChanged, function(moved: InputObject)
+				if edgeDrag ~= drag then return end
+				if (touch and moved == input) or (not touch and moved.UserInputType == Enum.UserInputType.MouseMovement) then
+					MoveEdgeDrag(moved.Position.Y)
+				end
+			end)
+			drag.Connections[2] = Main.TrackSignal(inputService.InputEnded, function(ended: InputObject)
+				if edgeDrag ~= drag then return end
+				if ended == input or (not touch and ended.UserInputType == Enum.UserInputType.MouseButton1) then
+					EndEdgeDrag(ended.UserInputState == Enum.UserInputState.Cancel)
+				end
+			end)
+			drag.Connections[3] = Main.TrackSignal(inputService.WindowFocusReleased, function()
+				if edgeDrag == drag then EndEdgeDrag(true) end
+			end)
+		end
+
 		local function GetEdgeButton(side: any, slot: any): TextButton
 			local button = slot.Button
 			if button and button.Parent == side.Rail then return button end
@@ -341,8 +447,8 @@ local function CreateModule()
 			button.Name = "EdgeTab"
 			button.Text = ""
 			button.AutoButtonColor = false
-			button.BackgroundColor3 = PanelStyle.Header
-			button.BorderSizePixel = 0
+			button.BorderColor3 = PanelStyle.Header
+			button.BorderMode = Enum.BorderMode.Inset
 			local label = Instance.new("TextLabel")
 			label.Name = "Caption"
 			label.Font = PanelStyle.Font
@@ -354,8 +460,25 @@ local function CreateModule()
 			label.BackgroundTransparency = 1
 			label.TextTruncate = Enum.TextTruncate.AtEnd
 			label.Parent = button
-			button.Activated:Connect(function()
-				if peeking == slot then dock:Collapse() else dock:Peek(slot) end
+			button.MouseEnter:Connect(function()
+				slot.Hovered = true
+				PaintEdge(side, slot)
+			end)
+			button.MouseLeave:Connect(function()
+				slot.Hovered = false
+				PaintEdge(side, slot)
+			end)
+			button.InputBegan:Connect(function(input: InputObject)
+				BeginEdgeDrag(side, slot, input)
+			end)
+			button.Activated:Connect(function(input: InputObject?)
+				if not slot.Edge or (edgeDrag and edgeDrag.Slot ~= slot) then return end
+				if slot.SuppressClick then
+					slot.SuppressClick = false
+					local kind = input and input.UserInputType
+					if not kind or kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then return end
+				end
+				ToggleEdge(slot)
 			end)
 			slot.Button = button
 			button.Parent = side.Rail
@@ -423,8 +546,7 @@ local function CreateModule()
 			for _, side in sides do
 				if #side.Edges == 0 then continue end
 				local left = side == sides.left
-				local height = math.max(2, 2 * math.floor(screen.AbsoluteSize.Y / (2 * #side.Edges)) - 2)
-				local y = 0
+				local height = math.max(2, 2 * math.floor((screen.AbsoluteSize.Y / #side.Edges - 1) / 2))
 				for _, slot in side.Edges do
 					local button = GetEdgeButton(side, slot)
 					local label = button.Caption
@@ -436,11 +558,9 @@ local function CreateModule()
 						local bounds = service.TextService:GetTextSize(title, label.TextSize, label.Font, Vector2.new(100000, RailWidth))
 						slot.Extent = 2 * math.ceil(bounds.X / 2) + 12
 					end
-					local size = math.min(height, slot.Extent)
-					button.Position = UDim2.fromOffset(0, y)
-					button.Size = UDim2.fromOffset(RailWidth, size)
-					label.Size = UDim2.fromOffset(math.max(2, size - 8), RailWidth)
-					y += size + 2
+					slot.Height = math.min(height, slot.Extent)
+					label.Size = UDim2.fromOffset(math.max(2, slot.Height - 8), RailWidth)
+					PaintEdge(side, slot)
 					if slot == peeking then
 						local main = active.GuiElems.Main
 						local width = math.min(side.Width, math.max(1, screen.AbsoluteSize.X - RailWidth))
@@ -452,6 +572,7 @@ local function CreateModule()
 						end
 					end
 				end
+				ArrangeEdges(side)
 			end
 		end
 
@@ -471,6 +592,10 @@ local function CreateModule()
 			local current = reversing and window.GuiElems.Main.Position
 			CancelSlide(slot)
 			peeking = slot
+			if window.Side.SelectedEdge ~= slot then
+				window.Side.SelectedEdge = slot
+				schedule()
+			end
 			SetPeekState(window, true)
 			self:PositionEdges()
 			SetPanelVisible(window, true)
@@ -538,6 +663,7 @@ local function CreateModule()
 		end
 
 		local function RemoveEdge(slot: any): ()
+			if edgeDrag and edgeDrag.Side == slot.Active.Side then EndEdgeDrag(true) end
 			CancelSlide(slot)
 			local edges = slot.Active.Side.Edges
 			local index = table.find(edges, slot)
@@ -545,8 +671,10 @@ local function CreateModule()
 			if slot.Button then
 				slot.Button:Destroy()
 				slot.Button = nil
+				slot.Hovered, slot.SuppressClick = nil, nil
 			end
 			local side = slot.Active.Side
+			if side.SelectedEdge == slot then side.SelectedEdge = edges[1] end
 			if #edges == 0 then
 				side.EdgeInset = 0
 				if side.Rail then side.Rail.Visible = false end
@@ -582,12 +710,14 @@ local function CreateModule()
 			if screen and not layer then
 				layer = Instance.new("ScreenGui")
 				layer.DisplayOrder = Main.DisplayOrders.SideWindow + 3
+				layer.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 				Lib.ShowGui(layer)
 			end
 			local side = window.Side
 			if not side or window.Closed then return end
 			local slot = GetSlot(window)
 			if slot.Edge then return end
+			if edgeDrag and edgeDrag.Side == side then EndEdgeDrag(true) end
 			if screen then
 				GetEdgeButton(side, slot)
 				side.Rail.Visible = true
@@ -597,6 +727,7 @@ local function CreateModule()
 			slot.Edge = true
 			side.EdgeInset = RailWidth
 			table.insert(side.Edges, math.min(position or math.huge, #side.Edges + 1), slot)
+			side.SelectedEdge = side.SelectedEdge or side.Edges[1]
 			if silent then
 				SetPanelVisible(window, false)
 			else
@@ -638,10 +769,15 @@ local function CreateModule()
 		end
 		for _, side in sides do
 			side.Edges = {}
+			side.SelectedEdge = nil
 			side.EdgeInset = 0
 		end
 		if screen then
 			Main.TrackSignal(service.UserInputService.InputBegan, function(input: InputObject)
+				if edgeDrag and input.KeyCode == Enum.KeyCode.Escape then
+					EndEdgeDrag(true)
+					return
+				end
 				if not peeking then return end
 				local kind = input.UserInputType
 				if input.KeyCode == Enum.KeyCode.Escape and not service.UserInputService:GetFocusedTextBox() then
@@ -649,10 +785,16 @@ local function CreateModule()
 				elseif kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
 					local main = peeking.Active.GuiElems.Main
 					local point = input.Position
-					local button = peeking.Button
-					local corner = button.AbsolutePosition
-					if point.X >= corner.X and point.X < corner.X + button.AbsoluteSize.X
-						and point.Y >= corner.Y and point.Y < corner.Y + button.AbsoluteSize.Y then return end
+					for _, side in sides do
+						if not side.Rail or not side.Rail.Visible then continue end
+						local x = point.X - side.Rail.AbsolutePosition.X
+						if x < 0 or x >= RailWidth then continue end
+						for _, slot in side.Edges do
+							local button = slot.Button
+							local y = point.Y - button.AbsolutePosition.Y
+							if y >= 0 and y < button.AbsoluteSize.Y then return end
+						end
+					end
 					local pos, size = main.AbsolutePosition, main.AbsoluteSize
 					if point.X < pos.X or point.Y < pos.Y or point.X >= pos.X + size.X or point.Y >= pos.Y + size.Y then
 						dock:Collapse()
