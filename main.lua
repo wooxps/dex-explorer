@@ -320,6 +320,8 @@ Main = (function()
 		"PropertySchema",
 		"PropertyVisibility",
 		"PropertyReader",
+		"PropertyFontFace",
+		"PropertyFontMenu",
 		"PropertyValueEditors",
 		"PropertyValueCell",
 		"PropertySoundPreview",

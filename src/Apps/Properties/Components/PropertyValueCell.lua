@@ -1,11 +1,11 @@
 --!strict
 
-local Main, Lib, Settings
+local Main, Lib, Settings, Apps
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(dependencies)
-	Main, Lib, Settings = dependencies.Main, dependencies.Lib, dependencies.Settings
+	Main, Lib, Settings, Apps = dependencies.Main, dependencies.Lib, dependencies.Settings, dependencies.Apps
 end
 ------------------------------ Module ------------------------------
 
@@ -56,11 +56,15 @@ local function CreateModule()
 				colorPreview.BorderColor3 = (typeName == "ColorSequence" and Color3.new(1, 1, 1) or Color3.new(0, 0, 0))
 				offset = 22
 				endOffset = 24 + (typeName == "ColorSequence" and 20 or 0)
+			elseif typeName == "Font" or (prop.FontRoot and typeName == "FontWeight") then
+				colorButton.Visible = false
+				enumArrow.Visible = gName == inputFullName and not tags.ReadOnly
+				endOffset = if enumArrow.Visible then 22 else 6
 			elseif typeData.Category == "Enum" then
 				colorButton.Visible = false
 				enumArrow.Visible = not prop.Tags.ReadOnly
 				endOffset = 22
-			elseif (gName == inputFullName and typeData.Category == "Class") or typeName == "NumberSequence" or typeName == "Font" then
+			elseif (gName == inputFullName and typeData.Category == "Class") or typeName == "NumberSequence" then
 				colorButton.Visible = false
 				enumArrow.Visible = false
 				endOffset = 26
@@ -73,7 +77,7 @@ local function CreateModule()
 			valueBox.Size = UDim2.new(1, -endOffset, 1, 0)
 
 			local pickingObject = inputFullName == gName and typeData.Category == "Class"
-			local sequence = typeName == "NumberSequence" or typeName == "ColorSequence" or (typeName == "Font" and not tags.ReadOnly)
+			local sequence = typeName == "NumberSequence" or typeName == "ColorSequence"
 			local native = guiElems.RightButtonNative
 			if not native or native.Parent ~= rightButton then
 				native = rightButton:FindFirstChild("Native")
@@ -114,7 +118,10 @@ local function CreateModule()
 			local isCheckbox = typeName == "bool" or typeName == "PhysicalProperties"
 			checkbox.Visible = isCheckbox
 			soundPreview.Visible = typeName == "SoundPlayer"
-			valueBox.Visible = not isCheckbox and typeName ~= "SoundPlayer"
+			local styleRow = prop.FontRoot and typeName == "FontStyle"
+			if guiElems.FontStyle and not styleRow then guiElems.FontStyle.Frame.Visible = false end
+			if typeName ~= "Font" then guiElems.PreviewFamily = nil end
+			valueBox.Visible = not isCheckbox and typeName ~= "SoundPlayer" and not styleRow
 			if isCheckbox then
 				checkboxes[entryIndex].Disabled = tags.ReadOnly
 			elseif typeName ~= "SoundPlayer" then
@@ -132,6 +139,36 @@ local function CreateModule()
 			if typeName == "SoundPlayer" then return end
 			local propObj = autoUpdateObjs[gName]
 			local propVal = options.ReadValue(prop, propObj)
+			if typeName == "Font" and not prop.MultiType then
+				if not propVal then
+					local shared = options.ReadValue(prop, autoUpdateObjs[gName .. ".Family"])
+					if shared then propVal = Font.new(shared.Family) end
+				end
+				Apps.PropertyFontFace.Preview(guiElems, propVal)
+				return
+			elseif prop.FontRoot and typeName == "FontStyle" then
+				local style = guiElems.FontStyle
+				if not style then
+					style = Apps.PropertyFontFace.CreateStyle(guiElems.ValueFrame, Colors, function(change: any): ()
+						local entry = propEntries[entryIndex]
+						local bound = entry and entry.BoundProperty
+						if entry and entry.GuiElems == guiElems and bound and bound.FontRoot and bound.SubName == ".Style" then
+							options.CommitStyle(bound, change)
+						end
+					end)
+					guiElems.FontStyle = style
+				end
+				local key = prop.Class .. "." .. prop.Name .. ".Bold"
+				local font = options.ReadValue(prop.FontRoot, autoUpdateObjs[key])
+				local disabled = prop.Tags.ReadOnly == true
+				style.Bold(font ~= nil and font.Bold, disabled)
+				style.Italic(propVal == Enum.FontStyle.Italic, disabled)
+				style.Frame.Visible = true
+				return
+			elseif prop.FontRoot and typeName == "FontWeight" then
+				guiElems.ValueBox.Text = if propVal then Apps.PropertyFontFace.WeightName(propVal) else ""
+				return
+			end
 			if typeName == "bool" or typeName == "PhysicalProperties" then
 				if typeName == "PhysicalProperties" and propObj then
 					checkboxes[entryIndex]:SetState(propVal and true or false)

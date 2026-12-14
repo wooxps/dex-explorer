@@ -93,6 +93,7 @@ local function CreateModule()
 	}
 
 	Properties.ExpandableTypes = {
+		Font = true,
 		["Vector2"] = true,
 		["Vector3"] = true,
 		["UDim"] = true,
@@ -116,6 +117,7 @@ local function CreateModule()
 	}
 
 	Properties.ConflictSubProps = {
+		Font = { "Family", "Weight", "Style", "Bold" },
 		["Vector2"] = { "X", "Y" },
 		["Vector3"] = { "X", "Y", "Z" },
 		["UDim"] = { "Scale", "Offset" },
@@ -929,7 +931,11 @@ local function CreateModule()
 		local typeName = typeData.Name
 		local makeSubProp = Properties.MakeSubProp
 
-		if typeName == "Vector2" then
+		if typeName == "Font" and not prop.MultiType then
+			result[1] = makeSubProp(prop, ".Style", { Name = "FontStyle" }, "Style")
+			result[2] = makeSubProp(prop, ".Weight", { Name = "FontWeight" }, "Weight")
+			result[1].FontRoot, result[2].FontRoot = prop, prop
+		elseif typeName == "Vector2" then
 			result[1] = makeSubProp(prop, ".X", { Name = "float" })
 			result[2] = makeSubProp(prop, ".Y", { Name = "float" })
 		elseif typeName == "Vector3" then
@@ -1032,6 +1038,8 @@ local function CreateModule()
 				local visible
 				if searchText and depth == 1 then
 					if find(lower(propName), searchText, 1, true)
+						or (prop.ValueType and prop.ValueType.Name == "Font"
+							and (find("style", searchText, 1, true) or find("weight", searchText, 1, true)))
 						or (prop.ValueType and prop.ValueType.Name == "CFrame"
 							and (find("orientation", searchText, 1, true) or find("position", searchText, 1, true)))
 					then
@@ -1092,7 +1100,8 @@ local function CreateModule()
 					count = count + 1
 
 					local fullName = prop.Class .. "." .. prop.Name .. (prop.SubName or "")
-					if expanded[fullName] == nil and prop.ValueType and prop.ValueType.Name == "CFrame" then
+					if expanded[fullName] == nil and prop.ValueType
+						and (prop.ValueType.Name == "CFrame" or prop.ValueType.Name == "Font") then
 						expanded[fullName] = true
 					end
 					if not prop.SpecialRow and expanded[fullName] then
@@ -1369,6 +1378,8 @@ local function CreateModule()
 		local typeName = typeData.Name
 
 		return typeName ~= "bool"
+			and typeName ~= "Font"
+			and not prop.FontRoot
 			and typeData.Category ~= "Enum"
 			and typeData.Category ~= "Class"
 			and typeName ~= "BrickColor"
@@ -1384,6 +1395,8 @@ local function CreateModule()
 	end
 	valueEditors = Apps.PropertyValueEditors.Create({
 		Entries = propEntries,
+		Colors = Colors,
+		Refresh = function(): () Properties.Refresh() end,
 		GetInputProp = function()
 			return inputProp
 		end,
@@ -1439,11 +1452,22 @@ local function CreateModule()
 			return inputProp
 		end,
 		ReadValue = Properties.GetPropVal,
+		CommitStyle = function(property: any, change: any): ()
+			if property.Tags.ReadOnly then return end
+			valueEditors.Cancel()
+			inputProp, inputSelection = nil, nil
+			Properties.SetProp(property, change)
+		end,
 		FormatValue = Properties.ValueToString,
 		RoundableTypes = Properties.RoundableTypes,
 	})
 
-	local function disconnectPropertyRow(entry)
+	local function disconnectPropertyRow(entry: any, _nextProp: any): ()
+		if inputProp and entry.BoundProperty == inputProp and _nextProp ~= inputProp
+			and (inputProp.FontRoot or inputProp.ValueType.Name == "Font") then
+			valueEditors.Cancel()
+			inputProp, inputSelection = nil, nil
+		end
 		if entry.ValueConnection then
 			entry.ValueConnection:Disconnect()
 			entry.ValueConnection = nil
@@ -1528,7 +1552,7 @@ local function CreateModule()
 			local boundObject = bindingObject(prop)
 			local reuse = layoutOnly == true and entryData.BoundProperty == prop and entryData.BoundObject == boundObject
 			if not reuse then
-				disconnectPropertyRow(entryData)
+				disconnectPropertyRow(entryData, prop)
 			end
 			entryData.BoundProperty = prop
 			entryData.BoundObject = boundObject
@@ -1638,8 +1662,10 @@ local function CreateModule()
 						propNameBox.Text = prop.DisplayName or nameArr[#nameArr]
 						propNameBox.Font = propertyFont
 						propNameBox.TextSize = 14
-						valueBox.Font = propertyFont
-						valueBox.TextSize = 14
+						if typeName ~= "Font" then
+							valueBox.Font = propertyFont
+							valueBox.TextSize = 14
+						end
 						entry.BackgroundColor3 = Colors.Surface
 						valueFrame.Visible = true
 
@@ -1681,15 +1707,17 @@ local function CreateModule()
 						local inputFullName = inputProp
 							and (inputProp.Class .. "." .. inputProp.Name .. (inputProp.SubName or ""))
 						if gName == inputFullName then
-							entry.BackgroundColor3 = Color3.fromRGB(24, 40, 98)
-							nameFrame.BackgroundColor3 = Color3.fromRGB(24, 40, 98)
+							local fontMenu = typeName == "Font" or prop.FontRoot ~= nil
+							entry.BackgroundColor3 = if fontMenu then Color3.fromRGB(19, 35, 93) else Color3.fromRGB(24, 40, 98)
+							nameFrame.BackgroundColor3 = entry.BackgroundColor3
 							nameFrame.BackgroundTransparency = 0
 							if
 								typeData.Category == "Class"
 								or typeData.Category == "Enum"
 								or typeName == "BrickColor"
+								or fontMenu
 							then
-								valueFrame.BackgroundColor3 = Settings.Theme.TextBox
+								valueFrame.BackgroundColor3 = if fontMenu then Colors.Surface else Settings.Theme.TextBox
 								valueFrame.BackgroundTransparency = 0
 								valueBox.Visible = true
 							else
@@ -1702,7 +1730,7 @@ local function CreateModule()
 									offset = offset + 22
 								end
 
-								if typeName == "NumberSequence" or typeName == "ColorSequence" or typeName == "Font" then
+								if typeName == "NumberSequence" or typeName == "ColorSequence" then
 									endOffset = 20
 								end
 
@@ -1799,7 +1827,10 @@ local function CreateModule()
 							end
 						end
 
-						if rootTypeName then
+						if (typeName == "Font" or prop.FontRoot) and type(val) == "table" and not prevAttribute then
+							if typeof(root) ~= "Font" then return end
+							setVal = Apps.PropertyFontFace.Apply(root, val)
+						elseif rootTypeName then
 							if rootTypeName == "Vector2" then
 								setVal = Vector2.new(
 									(subName == ".X" and setVal) or root.X,
@@ -2047,13 +2078,22 @@ local function CreateModule()
 		local propObj = autoUpdateObjs[fullName]
 		local propVal = Properties.GetPropVal(prop, propObj)
 
-		if prop.Tags.ReadOnly then
+		if prop.Tags.ReadOnly or (typeName == "Font" and prop.MultiType) then
 			return
 		end
 
+		local openFontMenu = inputProp == prop and not valueEditors.FontOpen()
 		valueEditors.Cancel()
 		inputProp, inputSelection = prop, Explorer.Selection.List
-		if special then
+		if typeName == "Font" or prop.FontRoot then
+			if openFontMenu then
+				local root = prop.FontRoot or prop
+				local familyObj = autoUpdateObjs[prop.Class .. "." .. prop.Name .. ".Family"]
+				local font = Properties.GetPropVal(root, familyObj)
+				local weight = if prop.FontRoot then propVal else nil
+				valueEditors.ShowFont(prop, entryIndex, if font then font.Family else nil, weight)
+			end
+		elseif special then
 			if special == "color" then
 				if typeName == "Color3" then
 					inputTextBox.Text = propVal and Properties.ValueToString(prop, propVal) or ""
@@ -2065,10 +2105,7 @@ local function CreateModule()
 					Properties.DisplayColorSequenceEditor(prop, propVal)
 				end
 			elseif special == "right" then
-				if typeName == "Font" then
-					valueEditors.ShowFont(prop, entryIndex, propVal)
-					inputProp = nil
-				elseif typeName == "NumberSequence" then
+				if typeName == "NumberSequence" then
 					inputTextBox.Text = propVal and Properties.ValueToString(prop, propVal) or ""
 					Properties.DisplayNumberSequenceEditor(prop, propVal)
 				elseif typeName == "ColorSequence" then
@@ -2106,6 +2143,20 @@ local function CreateModule()
 			end
 		end)
 		Main.TrackSignal(service.UserInputService.InputBegan, function(input)
+			if inputProp and (inputProp.FontRoot or inputProp.ValueType.Name == "Font") then
+				if valueEditors.FontOpen() then return end
+				local kind = input.UserInputType
+				if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.MouseButton2 or kind == Enum.UserInputType.Touch then
+					for _, row in propEntries do
+						if row.BoundProperty == inputProp and Lib.CheckMouseInGui(row.GuiElems.ValueFrame, input.Position) then return end
+					end
+				elseif input.KeyCode ~= Enum.KeyCode.Escape then
+					return
+				end
+				inputProp, inputSelection = nil, nil
+				Properties.Refresh()
+				return
+			end
 			if not inputProp or inputProp.ValueType.Category ~= "Class" then
 				return
 			end

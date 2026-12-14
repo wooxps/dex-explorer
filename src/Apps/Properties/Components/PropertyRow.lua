@@ -31,6 +31,12 @@ local function CreateModule()
 				local prop = viewList[index + Properties.Index]
 				local readOnly = prop and prop.Tags and prop.Tags.ReadOnly
 				gutter.Visible = hovered and not row.Editing and not not readOnly
+				if base and prop and prop.ValueType and (prop.FontRoot or prop.ValueType.Name == "Font") and not row.Editing and not readOnly then
+					newEntry.BackgroundColor3 = if hovered then Color3.fromRGB(53, 55, 65) else base
+					valueFrame.BackgroundColor3 = Color3.fromRGB(40, 41, 49)
+					valueFrame.BackgroundTransparency = if hovered then 0 else 1
+					return
+				end
 				if base then
 					newEntry.BackgroundColor3 = hovered
 							and not row.Editing
@@ -177,6 +183,15 @@ local function CreateModule()
 					end
 				end
 				Properties.SetInputProp(prop, index)
+			end)
+
+			valueFrame.EnumArrow.InputBegan:Connect(function(input: InputObject): ()
+				local kind = input.UserInputType
+				if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
+				local prop = row.BoundProperty
+				if prop and (prop.FontRoot or (prop.ValueType and prop.ValueType.Name == "Font")) then
+					Properties.SetInputProp(prop, index)
+				end
 			end)
 
 			valueFrame.ColorButton.MouseButton1Down:Connect(function()

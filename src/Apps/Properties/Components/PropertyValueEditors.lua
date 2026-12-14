@@ -1,11 +1,11 @@
 --!strict
 
-local Main, Lib, API
+local Main, Lib, API, Apps
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(dependencies)
-	Main, Lib, API = dependencies.Main, dependencies.Lib, dependencies.API
+	Main, Lib, API, Apps = dependencies.Main, dependencies.Lib, dependencies.API, dependencies.Apps
 end
 
 local function closeWidget(widget)
@@ -34,7 +34,7 @@ local function CreateModule()
 		local factories = options.Factories
 			or {
 				Font = function(): any
-					return Lib.ContextMenu.new()
+					return Apps.PropertyFontMenu.Create(options.Colors)
 				end,
 				Enum = function()
 					return Lib.ContextMenu.new()
@@ -168,48 +168,26 @@ local function CreateModule()
 			menu:Show(frame.AbsolutePosition.X, frame.AbsolutePosition.Y + 22)
 		end
 
-		function editors.ShowFont(property: any, entryIndex: number, _value: Font?): ()
-			local current = _value or options.ReadFirst(property)
+		function editors.FontOpen(): boolean
+			return active ~= nil and active.Kind == "Font"
+		end
+
+		function editors.ShowFont(property: any, entryIndex: number, _family: string?, _weight: Enum.FontWeight?): ()
 			local binding, menu = beginEdit("Font", property)
-			local frame = options.Entries[entryIndex].GuiElems.ValueFrame
-			menu.Iconless, menu.SearchEnabled, menu.MaxHeight = true, true, 320
-			menu.Width = math.max(220, frame.AbsoluteSize.X)
-			menu:Clear()
-			local seen = {}
-			local function AddFamily(font: Font): ()
-				local family = font.Family
-				if seen[family] then return end
-				seen[family] = true
-				local name = string.match(family, "([^/]+)%.json$") or family
-				menu:Add({ Name = name, OnClick = function(): ()
-					if not isCurrent(binding) then return end
-					task.defer(function(): ()
-						local ok, info = pcall(function(): any
-							return game:GetService("TextService"):GetFamilyInfoAsync(family)
-						end)
-						if not isCurrent(binding) then return end
-						menu:Clear()
-						local function AddFace(label: string, face: Font): ()
-							menu:Add({ Name = label, OnClick = function(): () commit(binding, face) end })
-						end
-						if ok and info.Faces and #info.Faces > 0 then
-							for _, face in info.Faces do
-								AddFace(name .. " · " .. face.Name, Font.new(family, face.Weight, face.Style))
-							end
-						else
-							AddFace(name .. " · " .. font.Weight.Name .. " " .. font.Style.Name, font)
-						end
-						menu:Show(frame.AbsolutePosition.X, frame.AbsolutePosition.Y + 22)
-					end)
-				end })
+			local row = options.Entries[entryIndex]
+			local function Finish(_change: any): ()
+				if not isCurrent(binding) or options.GetInputProp() ~= property then return end
+				editors.Cancel()
+				options.SetInputProp(nil)
+				if _change and row.BoundProperty == property then
+					options.Commit(property, _change)
+				else
+					options.Refresh()
+				end
 			end
-			if current then AddFamily(current) end
-			for _, item in Enum.Font:GetEnumItems() do
-				if item == Enum.Font.Unknown then continue end
-				local ok, font = pcall(Font.fromEnum, item)
-				if ok then AddFamily(font) end
-			end
-			menu:Show(frame.AbsolutePosition.X, frame.AbsolutePosition.Y + 22)
+			menu:Show(row.GuiElems.ValueFrame, property.ValueType.Name == "FontWeight", _family, _weight, Finish, function(): ()
+				Finish(nil)
+			end)
 		end
 
 		function editors.ShowBrickColor(property, entryIndex, color)
