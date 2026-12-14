@@ -384,6 +384,11 @@ local function CreateModule()
 		end
 	end
 
+	local function BindTabWheel(strip: Frame, step: (number) -> ()): ()
+		strip.MouseWheelForward:Connect(function(): () step(-1) end)
+		strip.MouseWheelBackward:Connect(function(): () step(1) end)
+	end
+
 	local function ClearTabs(window: any): ()
 		if not window.TabStrip then return end
 		window.TabStrip:Destroy()
@@ -524,6 +529,12 @@ local function CreateModule()
 					dock:Select(tab)
 				end
 			end
+			BindTabWheel(strip, function(delta: number): ()
+				if drag or active.TabStrip ~= strip then return end
+				local index = table.find(slot.Tabs, active)
+				local tab = index and slot.Tabs[index + delta]
+				if tab then dock:Select(tab) end
+			end)
 			strip:GetPropertyChangedSignal("AbsoluteSize"):Connect(Arrange)
 			Arrange()
 		end
@@ -637,6 +648,18 @@ local function CreateModule()
 				rail.BorderSizePixel = 0
 				rail.Size = UDim2.new(0, RailWidth, 1, 0)
 				rail.Position = if left then UDim2.fromOffset(0, 0) else UDim2.new(1, -RailWidth, 0, 0)
+				BindTabWheel(rail, function(delta: number): ()
+					if edgeDrag or not side.SelectedEdge then return end
+					local index = table.find(side.Edges, side.SelectedEdge)
+					local nextSlot = index and side.Edges[index + delta]
+					if not nextSlot then return end
+					local previous = side.SelectedEdge
+					side.SelectedEdge = nextSlot
+					PaintEdge(side, previous)
+					PaintEdge(side, nextSlot)
+					ArrangeEdges(side)
+					schedule()
+				end)
 				rail.Parent = layer
 				side.Rail = rail
 			end

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "a5360ec99a395c3ddcc1",
+  "release": "00005e2b4c9711a3e19c",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -1095,9 +1095,9 @@
       "sha256": "3482a7cd3f17069ef9313be27e758bee1d0bf2d68b4f93aa13e79735f6ac5dfb"
     },
     "src/Shared/WindowLayout.lua": {
-      "bytes": 38419,
-      "checksum": 2833171044,
-      "sha256": "446cd1a6965be156fff2ef87012b764ebcf93de111f48ee464316ffd459b521c"
+      "bytes": 39321,
+      "checksum": 855695203,
+      "sha256": "94cb9b011b0c27c388109149adeabb5e8978b9aa931df0dffbe161835345b3fa"
     },
     "src/Packages/React/boolean.luau": {
       "bytes": 479,
