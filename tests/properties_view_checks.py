@@ -1160,6 +1160,25 @@ label.InputBegan:Fire({UserInputType=Enum.UserInputType.Touch})
 assert(presses==2 and selected==items[1])
 row.GuiElems.ValueBox.MouseButton1Down:Fire()
 assert(presses==3)
+local cell, button=row.GuiElems.ValueFrame,row.GuiElems.ValueBox
+row.Editing=true
+row.GuiElems.EnumArrow.Visible=true
+row.PaintHover()
+local outline=cell:FindFirstChildOfClass("UIStroke")
+assert(outline.Enabled and outline.Color.R==40/255 and cell.BackgroundColor3.R==25/255)
+row.Gui.MouseEnter:Fire()
+assert(cell.BackgroundColor3.R==25/255,"hovering the property name leaves the selected field dark")
+button.MouseEnter:Fire()
+local hover=cell.BackgroundColor3
+assert(hover.R==32/255 and hover.G==34/255 and hover.B==39/255)
+button.MouseLeave:Fire()
+assert(cell.BackgroundColor3.R==25/255)
+button.MouseEnter:Fire()
+row.Editing=false
+row.GuiElems.EnumArrow.Visible=false
+row.PaintHover()
+assert(not outline.Enabled and cell.BackgroundColor3.R==40/255,"leaving selection restores the normal row hover")
+print("PASS: selected property hover is confined to the dropdown value and resets on deselection")
 print("PASS: filled Studio dropdown arrow, direct value clicks and property name touch selection")
 end
 """

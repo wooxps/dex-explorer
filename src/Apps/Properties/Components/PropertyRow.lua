@@ -9,6 +9,10 @@ local function InitDeps(d)
 end
 ------------------------------ Module ------------------------------
 
+local DropdownHover = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local DropdownSurface = Color3.fromRGB(25, 26, 31)
+local DropdownHighlight = Color3.fromRGB(32, 34, 39)
+
 local function CreateModule()
 	local Module = {}
 	function Module.Create(Properties, ctx)
@@ -26,7 +30,43 @@ local function CreateModule()
 			gutter.Visible = false
 			gutter.Parent = newEntry
 			local hovered = false
+			local valueHovered = false
+			local outline: UIStroke?
+			local hoverTween: Tween?
+			local function PaintDropdown(animate: boolean): ()
+				if hoverTween then
+					hoverTween:Cancel()
+					hoverTween = nil
+				end
+				if not row.Editing or not valueFrame.EnumArrow.Visible then
+					if outline then outline.Enabled = false end
+					return
+				end
+				if not outline then
+					outline = Instance.new("UIStroke")
+					outline.Color = Color3.fromRGB(40, 41, 49)
+					outline.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+					outline.Parent = valueFrame
+				end
+				outline.Enabled = true
+				local color = if valueHovered then DropdownHighlight else DropdownSurface
+				if animate then
+					hoverTween = service.TweenService:Create(valueFrame, DropdownHover, { BackgroundColor3 = color })
+					hoverTween:Play()
+				else
+					valueFrame.BackgroundColor3 = color
+				end
+			end
+			valueFrame.ValueBox.MouseEnter:Connect(function(): ()
+				valueHovered = true
+				if row.Editing then PaintDropdown(true) end
+			end)
+			valueFrame.ValueBox.MouseLeave:Connect(function(): ()
+				valueHovered = false
+				if row.Editing then PaintDropdown(true) end
+			end)
 			function row.PaintHover()
+				if row.Editing or hoverTween or (outline and outline.Enabled) then PaintDropdown(false) end
 				local base = row.BaseColor
 				local prop = viewList[index + Properties.Index]
 				local readOnly = prop and prop.Tags and prop.Tags.ReadOnly
@@ -51,15 +91,15 @@ local function CreateModule()
 			end
 			newEntry.MouseEnter:Connect(function()
 				hovered = true
-				row.PaintHover()
+				if not row.Editing then row.PaintHover() end
 			end)
 			newEntry.MouseLeave:Connect(function()
 				hovered = false
-				row.PaintHover()
+				if not row.Editing then row.PaintHover() end
 			end)
 			newEntry:GetPropertyChangedSignal("Visible"):Connect(function()
 				if not newEntry.Visible then
-					hovered = false
+					hovered, valueHovered = false, false
 				end
 			end)
 			Lib.StudioTooltip(nameFrame, function()

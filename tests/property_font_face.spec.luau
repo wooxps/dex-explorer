@@ -128,7 +128,9 @@ do
 	assert(not editors.DropdownOpen() and gui.EnumArrow.Visible, "the first click reveals the Weight arrow")
 	Properties.SetInputProp(weight, 1)
 	assert(editors.DropdownOpen(), "the second click opens Weight")
-	local panel = menu.Gui.PropertyDropdown
+	local reveal = menu.Gui.Reveal
+	local panel = reveal.PropertyDropdown
+	assert(reveal.ClipsDescendants and panel.Position == UDim2.fromOffset(0, 0))
 	assert(panel.AbsoluteSize.X == 182 and panel.AbsoluteSize.Y == 92)
 	assert(not panel.AddMoreFonts.Visible and editors.DropdownOpen())
 	local choices = panel.Choices:GetChildren()
@@ -147,6 +149,13 @@ do
 	assert(panel.Choices.CanvasPosition.Y == 208 and #panel.Choices:GetChildren() == 38)
 	local first = panel.Choices:GetChildren()[1]
 	assert(first.FontFace.Family == fonts.Families()[1].Path)
+	local family = panel.Choices:GetChildren()[34]
+	local selectedColor = family.BackgroundColor3
+	assert(selectedColor ~= colors.Surface)
+	first.MouseEnter:Fire()
+	assert(first.BackgroundColor3 == colors.Outline and family.BackgroundColor3 == colors.Surface)
+	first.MouseLeave:Fire()
+	assert(first.BackgroundColor3 == colors.Surface and family.BackgroundColor3 == selectedColor)
 	row.BoundProperty = weight
 	first.Activated:Fire()
 	assert(object.FontFace.Family == source and not editors.DropdownOpen(), "recycled target cancels the selection")
@@ -185,7 +194,16 @@ do
 	assert(rows[1].Text == "Bottom" and rows[2].Text == "Center" and rows[3].Text == "Top" and not rows[4].Visible)
 	assert(rows[2].BackgroundColor3 == colors.Outline and rows[2].Font == Enum.Font.SourceSans)
 	assert(rows[1].Size.Y.Offset == 15 and rows[1].BackgroundColor3 == colors.Surface and not rows[1]:FindFirstChildOfClass("UICorner"))
+	rows[1].MouseEnter:Fire()
+	assert(rows[1].BackgroundColor3 == colors.Outline and rows[2].BackgroundColor3 == colors.Surface)
+	rows[3].MouseEnter:Fire()
+	rows[1].MouseLeave:Fire()
+	assert(rows[1].BackgroundColor3 == colors.Surface and rows[3].BackgroundColor3 == colors.Outline)
+	rows[3].MouseLeave:Fire()
+	assert(rows[2].BackgroundColor3 == colors.Outline and rows[3].BackgroundColor3 == colors.Surface)
+	assert(object.TextYAlignment == center, "moving the highlight never commits a value")
 	service.UserInputService.InputBegan:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode.Down })
+	assert(rows[2].BackgroundColor3 == colors.Surface and rows[3].BackgroundColor3 == colors.Outline)
 	service.UserInputService.InputBegan:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode.Return })
 	render(alignment, 1)
 	assert(object.TextYAlignment == top and not gui.EnumArrow.Visible and not editors.DropdownOpen())
@@ -199,6 +217,30 @@ do
 	Properties.SetInputProp(alignment, 1)
 	render(alignment, 1)
 	assert(not inputProp and not gui.EnumArrow.Visible and not editors.DropdownOpen())
+	local tweens, slide = service.TweenService, nil
+	service.TweenService = {
+		Create = function(_, target, info, goal)
+			assert(target == panel and info[1] == 0.15 and goal.Position == UDim2.fromOffset(0, 0))
+			slide = {
+				Start = target.Position,
+				Play = function(self) self.Playing = true end,
+				Cancel = function(self) self.Playing = false end,
+			}
+			return slide
+		end,
+	}
+	local function Ignore(): () end
+	menu:Show(frame, alignment.ValueType, center, nil, Ignore, Ignore)
+	assert(slide.Playing and slide.Start.Y.Scale == -1 and reveal.AbsolutePosition.Y == 21)
+	local opening = slide
+	frame.Position = UDim2.fromOffset(0, 760)
+	menu:Show(frame, root.ValueType, nil, source, Ignore, Ignore)
+	assert(not opening.Playing and slide.Playing and slide.Start.Y.Scale == 1)
+	assert(reveal.AbsolutePosition.Y + reveal.AbsoluteSize.Y == 760 and panel.AddMoreFonts.Visible)
+	menu:Hide()
+	assert(not slide.Playing and not menu.Gui.Enabled)
+	service.TweenService = tweens
+	print("PASS: dropdown slides from either edge, cancels on reopen and uses one moving highlight")
 	Enum.TextYAlignment = previous
 	print("PASS: shared square dropdown, two-click selection, current and mixed values, keyboard and read-only rows")
 	editors.Destroy()

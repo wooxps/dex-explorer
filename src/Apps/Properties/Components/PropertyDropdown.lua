@@ -11,6 +11,7 @@ end
 ------------------------------ Constants ------------------------------
 
 local Selected = Color3.fromRGB(19, 35, 93)
+local SlideInfo = TweenInfo.new(0.15, Enum.EasingStyle.Linear)
 local FooterHeight = 20
 local MaxRows = 21
 
@@ -30,8 +31,12 @@ local function CreateMenu(colors: any): any
 		ResetOnSpawn = false,
 	})
 	local menu = { Gui = gui }
+	local reveal = Create("Frame", {
+		Name = "Reveal", Parent = gui, BackgroundTransparency = 1, BorderSizePixel = 0, ClipsDescendants = true,
+	})
 	local panel = Create("Frame", {
-		Name = "PropertyDropdown", Parent = gui, Active = true, BackgroundColor3 = colors.Surface,
+		Name = "PropertyDropdown", Parent = reveal, Active = true, BackgroundColor3 = colors.Surface,
+		Size = UDim2.fromScale(1, 1),
 		BorderColor3 = colors.Grid, BorderSizePixel = 1, BorderMode = Enum.BorderMode.Inset,
 	})
 	local list = Create("ScrollingFrame", {
@@ -75,21 +80,26 @@ local function CreateMenu(colors: any): any
 
 	local connections, buttons, changes = {}, {}, {}
 	local choose, cancel, owner
+	local slide: Tween?
 	local request = 0
 	local highlight, selected, rowHeight = 0, 0, 0
+	local function Current(): number
+		return if highlight > 0 then highlight else selected
+	end
+
 	local function Paint(i: number): ()
 		local button = buttons[i]
 		if not button then return end
-		button.BackgroundColor3 = if i == highlight and i ~= selected then colors.Outline
+		button.BackgroundColor3 = if i ~= Current() then colors.Surface
 			elseif i == selected and rowHeight == 16 then Selected
-			elseif i == selected then colors.Outline else colors.Surface
+			else colors.Outline
 	end
 
 	local function Highlight(index: number): ()
-		local old = highlight
+		local old = Current()
 		highlight = index
 		Paint(old)
-		Paint(index)
+		Paint(Current())
 	end
 
 	local function Select(index: number): ()
@@ -159,6 +169,10 @@ local function CreateMenu(colors: any): any
 
 	function menu:Hide(): ()
 		choose, cancel, owner = nil, nil, nil
+		if slide then
+			slide:Cancel()
+			slide = nil
+		end
 		for _, connection in connections do connection:Disconnect() end
 		table.clear(connections)
 		if Services.UserInputService:GetFocusedTextBox() == asset then asset:ReleaseFocus() end
@@ -172,11 +186,11 @@ local function CreateMenu(colors: any): any
 		if key == Enum.KeyCode.Escape then
 			cancel()
 		elseif kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.MouseButton2 or kind == Enum.UserInputType.Touch then
-			if not Lib.CheckMouseInGui(panel, input.Position) and not Lib.CheckMouseInGui(owner, input.Position) then
+			if not Lib.CheckMouseInGui(reveal, input.Position) and not Lib.CheckMouseInGui(owner, input.Position) then
 				cancel()
 			end
 		elseif not asset.Visible and not Services.UserInputService:GetFocusedTextBox() then
-			local current = if highlight > 0 then highlight else selected
+			local current = Current()
 			if key == Enum.KeyCode.Up or key == Enum.KeyCode.Down then
 				Highlight(math.clamp(current + (if key == Enum.KeyCode.Up then -1 else 1), 1, #changes))
 				Reveal(highlight)
@@ -243,7 +257,6 @@ local function CreateMenu(colors: any): any
 		end
 		for i = #changes + 1, #buttons do buttons[i].Visible = false end
 		if not gui.Parent then Lib.ShowGui(gui) end
-		gui.Enabled = true
 		local pos, size, screen = anchor.AbsolutePosition, anchor.AbsoluteSize, gui.AbsoluteSize
 		local extra = 2 + (if familyMenu then FooterHeight else 0)
 		local below = screen.Y - pos.Y - size.Y
@@ -254,8 +267,10 @@ local function CreateMenu(colors: any): any
 		local height = rows * rowHeight + extra
 		local x = math.clamp(pos.X, 0, math.max(0, screen.X - size.X))
 		local y = if above then pos.Y - height else pos.Y + size.Y
-		panel.Position = UDim2.fromOffset(x, math.max(0, y))
-		panel.Size = UDim2.fromOffset(size.X, height)
+		reveal.Position = UDim2.fromOffset(x, math.max(0, y))
+		reveal.Size = UDim2.fromOffset(size.X, height)
+		panel.Position = UDim2.fromScale(0, if above then 1 else -1)
+		gui.Enabled = true
 		scroll.Gui.Visible = rows < #changes
 		scroll.Gui.Size = UDim2.fromOffset(16, rows * rowHeight)
 		scroll.Increment, scroll.WheelIncrement = rowHeight, rowHeight * 3
@@ -263,6 +278,8 @@ local function CreateMenu(colors: any): any
 		list.Size = UDim2.new(1, if scroll.Gui.Visible then -16 else -2, 0, scroll.VisibleSpace)
 		list.CanvasSize = UDim2.fromOffset(0, scroll.TotalSpace)
 		scroll:ScrollTo(math.max(0, selected - rows) * rowHeight)
+		slide = Services.TweenService:Create(panel, SlideInfo, { Position = UDim2.fromOffset(0, 0) })
+		slide:Play()
 		table.insert(connections, Services.UserInputService.InputBegan:Connect(Input))
 		table.insert(connections, anchor:GetPropertyChangedSignal("AbsolutePosition"):Connect(onCancel))
 		table.insert(connections, anchor:GetPropertyChangedSignal("AbsoluteSize"):Connect(onCancel))
