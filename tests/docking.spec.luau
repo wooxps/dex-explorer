@@ -286,8 +286,17 @@
 		move(930, 199)
 		assert(indicator.Visible and indicator.AbsoluteSize.Y == 398)
 		tool.MinY = 300
+		local previous = editor.DockSlot.Active
+		local resize = previous.TabStrip:GetPropertyChangedSignal("AbsoluteSize")
+		local pendingTabs = editor.DockSlot.Tabs
+		table.insert(pendingTabs, tool)
+		resize:Fire()
+		table.remove(pendingTabs)
 		release()
 		assert(#tool.DockSlot.Tabs == 3 and tool.TabStrip and tool.DockSlot.Active == tool)
+		resize:Fire()
+		assert(tool.TabStrip.Tool.Size.X.Offset > 0 and not previous.TabStrip,
+			"resize during a join and after strip replacement only lays out measured tabs")
 		local lastStrip = tool.TabStrip
 		lastStrip.MouseWheelBackward:Fire()
 		assert(tool.TabStrip == lastStrip, "wheel stops at the last tab")

@@ -1153,15 +1153,14 @@ Properties.SetInputProp=function(prop,index)
  selected=prop
  presses+=1
 end
-row.GuiElems.ValueFrame.InputBegan:Fire({UserInputType=Enum.UserInputType.MouseButton1})
 row.GuiElems.ValueBox.MouseButton1Down:Fire()
-assert(presses==1,"one press on a value must not open its dropdown immediately")
+assert(presses==1 and selected==items[1],"a value click selects the dropdown without an event on the parent frame")
 selected=nil
 label.InputBegan:Fire({UserInputType=Enum.UserInputType.Touch})
 assert(presses==2 and selected==items[1])
-row.GuiElems.ValueFrame.InputBegan:Fire({UserInputType=Enum.UserInputType.Touch})
+row.GuiElems.ValueBox.MouseButton1Down:Fire()
 assert(presses==3)
-print("PASS: filled Studio dropdown arrow and single selection per mouse or touch press")
+print("PASS: filled Studio dropdown arrow, direct value clicks and property name touch selection")
 end
 """
 with tempfile.TemporaryDirectory() as d:

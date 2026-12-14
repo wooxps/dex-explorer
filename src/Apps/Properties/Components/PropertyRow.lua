@@ -177,7 +177,7 @@ local function CreateModule()
 
 			valueFrame.ValueBox.MouseButton1Down:Connect(function()
 				local prop = viewList[index + Properties.Index]
-				if not prop or Apps.PropertyDropdown.Supports(prop) then
+				if not prop then
 					return
 				end
 				if prop.Name == "Source" and Apps.ScriptViewer then
@@ -188,15 +188,6 @@ local function CreateModule()
 					end
 				end
 				Properties.SetInputProp(prop, index)
-			end)
-
-			valueFrame.InputBegan:Connect(function(input: InputObject): ()
-				local kind = input.UserInputType
-				if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
-				local prop = row.BoundProperty
-				if prop and Apps.PropertyDropdown.Supports(prop) then
-					Properties.SetInputProp(prop, index)
-				end
 			end)
 
 			valueFrame.ColorButton.MouseButton1Down:Connect(function()

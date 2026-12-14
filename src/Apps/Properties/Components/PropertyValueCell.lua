@@ -49,6 +49,7 @@ local function CreateModule()
 
 			local offset = 4
 			local endOffset = 6
+			local dropdown = Apps.PropertyDropdown.Supports(prop)
 
 			if typeName == "Color3" or typeName == "BrickColor" or typeName == "ColorSequence" then
 				colorButton.Visible = true
@@ -56,10 +57,18 @@ local function CreateModule()
 				colorPreview.BorderColor3 = (typeName == "ColorSequence" and Color3.new(1, 1, 1) or Color3.new(0, 0, 0))
 				offset = 22
 				endOffset = 24 + (typeName == "ColorSequence" and 20 or 0)
-			elseif Apps.PropertyDropdown.Supports(prop) then
+			elseif dropdown then
 				colorButton.Visible = false
 				enumArrow.Visible = inputProp == prop and not tags.ReadOnly and not prop.MultiType
-				if enumArrow.Visible then endOffset = 22 end
+				local padding = guiElems.DropdownPadding
+				if not padding then
+					padding = Instance.new("UIPadding")
+					padding.PaddingLeft = UDim.new(0, 4)
+					guiElems.DropdownPadding = padding
+				end
+				padding.PaddingRight = UDim.new(0, if enumArrow.Visible then 18 else 2)
+				padding.Parent = valueBox
+				offset, endOffset = 0, 0
 			elseif (gName == inputFullName and typeData.Category == "Class") or typeName == "NumberSequence" then
 				colorButton.Visible = false
 				enumArrow.Visible = false
@@ -69,6 +78,7 @@ local function CreateModule()
 				enumArrow.Visible = false
 			end
 
+			if not dropdown and guiElems.DropdownPadding then guiElems.DropdownPadding.Parent = nil end
 			valueBox.Position = UDim2.new(0, offset, 0, 0)
 			valueBox.Size = UDim2.new(1, -endOffset, 1, 0)
 

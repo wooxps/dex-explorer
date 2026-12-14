@@ -390,9 +390,10 @@ local function CreateModule()
 	end
 
 	local function ClearTabs(window: any): ()
-		if not window.TabStrip then return end
-		window.TabStrip:Destroy()
+		local strip = window.TabStrip
+		if not strip then return end
 		window.TabStrip, window.MoveTab, window.FinishTab, window.TabMoved = nil, nil, nil, nil
+		strip:Destroy()
 		window.GuiElems.Content.Size = UDim2.new(1, 0, 1, -(window.TitleBarHeight or 28))
 	end
 
@@ -431,9 +432,11 @@ local function CreateModule()
 			active.TabStrip = strip
 			active.GuiElems.Content.Size = UDim2.new(1, 0, 1, -(active.TitleBarHeight or 28) - TabHeight)
 			local buttons, widths, total = {}, {}, 0
+			local tabs = table.clone(slot.Tabs)
 			local drag
 			local function Arrange(): ()
-				local order = if drag then drag.Order else slot.Tabs
+				if active.TabStrip ~= strip or slot.Active ~= active then return end
+				local order = if drag then drag.Order else tabs
 				local available = math.max(0, strip.AbsoluteSize.X - #order + 1)
 				local ratio = math.min(1, available / total)
 				local x = 0
@@ -449,7 +452,7 @@ local function CreateModule()
 					x = finish + 1
 				end
 			end
-			for _, tab in slot.Tabs do
+			for _, tab in tabs do
 				local button = Instance.new("TextButton")
 				button.Name = tab.PanelName
 				button.Text = tab.PanelName
@@ -492,7 +495,7 @@ local function CreateModule()
 			active.MoveTab = function(tab: any, delta: number): ()
 				local button = buttons[tab]
 				if not drag then
-					drag = { Tab = tab, Order = table.clone(slot.Tabs), Origin = button.Position.X.Offset }
+					drag = { Tab = tab, Order = table.clone(tabs), Origin = button.Position.X.Offset }
 					active.TabMoved = true
 					button.BackgroundColor3 = PanelStyle.Header
 					button.BorderSizePixel = 0
@@ -523,6 +526,7 @@ local function CreateModule()
 				end
 				slot.Tabs = order
 				if tab == active then
+					tabs = table.clone(order)
 					Arrange()
 					schedule()
 				else

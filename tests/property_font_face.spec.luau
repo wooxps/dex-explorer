@@ -86,8 +86,12 @@ do
 	assert(inputProp == root and not valueEditors.DropdownOpen(), "first click focuses the family text")
 	render(root, 1)
 	assert(gui.EnumArrow.Visible)
+	local padding = gui.DropdownPadding
+	assert(padding.Parent == gui.ValueBox and padding.PaddingLeft.Offset == 4 and padding.PaddingRight.Offset == 18)
+	assert(gui.ValueBox.Size == UDim2.fromScale(1, 1) and gui.ValueBox.Position == UDim2.fromOffset(0, 0))
 	row.BoundProperty = style
 	render(style, 1)
+	assert(not padding.Parent and gui.ValueBox.Position.X.Offset == 4, "recycled rows restore their normal text bounds")
 	local buttons = gui.FontStyle.Frame
 	assert(buttons.Visible and not gui.ValueBox.Visible and buttons.Italic.Position.X.Offset == 24)
 	buttons.Bold.Activated:Fire()
@@ -172,6 +176,8 @@ do
 	Properties.SetInputProp(alignment, 1)
 	render(alignment, 1)
 	assert(inputProp == alignment and gui.EnumArrow.Visible and not editors.DropdownOpen())
+	assert(gui.DropdownPadding == padding and padding.Parent == gui.ValueBox and gui.ValueBox.Size == UDim2.fromScale(1, 1),
+		"the same button covers both the text and the selected arrow")
 	Properties.SetInputProp(alignment, 1)
 	assert(editors.DropdownOpen() and panel.AbsoluteSize.X == 182 and panel.AbsoluteSize.Y == 47)
 	assert(not panel.AddMoreFonts.Visible and not panel:FindFirstChildOfClass("UICorner"))
