@@ -2082,7 +2082,7 @@ local function CreateModule()
 			return
 		end
 
-		local openFontMenu = inputProp == prop and not valueEditors.FontOpen()
+		local openFontMenu = if inputProp == prop then not valueEditors.FontOpen() else special == "dropdown"
 		valueEditors.Cancel()
 		inputProp, inputSelection = prop, Explorer.Selection.List
 		if typeName == "Font" or prop.FontRoot then
@@ -2093,7 +2093,7 @@ local function CreateModule()
 				local weight = if prop.FontRoot then propVal else nil
 				valueEditors.ShowFont(prop, entryIndex, if font then font.Family else nil, weight)
 			end
-		elseif special then
+		elseif special and special ~= "dropdown" then
 			if special == "color" then
 				if typeName == "Color3" then
 					inputTextBox.Text = propVal and Properties.ValueToString(prop, propVal) or ""

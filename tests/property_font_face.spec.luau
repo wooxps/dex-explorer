@@ -76,10 +76,10 @@ do
 	}
 	local render = Apps.PropertyValueCell.Create(opts)
 	render(root, 1)
-	assert(gui.ValueBox.Text == "Source Sans Pro" and not gui.RightButton.Visible and not gui.EnumArrow.Visible)
+	assert(gui.ValueBox.Text == "Source Sans Pro" and not gui.RightButton.Visible and gui.EnumArrow.Visible)
 	valueEditors = Apps.PropertyValueEditors.Create(opts)
 	Properties.SetInputProp(root, 1)
-	assert(inputProp == root and not valueEditors.FontOpen(), "first click focuses the family")
+	assert(inputProp == root and not valueEditors.FontOpen(), "first click focuses the family text")
 	render(root, 1)
 	assert(gui.EnumArrow.Visible)
 	row.BoundProperty = style
@@ -97,7 +97,7 @@ do
 	buttons.Bold.Activated:Fire()
 	assert(object.FontFace.Bold, "read-only styles ignore clicks")
 	style.Tags.ReadOnly = nil
-	row.BoundProperty, inputProp = weight, weight
+	row.BoundProperty, inputProp = weight, nil
 	render(weight, 1)
 	assert(not buttons.Visible and gui.ValueBox.Text == "Bold" and gui.EnumArrow.Visible)
 	buttons.Italic.Activated:Fire()
@@ -115,7 +115,8 @@ do
 	local editors = Apps.PropertyValueEditors.Create(opts)
 	valueEditors = editors
 	auto[key .. ".Family"] = object
-	Properties.SetInputProp(weight, 1)
+	Properties.SetInputProp(weight, 1, "dropdown")
+	assert(editors.FontOpen(), "the visible Weight arrow opens the dropdown in one click")
 	local panel = menu.Gui.FontMenu
 	assert(panel.AbsoluteSize.X == 182 and panel.AbsoluteSize.Y == 92)
 	assert(not panel.AddMoreFonts.Visible and editors.FontOpen())

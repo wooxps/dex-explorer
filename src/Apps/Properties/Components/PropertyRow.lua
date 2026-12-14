@@ -189,8 +189,8 @@ local function CreateModule()
 				local kind = input.UserInputType
 				if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
 				local prop = row.BoundProperty
-				if prop and (prop.FontRoot or (prop.ValueType and prop.ValueType.Name == "Font")) then
-					Properties.SetInputProp(prop, index)
+				if prop and prop.ValueType and (prop.FontRoot or prop.ValueType.Name == "Font" or prop.ValueType.Category == "Enum") then
+					Properties.SetInputProp(prop, index, "dropdown")
 				end
 			end)
 

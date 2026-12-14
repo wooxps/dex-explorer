@@ -3669,31 +3669,14 @@ local function CreateModule()
 		local guides, shown = {}, {}
 		local dragOwner
 
-		local function ShowGuide(name: string, direction: number, x: number, y: number, px: number, py: number): boolean
-			local tile = guides[name]
-			if not tile then
-				tile = createSimple("Frame", {
-					Name = name, Parent = alignIndicator, Size = UDim2.fromOffset(32, 32), BorderSizePixel = 0, ZIndex = 3,
-				})
-				Lib.StudioCorner(tile, 4)
-				createSimple("UIStroke", { Parent = tile, Color = Settings.Theme.Outline2, Thickness = 1 })
-				local outline = createSimple("Frame", {
-					Parent = tile, Position = UDim2.fromOffset(6, 7), Size = UDim2.fromOffset(20, 18),
-					BorderSizePixel = 0, BackgroundTransparency = 1, ZIndex = 4,
-				})
-				createSimple("UIStroke", { Parent = outline, Color = Settings.Theme.Text, Thickness = 1 })
-				createSimple("Frame", {
-					Parent = outline, Position = UDim2.fromOffset(1, if direction == 1 then 9 else 1),
-					Size = UDim2.fromOffset(18, if direction == 0 then 16 else 8), BorderSizePixel = 0,
-					BackgroundColor3 = Settings.Theme.Focus, ZIndex = 5,
-				})
-				guides[name] = tile
+		local function ShowGuide(name: string, x: number, y: number, px: number, py: number, split: boolean): number?
+			local show = guides[name]
+			if not show then
+				show = Apps.WindowLayout.CreateDockGuide(alignIndicator, name)
+				guides[name] = show
 			end
-			local hover = math.abs(x - px) <= 16 and math.abs(y - py) <= 16
-			tile.Position = UDim2.fromOffset(x - 16, y - 16)
-			tile.BackgroundColor3 = if hover then Settings.Theme.ButtonHover else Settings.Theme.Main2
-			shown[tile] = true
-			return hover
+			shown[name] = true
+			return show(x, y, px, py, split)
 		end
 
 		local function DockTarget(window: any, x: number, y: number): any
@@ -3716,7 +3699,7 @@ local function CreateModule()
 					end
 				elseif empty then
 					local cx = if left then edge + 32 else edge - 32
-					if room and ShowGuide(if left then "Left" else "Right", 0, cx, math.floor(screen.Y / 2), x, y) then
+					if room and ShowGuide(if left then "Left" else "Right", cx, math.floor(screen.Y / 2), x, y, false) == 0 then
 						local index = getSideInsertPos(side, y)
 						previewDock(side, window, index)
 						target = { Side = side, Index = index }
@@ -3727,35 +3710,31 @@ local function CreateModule()
 						local pos, size = main.AbsolutePosition, main.AbsoluteSize
 						if y < pos.Y or y >= pos.Y + size.Y or x < pos.X or x >= pos.X + size.X then continue end
 						local cx, cy = math.floor(pos.X + size.X / 2), math.floor(pos.Y + size.Y / 2)
-						if peer.Dock and ShowGuide("Group", 0, cx, cy, x, y) then
+						if not peer.Dock then window.Dock:Attach(peer) end
+						local available = peer.SizeY - 4
+						local maximum = available - (peer.MinY or 100)
+						local minimum = window.MinY or 100
+						local direction = ShowGuide("Group", cx, cy, x, y, room and maximum >= minimum)
+						if direction == 0 then
 							alignIndicator.Indicator.Position = UDim2.fromOffset(pos.X, pos.Y)
 							alignIndicator.Indicator.Size = UDim2.fromOffset(size.X, size.Y)
 							target = { Side = side, Group = peer }
-						end
-						if room then
-							local above = ShowGuide("Above", -1, cx, cy - 36, x, y)
-							local below = ShowGuide("Below", 1, cx, cy + 36, x, y)
-							if above or below then
-								local insert = if above then index else index + 1
-								target = { Side = side, Index = insert }
-								local available = peer.SizeY - 4
-								local maximum = available - (peer.MinY or 100)
-								if maximum >= window.MinY then
-									local height = math.clamp(math.floor(available / 2), window.MinY, maximum)
-									target.Anchor, target.Height, target.Remaining = peer, height, available - height
-									local top = if above then pos.Y else pos.Y + target.Remaining + 4
-									alignIndicator.Indicator.Position = UDim2.fromOffset(pos.X, top)
-									alignIndicator.Indicator.Size = UDim2.fromOffset(side.Width, height)
-								else
-									previewDock(side, window, insert)
-								end
-							end
+						elseif direction then
+							local above = direction == -1
+							local height = math.clamp(math.floor(available / 2), minimum, maximum)
+							target = {
+								Side = side, Index = if above then index else index + 1,
+								Anchor = peer, Height = height, Remaining = available - height,
+							}
+							local top = if above then pos.Y else pos.Y + target.Remaining + 4
+							alignIndicator.Indicator.Position = UDim2.fromOffset(pos.X, top)
+							alignIndicator.Indicator.Size = UDim2.fromOffset(side.Width, height)
 						end
 						break
 					end
 				end
 			end
-			for _, guide in guides do guide.Visible = shown[guide] == true end
+			for name in guides do alignIndicator[name].Visible = shown[name] == true end
 			return target
 		end
 
@@ -3778,7 +3757,10 @@ local function CreateModule()
 				if dragOwner ~= self then return end
 				dragOwner = nil
 				for _, connection in connections do connection:Disconnect() end
-				if not self.Dragging then return end
+				if not self.Dragging then
+					if fromTab and fromTab.FinishTab then fromTab.FinishTab(cancelled) end
+					return
+				end
 				self.Dragging = false
 				alignIndicator.Parent = nil
 				if self.Closed then return end
@@ -3832,8 +3814,19 @@ local function CreateModule()
 				local x, y = moved.Position.X, moved.Position.Y
 				if not self.Dragging then
 					local distance = math.abs(x - start.X) + math.abs(y - start.Y)
-					if distance <= (Settings.Window.DragThreshold or Lib.Window.DragThreshold or 7) then return end
+					local threshold = Settings.Window.DragThreshold or Lib.Window.DragThreshold or 7
+					if fromTab then
+						if self.DockSlot ~= slot or slot.Active ~= fromTab or not fromTab.MoveTab then Finish(true) return end
+						if math.abs(y - start.Y) <= fromTab.TabStrip.Size.Y.Offset then
+							if distance > threshold or fromTab.TabMoved then fromTab.MoveTab(self, x - start.X) end
+							return
+						end
+						fromTab.FinishTab(true)
+					elseif distance <= threshold then
+						return
+					end
 					self.Dragging = true
+					if self.Alignable and not self.Dock and leftSide.Dock then leftSide.Dock:Attach(self) end
 					self:StopTweens()
 					if not side then
 						self:Resize()

@@ -56,13 +56,9 @@ local function CreateModule()
 				colorPreview.BorderColor3 = (typeName == "ColorSequence" and Color3.new(1, 1, 1) or Color3.new(0, 0, 0))
 				offset = 22
 				endOffset = 24 + (typeName == "ColorSequence" and 20 or 0)
-			elseif typeName == "Font" or (prop.FontRoot and typeName == "FontWeight") then
+			elseif typeData.Category == "Enum" or typeName == "Font" or (prop.FontRoot and typeName == "FontWeight") then
 				colorButton.Visible = false
-				enumArrow.Visible = gName == inputFullName and not tags.ReadOnly
-				endOffset = if enumArrow.Visible then 22 else 6
-			elseif typeData.Category == "Enum" then
-				colorButton.Visible = false
-				enumArrow.Visible = not prop.Tags.ReadOnly
+				enumArrow.Visible = not tags.ReadOnly and not prop.MultiType
 				endOffset = 22
 			elseif (gName == inputFullName and typeData.Category == "Class") or typeName == "NumberSequence" then
 				colorButton.Visible = false

@@ -40,6 +40,7 @@ local function CreateModule()
 				or (panel.FloatWidth ~= nil and not finite(panel.FloatWidth, 1, 100000))
 				or (panel.FloatHeight ~= nil and not finite(panel.FloatHeight, 1, 100000))
 				or (panel.Tabs ~= nil and type(panel.Tabs) ~= "table")
+				or (panel.EdgeGroup ~= nil and type(panel.EdgeGroup) ~= "string")
 				or (panel.Order ~= nil and (not finite(panel.Order, 1, 10000) or panel.Order % 1 ~= 0))
 			then
 				return false
@@ -64,6 +65,9 @@ local function CreateModule()
 						return false
 					end
 					seen[id] = true
+					if panel.EdgeGroup and (list ~= side.Edges or not table.find(list, panel.EdgeGroup) or panel.Tabs) then
+						return false
+					end
 					if panel.Tabs then
 						local active = false
 						for position, member in panel.Tabs do
@@ -114,13 +118,31 @@ local function CreateModule()
 		for name, side in pairs(sides) do
 			local children = {}
 			for _, window in ipairs(side.Windows) do
-				if ids[window] then
-					children[#children + 1] = ids[window]
+				local id = ids[window]
+				local slot = window.DockSlot
+				if slot then
+					local tabs = {}
+					for _, member in slot.Tabs do
+						if ids[member] then table.insert(tabs, ids[member]) end
+					end
+					-- A temporary tool can be active while a saved panel shares its dock.
+					id = id or tabs[1]
+					if id then
+						local panel = data.Panels[id]
+						panel.Height, panel.Width, panel.Order = window.SizeY, window.SizeX, window.SidePos
+						if #tabs > 1 then panel.Tabs = tabs end
+					end
 				end
+				if id then table.insert(children, id) end
 			end
-			local edges = {}
+			local edges, groups = {}, {}
 			for _, slot in side.Edges or {} do
-				table.insert(edges, ids[slot.Active])
+				local id = ids[slot.Active]
+				if id then table.insert(edges, id) end
+				if id and slot.EdgeGroup then
+					groups[slot.EdgeGroup] = groups[slot.EdgeGroup] or id
+					data.Panels[id].EdgeGroup = groups[slot.EdgeGroup]
+				end
 			end
 			data.Sides[name] = {
 				Width = side.Width,
@@ -129,16 +151,6 @@ local function CreateModule()
 				Edges = edges,
 				SelectedEdge = side.SelectedEdge and ids[side.SelectedEdge.Active],
 			}
-		end
-		for id, window in windows do
-			local slot = window.DockSlot
-			if slot and window == slot.Active and #slot.Tabs > 1 then
-				local tabs = {}
-				for _, member in slot.Tabs do
-					table.insert(tabs, ids[member])
-				end
-				data.Panels[id].Tabs = tabs
-			end
 		end
 		return data
 	end
@@ -193,6 +205,7 @@ local function CreateModule()
 					window:AlignTo(side, #side.Windows + 1, data.Panels[id].Height, true)
 				end
 			end
+			local groups = {}
 			for _, id in saved.Edges or {} do
 				local window = windows[id]
 				if window and window.Alignable and window.Dock then
@@ -200,6 +213,11 @@ local function CreateModule()
 					window.Side = side
 					window.SidePos = data.Panels[id].Order or 1
 					window.Dock:Park(window, true)
+					local group = data.Panels[id].EdgeGroup
+					if group then
+						groups[group] = groups[group] or {}
+						window.DockSlot.EdgeGroup = groups[group]
+					end
 					if id == saved.SelectedEdge then side.SelectedEdge = window.DockSlot end
 				end
 			end
@@ -208,10 +226,21 @@ local function CreateModule()
 		for id, panel in data.Panels do
 			local window = windows[id]
 			if panel.Tabs and window and window.Dock and window.Side then
+				local edgeIndex = table.find(window.Side.Edges, window.DockSlot)
 				for index, member in panel.Tabs do
 					local tab = windows[member]
 					if tab and tab ~= window and tab.Alignable then
-						window.Dock:Join(tab, window, index, true)
+						if edgeIndex then
+							-- Older layouts represented a collapsed group with one sidebar entry.
+							local slot = window.DockSlot
+							slot.EdgeGroup = slot.EdgeGroup or {}
+							tab:SetAligned(true)
+							tab.Side, tab.SidePos = window.Side, window.SidePos
+							window.Dock:Park(tab, true, edgeIndex + index - 1)
+							tab.DockSlot.EdgeGroup = slot.EdgeGroup
+						else
+							window.Dock:Join(tab, window, index, true)
+						end
 					end
 				end
 			end
@@ -262,10 +291,103 @@ local function CreateModule()
 	Layout.PanelStyle = PanelStyle
 	local SlideInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 
+	-- Qtitan draws the guide as an 80% opaque path with 20px arms and 10px bevels.
+	function Layout.CreateDockGuide(parent: ScreenGui, name: string): any
+		local group = name == "Group"
+		local extent = if group then 112 else 40
+		local frame = Instance.new("Frame")
+		frame.Name = name
+		frame.BackgroundTransparency = 1
+		frame.Size = UDim2.fromOffset(extent, extent)
+		frame.ZIndex = 3
+		local line = Color3.fromRGB(23, 23, 23)
+		local surface = Color3.fromRGB(59, 59, 59)
+		local glyph = Color3.fromRGB(152, 152, 152)
+		local function Rect(host: Frame, x: number, y: number, width: number, height: number, color: Color3): Frame
+			local part = Instance.new("Frame")
+			part.BorderSizePixel = 0
+			part.BackgroundColor3 = color
+			part.BackgroundTransparency = if color == surface then 0.2 else 0
+			part.Position = UDim2.fromOffset(x, y)
+			part.Size = UDim2.fromOffset(width, height)
+			part.ZIndex = host.ZIndex
+			part.Parent = host
+			return part
+		end
+		local function Band(x: number, y: number, width: number, height: number): ()
+			Rect(frame, x, y, 1, height, line)
+			Rect(frame, x + 1, y, width - 2, height, surface)
+			Rect(frame, x + width - 1, y, 1, height, line)
+		end
+		if group then
+			Band(0, 37, 112, 39)
+			for _, bottom in { false, true } do
+				Rect(frame, 36, if bottom then 111 else 0, 41, 1, line)
+				Band(36, if bottom then 86 else 1, 41, if bottom then 25 else 26)
+				for i = 1, 9 do
+					Band(36 - i, if bottom then 86 - i else 26 + i, 41 + 2 * i, 1)
+				end
+				local y = if bottom then 76 else 36
+				Rect(frame, 0, y, 27, 1, line)
+				Rect(frame, 27, y, 59, 1, surface)
+				Rect(frame, 86, y, 26, 1, line)
+			end
+		else
+			Rect(frame, 0, 0, extent, 1, line)
+			Band(0, 1, extent, extent - 2)
+			Rect(frame, 0, extent - 1, extent, 1, line)
+		end
+
+		local function Window(key: string, y: number, height: number): Frame
+			local icon = Rect(frame, (extent - 24) / 2, y, 24, height, line)
+			icon.Name = key
+			icon.BackgroundTransparency = 1
+			icon.ZIndex = 4
+			Rect(icon, 0, 0, 24, 3, line)
+			Rect(icon, 0, 3, 1, height - 4, line)
+			Rect(icon, 23, 3, 1, height - 4, line)
+			Rect(icon, 0, height - 1, 24, 1, line)
+			local fill = Rect(icon, 1, 3, 22, height - 4, glyph)
+			fill.BackgroundTransparency = 0.2
+			fill.Name = "Fill"
+			return icon
+		end
+		local center = Window("Center", (extent - 24) / 2, 24)
+		local above, below
+		if group then
+			above, below = Window("Above", 8, 12), Window("Below", 92, 12)
+			for i = 0, 3 do
+				Rect(above, 11 - i, 18 + i, 2 + 2 * i, 1, glyph)
+				Rect(below, 11 - i, -7 - i, 2 + 2 * i, 1, glyph)
+			end
+		end
+		frame.Parent = parent
+		local function Highlight(icon: any, hovered: boolean): ()
+			icon.Fill.BackgroundColor3 = if hovered then Color3.new(1, 1, 1) else glyph
+		end
+		return function(x: number, y: number, px: number, py: number, split: boolean): number?
+			frame.Visible = true
+			frame.Position = UDim2.fromOffset(x - extent / 2, y - extent / 2)
+			local dy = py - y
+			local inside = math.abs(px - x) < 20
+			local middle = inside and math.abs(dy) < 20
+			Highlight(center, middle)
+			if group then
+				above.Visible, below.Visible = split, split
+				local top = split and inside and dy >= -56 and dy <= -20
+				local bottom = split and inside and dy >= 20 and dy < 56
+				Highlight(above, top)
+				Highlight(below, bottom)
+				if top or bottom then return if top then -1 else 1 end
+			end
+			return if middle then 0 else nil
+		end
+	end
+
 	local function ClearTabs(window: any): ()
 		if not window.TabStrip then return end
 		window.TabStrip:Destroy()
-		window.TabStrip = nil
+		window.TabStrip, window.MoveTab, window.FinishTab, window.TabMoved = nil, nil, nil, nil
 		window.GuiElems.Content.Size = UDim2.new(1, 0, 1, -(window.TitleBarHeight or 28))
 	end
 
@@ -283,52 +405,119 @@ local function CreateModule()
 		local function DrawTabs(slot: any): ()
 			local active = slot.Active
 			ClearTabs(active)
-			if not screen or #slot.Tabs < 2 then return end
+			if not screen or slot.Edge or #slot.Tabs < 2 then return end
 			local strip = Instance.new("Frame")
 			strip.Name = "PanelTabs"
-			strip.BackgroundColor3 = Settings.Theme.Main2
+			strip.BackgroundColor3 = PanelStyle.Surface
 			strip.BorderSizePixel = 0
 			strip.Position = UDim2.new(0, 0, 1, -TabHeight)
 			strip.Size = UDim2.new(1, 0, 0, TabHeight)
 			strip.ZIndex = active.GuiElems.TopBar.ZIndex + 1
+			strip.ClipsDescendants = true
 			strip.Parent = active.GuiElems.Main
 			active.TabStrip = strip
 			active.GuiElems.Content.Size = UDim2.new(1, 0, 1, -(active.TitleBarHeight or 28) - TabHeight)
 			local buttons, widths, total = {}, {}, 0
-			for i, tab in slot.Tabs do
-				local button = Instance.new("TextButton")
-				Lib.StudioText(button)
-				button.Name = tab.PanelName
-				button.Text = tab.PanelName
-				button.TextSize = 13
-				button.TextTruncate = Enum.TextTruncate.AtEnd
-				button.BackgroundColor3 = if tab == active then Settings.Theme.Main1 else Settings.Theme.Main2
-				button.TextColor3 = if tab == active then Settings.Theme.Text else Settings.Theme.PlaceholderText
-				button.BorderSizePixel = 0
-				button.ZIndex = strip.ZIndex
-				button.InputBegan:Connect(function(input: InputObject)
-					if tab.DockSlot == slot and tab.BeginTabDrag then tab:BeginTabDrag(input, active) end
-				end)
-				button.Activated:Connect(function()
-					if not tab.Dragging and tab.DockSlot == slot then dock:Select(tab) end
-				end)
-				button.Parent = strip
-				buttons[i] = button
-				widths[i] = math.ceil(service.TextService:GetTextSize(tab.PanelName, 13, button.Font, Vector2.new(500, 22)).X) + 14
-				total += widths[i]
-			end
-			local function FitTabs(): ()
-				local ratio = math.min(1, strip.AbsoluteSize.X / total)
+			local drag
+			local function Arrange(): ()
+				local order = if drag then drag.Order else slot.Tabs
+				local available = math.max(0, strip.AbsoluteSize.X - #order + 1)
+				local ratio = math.min(1, available / total)
 				local x = 0
-				for i, button in buttons do
-					local finish = x + widths[i] * ratio
-					button.Position = UDim2.fromOffset(math.round(x), 1)
-					button.Size = UDim2.fromOffset(math.round(finish) - math.round(x), TabHeight - 2)
-					x = finish
+				for _, tab in order do
+					local button = buttons[tab]
+					local moving = drag and drag.Tab == tab
+					local inset = if tab == active or moving then 0 else 2
+					local finish = x + widths[tab] * ratio
+					local width = math.round(finish) - math.round(x)
+					button.Position = UDim2.fromOffset(if moving then drag.X else math.round(x), inset)
+					button.Size = UDim2.fromOffset(width, TabHeight - inset)
+					button.ZIndex = strip.ZIndex + (if moving then 1 else 0)
+					x = finish + 1
 				end
 			end
-			strip:GetPropertyChangedSignal("AbsoluteSize"):Connect(FitTabs)
-			FitTabs()
+			for _, tab in slot.Tabs do
+				local button = Instance.new("TextButton")
+				button.Name = tab.PanelName
+				button.Text = tab.PanelName
+				button.Font = PanelStyle.Font
+				button.TextSize = PanelStyle.TextSize
+				button.TextColor3 = PanelStyle.Text
+				button.TextTruncate = Enum.TextTruncate.AtEnd
+				button.AutoButtonColor = false
+				button.BorderColor3 = PanelStyle.Header
+				button.BorderMode = Enum.BorderMode.Inset
+				button.BorderSizePixel = if tab == active then 0 else 1
+				button.BackgroundColor3 = if tab == active then PanelStyle.Header else PanelStyle.Surface
+				button.MouseEnter:Connect(function(): ()
+					button.BackgroundColor3 = PanelStyle.Header
+				end)
+				button.MouseLeave:Connect(function(): ()
+					if tab ~= active and (not drag or drag.Tab ~= tab) then button.BackgroundColor3 = PanelStyle.Surface end
+				end)
+				button.InputBegan:Connect(function(input: InputObject): ()
+					if tab.DockSlot == slot and tab.BeginTabDrag then
+						active.TabMoved = false
+						tab:BeginTabDrag(input, active)
+					end
+				end)
+				button.Activated:Connect(function(input: InputObject?): ()
+					if active.TabStrip ~= strip or drag or tab.Dragging or tab.DockSlot ~= slot then return end
+					if active.TabMoved then
+						active.TabMoved = nil
+						local kind = input and input.UserInputType
+						if not kind or kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then return end
+					end
+					dock:Select(tab)
+				end)
+				button.Parent = strip
+				buttons[tab] = button
+				local bounds = service.TextService:GetTextSize(tab.PanelName, PanelStyle.TextSize, PanelStyle.Font, Vector2.new(100000, TabHeight))
+				widths[tab] = 2 * math.ceil(bounds.X / 2) + 12
+				total += widths[tab]
+			end
+			active.MoveTab = function(tab: any, delta: number): ()
+				local button = buttons[tab]
+				if not drag then
+					drag = { Tab = tab, Order = table.clone(slot.Tabs), Origin = button.Position.X.Offset }
+					active.TabMoved = true
+					button.BackgroundColor3 = PanelStyle.Header
+					button.BorderSizePixel = 0
+				end
+				local order = drag.Order
+				table.remove(order, table.find(order, tab))
+				local left = drag.Origin + delta
+				local index, x = 1, 0
+				for _, peer in order do
+					local width = buttons[peer].Size.X.Offset
+					if left > x + width / 2 then index += 1 end
+					x += width + 1
+				end
+				table.insert(order, index, tab)
+				drag.X = math.clamp(math.round(left), 0, x)
+				Arrange()
+			end
+			active.FinishTab = function(cancelled: boolean): ()
+				if not drag then return end
+				local tab, order = drag.Tab, drag.Order
+				drag = nil
+				if cancelled then
+					local button = buttons[tab]
+					button.BorderSizePixel = if tab == active then 0 else 1
+					button.BackgroundColor3 = if tab == active then PanelStyle.Header else PanelStyle.Surface
+					Arrange()
+					return
+				end
+				slot.Tabs = order
+				if tab == active then
+					Arrange()
+					schedule()
+				else
+					dock:Select(tab)
+				end
+			end
+			strip:GetPropertyChangedSignal("AbsoluteSize"):Connect(Arrange)
+			Arrange()
 		end
 
 		local edgeDrag
@@ -717,6 +906,24 @@ local function CreateModule()
 			if not side or window.Closed then return end
 			local slot = GetSlot(window)
 			if slot.Edge then return end
+			if #slot.Tabs > 1 then
+				local active, group = slot.Active, {}
+				ClearTabs(active)
+				for index, member in slot.Tabs do
+					member.DockSlot = nil
+					member.SidePos, member.SizeX, member.SizeY = active.SidePos, active.SizeX, active.SizeY
+					self:Park(member, true, if position then position + index - 1 else nil)
+					member.DockSlot.EdgeGroup = group
+				end
+				side.SelectedEdge = active.DockSlot
+				if not silent then
+					SetPanelVisible(active, true)
+					update(true)
+					SlideOut(active.DockSlot)
+					schedule()
+				end
+				return
+			end
 			if edgeDrag and edgeDrag.Side == side then EndEdgeDrag(true) end
 			if screen then
 				GetEdgeButton(side, slot)
@@ -746,8 +953,21 @@ local function CreateModule()
 			local side = window.Side
 			if side.Hidden and not Lib.Window.SetSideVisible(side, true) then return end
 			local wasVisible = peeking == slot
+			if slot.EdgeGroup then
+				local tabs = {}
+				for _, peer in table.clone(side.Edges) do
+					if peer.EdgeGroup ~= slot.EdgeGroup then continue end
+					local member = peer.Active
+					table.insert(tabs, member)
+					if peer == slot then continue end
+					if peeking == peer or slidingOut == peer then Hide(peer) end
+					RemoveEdge(peer)
+					member.DockSlot = slot
+				end
+				slot.Tabs, slot.EdgeGroup = tabs, nil
+			end
 			RemoveEdge(slot)
-			if #slot.Tabs == 1 then window.DockSlot = nil end
+			if #slot.Tabs == 1 then window.DockSlot = nil else DrawTabs(slot) end
 			SetPanelVisible(window, true)
 			local index = math.min(window.SidePos or 1, #side.Windows + 1)
 			if screen then
@@ -763,11 +983,17 @@ local function CreateModule()
 			schedule()
 		end
 
-		for id, window in windows do
-			window.PanelName = PanelNames[id] or id
+		function dock:Attach(window: any, _id: string?): ()
+			local title = if _id then PanelNames[_id] or _id else window.GuiElems.Title.Text
+			window.PanelName = if title == "" then "Window" else title
 			window.Dock = dock
 		end
+
+		for id, window in windows do
+			dock:Attach(window, id)
+		end
 		for _, side in sides do
+			side.Dock = dock
 			side.Edges = {}
 			side.SelectedEdge = nil
 			side.EdgeInset = 0

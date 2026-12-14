@@ -198,8 +198,15 @@ do
 	dock:Select(second)
 	dock:Collapse()
 	assert(not second.Active and not dock:IsVisible(second))
+	local legacy = table.clone(grouped)
+	legacy.Sides = table.clone(grouped.Sides)
+	legacy.Sides.right = table.clone(grouped.Sides.right)
+	legacy.Sides.right.Panels, legacy.Sides.right.Edges = {}, { "Explorer" }
+	assert(layout.Apply(legacy, windows, sides, function() end))
+	assert(#sides.right.Edges == 2 and first.DockSlot.EdgeGroup == second.DockSlot.EdgeGroup,
+		"previously collapsed groups reopen with one sidebar button per window")
 	assert(layout.Apply(parked, windows, sides, function() end))
-	assert(#sides.right.Edges == 1 and first.DockSlot.Active == first and not first.Active)
+	assert(#sides.right.Edges == 2 and first.DockSlot.Active == first and not first.Active)
 	dock:Peek(first.DockSlot)
 	dock:Pin(first)
 	assert(#sides.right.Edges == 0 and sides.right.Windows[1] == first)
