@@ -17,10 +17,10 @@ box.Disabled = true
 box:SetState(nil)
 Press(box.Gui)
 assert(edits == 0 and box.Toggled == nil, "disabled mixed values never request an edit")
-assert(box.GuiElems.StateImage.Image == Main.GetStudioAsset("prop/checkbox_mix_disabled"))
+assert(box.GuiElems.StateImage.Image == Main.GetStudioIcon("prop/checkbox_mix_disabled"))
 box.Disabled = false
 box:SetState(nil)
-assert(box.GuiElems.StateImage.Image == Main.GetStudioAsset("prop/checkbox_mix"))
+assert(box.GuiElems.StateImage.Image == Main.GetStudioIcon("prop/checkbox_mix"))
 Press(box.Gui)
 assert(edits == 1 and box.Toggled and box.GuiElems.StateImage.Visible)
 local before = paints
@@ -30,16 +30,16 @@ box:SetState(false)
 box.Colors.Highlight = Color3.fromRGB(100, 90, 80)
 box:SetState(false)
 assert(box.GuiElems.TLH.BackgroundColor3 == box.Colors.Highlight and not box.GuiElems.StateImage.Visible)
-local getAsset = Main.GetStudioAsset
-Main.GetStudioAsset = function() return nil end
+local getAsset = Main.GetStudioIcon
+Main.GetStudioIcon = function() return nil end
 box:SetState(true)
 before = paints
 box:SetState(true)
 assert(box.PendingImage == "prop/checkbox_on" and paints == before)
-Main.GetStudioAsset = getAsset
+Main.GetStudioIcon = getAsset
 box:SetState(true)
 assert(not box.PendingImage and box.GuiElems.StateImage.Image == getAsset("prop/checkbox_on"))
-Main.GetStudioAsset = function(key)
+Main.GetStudioIcon = function(key)
 	return if key:match("_disabled$") then nil else getAsset(key)
 end
 box.Disabled = true
@@ -48,7 +48,7 @@ assert(box.GuiElems.StateImage.Image == getAsset("prop/checkbox_mix") and box.Gu
 box.Disabled = false
 box:SetState(true)
 assert(box.GuiElems.StateImage.ImageTransparency == 0)
-Main.GetStudioAsset = getAsset
+Main.GetStudioIcon = getAsset
 local animated = Lib.Checkbox.new()
 animated:SetState(true, true)
 animated:SetState(false)

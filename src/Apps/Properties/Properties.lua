@@ -2223,7 +2223,8 @@ local function CreateModule()
 		local clear = field.Reset:FindFirstChild("ImageLabel")
 		if clear then
 			clear.ZIndex = field.Reset.ZIndex + 1
-			clear.Image = Lib.PanelAsset("close") or clear.Image
+			local clearAsset = Lib.PanelAsset("close")
+			if clearAsset then Main.SetIcon(clear, clearAsset) end
 			clear.Position = UDim2.fromOffset(0, 0)
 			clear.Size = UDim2.fromOffset(16, 16)
 			clear.ImageTransparency = 0
@@ -2770,7 +2771,8 @@ local function CreateModule()
 		removeTag.TextSize = 18
 		Lib.SetNativeIcon(removeTag, "nav/close")
 		local gear = Properties.EntryTemplate.EditAttributeButton.Icon
-		gear.Image = Main.GetStudioAsset("nav/settings") or gear.Image
+		local gearAsset = Main.GetStudioIcon("nav/settings")
+		if gearAsset then Main.SetIcon(gear, gearAsset) end
 		gear.ScaleType = Enum.ScaleType.Fit
 		Lib.StudioChevron(Properties.EntryTemplate.NameFrame.Expand, false, false)
 		local enumArrow = Properties.EntryTemplate.ValueFrame.EnumArrow
@@ -2796,7 +2798,7 @@ local function CreateModule()
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromOffset(16, 16),
-			Image = Main.GetStudioAsset("explorer/options") or "",
+			Image = Main.GetStudioIcon("explorer/options") or "",
 			ScaleType = Enum.ScaleType.Fit,
 		})
 		local settingsButton = Properties.EntryTemplate.ValueFrame.SettingsButton
@@ -2807,7 +2809,7 @@ local function CreateModule()
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromOffset(16, 16),
-			Image = Main.GetStudioAsset("nav/settings") or "",
+			Image = Main.GetStudioIcon("nav/settings") or "",
 			ScaleType = Enum.ScaleType.Fit,
 		})
 

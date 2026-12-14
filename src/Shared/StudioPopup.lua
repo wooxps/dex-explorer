@@ -24,7 +24,7 @@ function Popup.Open(title, height, compact)
 	function d.close(): () if current == d then close() end end
 	local function make(class, parent, props)
 		local obj = Instance.new(class)
-		for key, value in pairs(props) do obj[key] = value end
+		for key, value in pairs(Main.IconProps(props)) do obj[key] = value end
 		obj.Parent = parent
 		return obj
 	end
@@ -101,7 +101,7 @@ function Popup.Open(title, height, compact)
 			paint(false)
 		end
 	end
-	local atlas = Main.GetStudioAsset("export/dialog-controls-v1")
+	local atlas = Main.GetStudioIcon("export/dialog-controls-v1")
 	local function sprite(parent, name, x, y, width, height, sourceX)
 		return make("ImageLabel",parent,{Name=name,BackgroundTransparency=1,Position=UDim2.fromOffset(x,y),
 			Size=UDim2.fromOffset(width,height),Image=atlas,ImageRectOffset=Vector2.new(sourceX,2),
@@ -148,7 +148,7 @@ function Popup.Open(title, height, compact)
 	gui.Destroying:Connect(d.stopDrag)
 	local logo = frame(titlebar,8,7,16,16,rgb(21,22,26))
 	round(logo,3)
-	local brand = Main.GetStudioAsset("branding/dex/caption-12-v1")
+	local brand = Main.GetStudioIcon("branding/dex/caption-12-v1")
 	if brand then
 		make("ImageLabel",logo,{Name="DexIcon",BackgroundTransparency=1,Position=UDim2.fromOffset(2,2),
 			Size=UDim2.fromOffset(12,12),Image=brand,ResampleMode=Enum.ResamplerMode.Pixelated})

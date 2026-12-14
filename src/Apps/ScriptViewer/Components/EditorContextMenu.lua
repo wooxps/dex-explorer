@@ -101,7 +101,7 @@ local function CreateModule()
 				TextSize = 12,
 				TextInset = 27,
 				IconInset = 1,
-				SubmenuImage = Main.GetStudioAsset("native/editor/submenu"),
+				SubmenuImage = Main.GetStudioIcon("native/editor/submenu"),
 				Font = Lib.StudioFont,
 				ShortcutColumnWidth = 74,
 				ShortcutColor = skin.Text,
@@ -253,7 +253,7 @@ local function CreateModule()
 					Disabled = viewer.ActiveScript == nil,
 				},
 			}
-			for _, entry in ipairs(Apps.StudioMenuDefinition.Build(bindings, guarded, Main.GetStudioAsset)) do
+			for _, entry in ipairs(Apps.StudioMenuDefinition.Build(bindings, guarded, Main.GetStudioIcon)) do
 				if entry.Divider then
 					menu:AddDivider()
 				else

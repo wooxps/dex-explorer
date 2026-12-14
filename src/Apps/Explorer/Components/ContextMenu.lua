@@ -332,7 +332,7 @@ local function CreateModule()
 								1
 							),
 						}),
-						Icon = e("ImageLabel", {
+						Icon = e("ImageLabel", Main.IconProps({
 							BackgroundTransparency = 1,
 							Position = UDim2.fromOffset(
 								self.Theme.IconInset or 6,
@@ -340,18 +340,16 @@ local function CreateModule()
 							),
 							Size = UDim2.fromOffset(16, 16),
 							Visible = not item.Divider and not self.Iconless and not item.Checked,
-							Image = type(item.Icon) == "string" and item.Icon or "",
+							Image = if type(item.Icon) == "number" then "" else item.Icon or "",
 							ref = function(icon)
 								if not icon or not item.IconMap or item.Divider then
 									return
 								end
-								if item.ClassName and Main.GetStudioAsset then
+								if item.ClassName and Main.GetStudioIcon then
 									local key = if Settings.Theme.IconTheme == "Light" then "class/Light/" else "class/"
-									local asset = Main.GetStudioAsset(key .. item.ClassName) or Main.GetStudioAsset("class/" .. item.ClassName)
+									local asset = Main.GetStudioIcon(key .. item.ClassName) or Main.GetStudioIcon("class/" .. item.ClassName)
 									if asset then
-										icon.Image = asset
-										icon.ImageRectSize = Vector2.zero
-										icon.ImageRectOffset = Vector2.zero
+										Main.SetIcon(icon, asset)
 										return
 									end
 								end
@@ -362,7 +360,7 @@ local function CreateModule()
 									pcall(paint, item.IconMap, icon, image)
 								end
 							end,
-						}),
+						})),
 						Checkmark = checkmark,
 						EntryName = e("TextLabel", {
 							BackgroundTransparency = 1,
@@ -387,7 +385,7 @@ local function CreateModule()
 								0
 							),
 						}),
-						SubmenuArrow = e("ImageLabel", {
+						SubmenuArrow = e("ImageLabel", Main.IconProps({
 							Name = "SubmenuArrow",
 							BackgroundTransparency = 1,
 							Visible = item.Submenu ~= nil and self.Theme.SubmenuImage ~= nil,
@@ -395,7 +393,7 @@ local function CreateModule()
 							Position = self.Theme.Compact and UDim2.new(1, -18, 0.5, -6) or UDim2.new(1, -22, 0.5, -8),
 							Size = self.Theme.Compact and UDim2.fromOffset(12, 12) or UDim2.fromOffset(16, 16),
 							ImageTransparency = item.Disabled and 0.55 or 0,
-						}),
+						})),
 						Shortcut = e("TextLabel", {
 							BackgroundTransparency = 1,
 							Font = self.Theme.Font or Enum.Font.BuilderSans,

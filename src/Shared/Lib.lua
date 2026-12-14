@@ -178,7 +178,7 @@ local function CreateModule()
 		if not key then
 			return
 		end
-		local asset = Main.GetStudioAsset and Main.GetStudioAsset(key)
+		local asset = Main.GetStudioIcon and Main.GetStudioIcon(key)
 		local old = button:FindFirstChild("StudioIcon")
 		if old then
 			old:Destroy()
@@ -222,7 +222,7 @@ local function CreateModule()
 	end
 
 	Lib.SetNativeIcon = function(button, key, size)
-		local asset = Main.GetStudioAsset and Main.GetStudioAsset(key)
+		local asset = Main.GetStudioIcon and Main.GetStudioIcon(key)
 		if not asset then
 			return nil
 		end
@@ -239,7 +239,7 @@ local function CreateModule()
 			})
 		end
 		button.Text = ""
-		icon.Image = asset
+		Main.SetIcon(icon, asset)
 		icon.Size = UDim2.fromOffset(size or 16, size or 16)
 		return icon
 	end
@@ -251,7 +251,7 @@ local function CreateModule()
 		end
 		button.Text = ""
 		local icon = button:FindFirstChild("DockChevron")
-		local asset = Main.GetStudioAsset and Main.GetStudioAsset("native/sidebar/left")
+		local asset = Main.GetStudioIcon and Main.GetStudioIcon("native/sidebar/left")
 		if not asset then
 			if icon then
 				icon.Visible = false
@@ -277,8 +277,8 @@ local function CreateModule()
 
 	Lib.StudioChevron = function(target, expanded, hovered, category)
 		local legacy = target:FindFirstChild("Icon")
-		local asset = Main.GetStudioAsset
-			and Main.GetStudioAsset(
+		local asset = Main.GetStudioIcon
+			and Main.GetStudioIcon(
 				if category then (if expanded then "properties/down" else "properties/right")
 				else (if expanded then "explorer/expanded" else "explorer/collapsed")
 			)
@@ -308,7 +308,7 @@ local function CreateModule()
 			})
 		end
 		icon.Visible = true
-		icon.Image = asset
+		Main.SetIcon(icon, asset)
 		icon.Rotation = 0
 		icon.ImageColor3 = if category and expanded and not hovered then Color3.fromRGB(46, 46, 46) else Color3.new(1, 1, 1)
 		icon.ImageTransparency = if hovered then 0 elseif category then (if expanded then 0 else 0.18) else 0.08
@@ -317,7 +317,7 @@ local function CreateModule()
 
 	Lib.PanelAsset = function(name)
 		local theme = Settings.Theme.IconTheme == "Light" and "light" or "dark"
-		return Main.GetStudioAsset("native/panel-v2/" .. name .. "-" .. theme)
+		return Main.GetStudioIcon("native/panel-v2/" .. name .. "-" .. theme)
 	end
 	Lib.PanelButtonHover = function(button)
 		local enabled, hovered, pressed = true, false, false
@@ -439,9 +439,9 @@ local function CreateModule()
 		reset.Text = ""
 		local clearIcon = reset:FindFirstChild("ImageLabel")
 		if clearIcon then
-			local clearAsset = Main.GetStudioAsset and Main.GetStudioAsset("explorer/clear")
+			local clearAsset = Main.GetStudioIcon and Main.GetStudioIcon("explorer/clear")
 			if clearAsset then
-				clearIcon.Image = clearAsset
+				Main.SetIcon(clearIcon, clearAsset)
 			end
 			clearIcon.Visible = true
 			clearIcon.ImageColor3 = Color3.new(1, 1, 1)
@@ -2882,7 +2882,7 @@ local function CreateModule()
 				image.BackgroundTransparency = 1
 				image.ZIndex = layer + 2
 				image.Size = UDim2.fromOffset(16, 16)
-				image.Image = Main.GetStudioAsset(i == 1 and "native/scroll/up" or "native/scroll/down") or ""
+				Main.SetIcon(image, Main.GetStudioIcon(i == 1 and "native/scroll/up" or "native/scroll/down") or "")
 				image.Position = self.Horizontal and UDim2.fromOffset(0, -1) or UDim2.fromOffset(-1, 0)
 				image.ImageColor3 = Color3.fromRGB(213, 215, 221)
 				image.ImageTransparency = 0
@@ -3268,7 +3268,7 @@ local function CreateModule()
 				return
 			end
 			local key, rotation, size, hotX, hotY = resizeCursorInfo(dir)
-			local asset = Main.GetStudioAsset and Main.GetStudioAsset(key)
+			local asset = Main.GetStudioIcon and Main.GetStudioIcon(key)
 			if not asset or not ensureResizeCursorGui() then
 				return
 			end
@@ -3279,7 +3279,7 @@ local function CreateModule()
 			end
 			resizeCursorOwner = owner
 			resizeCursorDirection = dir
-			resizeCursorImage.Image = asset
+			Main.SetIcon(resizeCursorImage, asset)
 			resizeCursorImage.Size = UDim2.fromOffset(size, size)
 			resizeCursorImage.AnchorPoint = Vector2.new((hotX or size / 2) / size, (hotY or size / 2) / size)
 			resizeCursorImage.Rotation = rotation
@@ -4758,9 +4758,9 @@ local function CreateModule()
 			else
 				self.GuiElems.Main.Size = size
 			end
-			self.GuiElems.Minimize.ImageLabel.Image = newVal
-					and (Lib.PanelAsset("pinned") or "rbxassetid://5060023708")
-				or (Lib.PanelAsset("pin") or "rbxassetid://5034768003")
+			local pin = if newVal then Lib.PanelAsset("pinned") or "rbxassetid://5060023708"
+				else Lib.PanelAsset("pin") or "rbxassetid://5034768003"
+			Main.SetIcon(self.GuiElems.Minimize.ImageLabel, pin)
 
 			if oldVal ~= newVal then
 				if newVal then
@@ -4898,7 +4898,7 @@ local function CreateModule()
 				if not table.find(visibleWindows, self) then
 					table.insert(visibleWindows, 1, self)
 				end
-				self.GuiElems.Minimize.ImageLabel.Image = Lib.PanelAsset("pin") or "rbxassetid://5034768003"
+				Main.SetIcon(self.GuiElems.Minimize.ImageLabel, Lib.PanelAsset("pin") or "rbxassetid://5034768003")
 				self.Side = nil
 				if self.FloatSize then
 					local screen = sidesGui.AbsoluteSize
@@ -4917,7 +4917,7 @@ local function CreateModule()
 						break
 					end
 				end
-				self.GuiElems.Minimize.ImageLabel.Image = Lib.PanelAsset("pinned") or "rbxassetid://5448127505"
+				Main.SetIcon(self.GuiElems.Minimize.ImageLabel, Lib.PanelAsset("pinned") or "rbxassetid://5448127505")
 			end
 		end
 
@@ -5107,7 +5107,7 @@ local function CreateModule()
 			window.GuiElems.Close.ImageLabel.ImageTransparency = 0
 			window.GuiElems.TopBar.BackgroundTransparency = 0
 			window.GuiElems.Outlines.ImageTransparency = 0
-			window.GuiElems.Minimize.ImageLabel.Image = Lib.PanelAsset("pin") or "rbxassetid://5034768003"
+			Main.SetIcon(window.GuiElems.Minimize.ImageLabel, Lib.PanelAsset("pin") or "rbxassetid://5034768003")
 			window.GuiElems.Main.Active = true
 			window.GuiElems.Main.Outlines.Visible = true
 			window:SetMinimized(false, 3)
@@ -5878,8 +5878,8 @@ local function CreateModule()
 							elseif type(iconIndex) == "string" then
 								item.IconMap:DisplayByKey(newEntry.Icon, iconIndex)
 							end
-						elseif type(iconIndex) == "string" then
-							newEntry.Icon.Image = iconIndex
+						elseif type(iconIndex) == "string" or type(iconIndex) == "table" then
+							Main.SetIcon(newEntry.Icon, iconIndex)
 						end
 					end
 
@@ -7928,7 +7928,7 @@ local function CreateModule()
 						Name = "stateImage",
 						Parent = { 3 },
 						Size = UDim2.new(1, 0, 1, 0),
-						Image = (Main.GetStudioAsset and Main.GetStudioAsset("prop/checkbox_off")) or "",
+						Image = (Main.GetStudioIcon and Main.GetStudioIcon("prop/checkbox_off")) or "",
 						ScaleType = Enum.ScaleType.Fit,
 						Visible = false,
 					},
@@ -8109,10 +8109,10 @@ local function CreateModule()
 		end
 
 		local function SetStateImage(self: any, key: string): ()
-			local disabled = self.Disabled and Main.GetStudioAsset and Main.GetStudioAsset(key .. "_disabled")
-			local asset = disabled or (Main.GetStudioAsset and Main.GetStudioAsset(key))
+			local disabled = self.Disabled and Main.GetStudioIcon and Main.GetStudioIcon(key .. "_disabled")
+			local asset = disabled or (Main.GetStudioIcon and Main.GetStudioIcon(key))
 			if asset then
-				self.GuiElems.StateImage.Image = asset
+				Main.SetIcon(self.GuiElems.StateImage, asset)
 				self.GuiElems.StateImage.ImageTransparency = if self.Disabled and not disabled then 0.5 else 0
 				self.PendingImage = nil
 			else
@@ -8400,7 +8400,8 @@ local function CreateModule()
 			})
 			local colorFrame = gui.Frame
 			local hex = colorFrame.Hex
-			hex.Image = Main.GetStudioAsset and Main.GetStudioAsset("color/hex") or hex.Image
+			local hexAsset = Main.GetStudioIcon and Main.GetStudioIcon("color/hex")
+			if hexAsset then Main.SetIcon(hex, hexAsset) end
 			hex.ScaleType = Enum.ScaleType.Fit
 			colorFrame.BackgroundColor3 = Settings.Theme.Main1
 			colorFrame.BorderColor3 = Settings.Theme.Outline2
@@ -8430,17 +8431,17 @@ local function CreateModule()
 			hoverInner.Name = "HoverRing"
 			hoverInner.Visible = false
 			hoverInner.Parent = colorFrame
-			local selectedAsset = Main.GetStudioAsset and Main.GetStudioAsset("color/selected")
-			local hoverAsset = Main.GetStudioAsset and Main.GetStudioAsset("color/hover")
+			local selectedAsset = Main.GetStudioIcon and Main.GetStudioIcon("color/selected")
+			local hoverAsset = Main.GetStudioIcon and Main.GetStudioIcon("color/hover")
 			if selectedAsset then
-				ring.Image = selectedAsset
+				Main.SetIcon(ring, selectedAsset)
 				ring.ImageColor3 = Color3.new(1, 1, 1)
 				ring.Size = UDim2.fromScale(1, 1)
 				ring.ZIndex = 8
 				inner.ImageTransparency = 1
 			end
 			if hoverAsset then
-				hover.Image = hoverAsset
+				Main.SetIcon(hover, hoverAsset)
 				hover.ImageColor3 = Color3.new(1, 1, 1)
 				hover.Size = UDim2.fromScale(1, 1)
 				hover.ZIndex = 9
@@ -8513,7 +8514,7 @@ local function CreateModule()
 				end
 			end
 
-			local edgeAsset = Main.GetStudioAsset and Main.GetStudioAsset("color/edge")
+			local edgeAsset = Main.GetStudioIcon and Main.GetStudioIcon("color/edge")
 			if edgeAsset then
 				createSimple("ImageLabel", {
 					Name = "SwatchBorder",

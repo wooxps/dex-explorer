@@ -639,6 +639,17 @@ Apps = {
 function Main.GetStudioAsset(key)
 	return "mockasset://" .. key
 end
+function Main.GetStudioIcon(key)
+	return Main.GetStudioAsset(key)
+end
+function Main.SetIcon(target, image)
+	target.ImageRectSize = Vector2.new(0, 0)
+	target.ImageRectOffset = Vector2.new(0, 0)
+	target.Image = image
+end
+function Main.IconProps(props)
+	return props
+end
 function Lib.CreateArrow()
 	local f = Instance.new("Frame")
 	f.Name = "Arrow"

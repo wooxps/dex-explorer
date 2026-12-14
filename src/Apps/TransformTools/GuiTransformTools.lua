@@ -85,7 +85,7 @@ local function CreateModule()
 		else
 			key = "icon_resize" .. ({ 2, 3, 4, 1, 2, 3, 4, 1 })[index]
 		end
-		local asset = Main.GetStudioAsset("native/gui-editor/" .. key)
+		local asset = Main.GetStudioIcon("native/gui-editor/" .. key)
 		if not asset then
 			clearCursor()
 			return
@@ -101,7 +101,7 @@ local function CreateModule()
 		pcall(function()
 			input.MouseIconEnabled = false
 		end)
-		cursor.Image = asset
+		Main.SetIcon(cursor, asset)
 		cursor.Position = UDim2.fromOffset(p.X, p.Y)
 		cursor.Visible = true
 	end

@@ -159,7 +159,7 @@ end
 function main.AddCleanup(fn)
 	table.insert(main.cleanups, fn)
 end
-function main.GetStudioAsset(key)
+function main.GetStudioIcon(key)
 	if key == "native/plugins/more" then return nil end
 	return "asset"
 end

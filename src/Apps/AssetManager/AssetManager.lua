@@ -30,7 +30,7 @@ local function CreateModule()
 	local grid = false
 	local function node(class, props)
 		local item = Instance.new(class)
-		for key, value in pairs(props) do
+		for key, value in pairs(Main.IconProps(props)) do
 			item[key] = value
 		end
 		return item
@@ -248,7 +248,7 @@ local function CreateModule()
 		sidebarToggle.Name = "ToggleSidebar"
 		node("ImageLabel", {
 			Parent = sidebarToggle,
-			Image = Main.GetStudioAsset("native/asset-manager/Menu") or "",
+			Image = Main.GetStudioIcon("native/asset-manager/Menu") or "",
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(6, 6),
 			Size = UDim2.fromOffset(16, 16),
@@ -264,7 +264,7 @@ local function CreateModule()
 		Lib.StudioTooltip(view, "List / Grid")
 		node("ImageLabel", {
 			Parent = view,
-			Image = Main.GetStudioAsset("native/asset-manager/List") or "",
+			Image = Main.GetStudioIcon("native/asset-manager/List") or "",
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(6, 6),
 			Size = UDim2.fromOffset(16, 16),
@@ -295,7 +295,7 @@ local function CreateModule()
 		end)
 		node("ImageLabel", {
 			Parent = sort,
-			Image = Main.GetStudioAsset("native/asset-manager/Sort") or "",
+			Image = Main.GetStudioIcon("native/asset-manager/Sort") or "",
 			BackgroundTransparency = 1,
 			Position = UDim2.new(0.5, -8, 0.5, -8),
 			Size = UDim2.fromOffset(16, 16),
@@ -342,7 +342,7 @@ local function CreateModule()
 			node("UIPadding", { Parent = b, PaddingLeft = UDim.new(0, 32) })
 			node("ImageLabel", {
 				Parent = b,
-				Image = Main.GetStudioAsset(
+				Image = Main.GetStudioIcon(
 					folderKeys[kind] and "native/asset-manager/" .. folderKeys[kind] or "class/Animation"
 				) or "",
 				BackgroundTransparency = 1,
@@ -748,7 +748,7 @@ local function CreateModule()
 			b.Caption.Size = UDim2.new(1, -40, 1, 0)
 			b.Meta.Text = ""
 			b.Caption.Text = path(use.Object) .. " · " .. use.Property
-			b.Icon.Image = Main.GetStudioAsset("class/" .. use.Object.ClassName) or ""
+			Main.SetIcon(b.Icon, Main.GetStudioIcon("class/" .. use.Object.ClassName) or "")
 		end)
 		local function layoutPreview(record)
 			local audio = record ~= nil and record.Kind == "Sounds"
@@ -867,14 +867,14 @@ local function CreateModule()
 			b.Meta.Text = if isGrid then id .. "  ·  " .. #record.Uses else id
 			if not isGrid then b.Uses.Text = tostring(#record.Uses) end
 			if isGrid and record.Kind == "Images" then
-				b.Icon.Image = record.URI
+				Main.SetIcon(b.Icon, record.URI)
 			elseif isGrid and record.Id and record.Kind ~= "Sounds" then
-				b.Icon.Image = "rbxthumb://type=Asset&id=" .. record.Id .. "&w=150&h=150"
+				Main.SetIcon(b.Icon, "rbxthumb://type=Asset&id=" .. record.Id .. "&w=150&h=150")
 			else
-				b.Icon.Image = Main.GetStudioAsset(
+				Main.SetIcon(b.Icon, Main.GetStudioIcon(
 					"class/"
 						.. ({ Images = "Decal", Sounds = "Sound", Meshes = "MeshPart", Animations = "Animation" })[record.Kind]
-				) or ""
+				) or "")
 			end
 		end, { Layout = LayoutRow, Context = ShowActions })
 		refreshList = function(preserveScroll)

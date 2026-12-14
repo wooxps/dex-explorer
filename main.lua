@@ -195,6 +195,37 @@ local service = setmetatable({}, {
 })
 local plr = service.Players.LocalPlayer or service.Players.PlayerAdded:Wait()
 
+type StudioIcon = {
+	Image: string,
+	ImageRectOffset: Vector2,
+	ImageRectSize: Vector2,
+}
+
+local function IconProps(props: any): any
+	local icon = props.Image
+	if type(icon) == "table" and icon.ImageRectSize then
+		props.Image = icon.Image
+		-- Dialog controls already specify a smaller region inside their source image.
+		props.ImageRectOffset = if props.ImageRectOffset then icon.ImageRectOffset + props.ImageRectOffset
+			else icon.ImageRectOffset
+		props.ImageRectSize = props.ImageRectSize or icon.ImageRectSize
+	end
+	return props
+end
+
+local function SetIcon(target: ImageLabel | ImageButton, icon: StudioIcon | string): ()
+	if type(icon) == "table" then
+		target.ImageRectOffset = icon.ImageRectOffset
+		target.ImageRectSize = icon.ImageRectSize
+		target.Image = icon.Image
+	else
+		-- Recycled rows can switch between sprites and full-size thumbnails.
+		target.ImageRectOffset = Vector2.zero
+		target.ImageRectSize = Vector2.zero
+		target.Image = icon
+	end
+end
+
 local create = function(data)
 	local insts = {}
 	for i, v in pairs(data) do
@@ -202,7 +233,7 @@ local create = function(data)
 	end
 
 	for _, v in pairs(data) do
-		for prop, val in pairs(v[3]) do
+		for prop, val in pairs(IconProps(v[3])) do
 			if type(val) == "table" then
 				insts[v[1]][prop] = insts[val[1]]
 			else
@@ -226,7 +257,7 @@ end
 
 local createSimple = function(class, props)
 	local inst = Instance.new(class)
-	for i, v in next, props do
+	for i, v in next, IconProps(props) do
 		inst[i] = v
 	end
 	return inst
@@ -234,6 +265,8 @@ end
 
 Main = (function()
 	local Main = {}
+	Main.IconProps = IconProps
+	Main.SetIcon = SetIcon
 
 	Main.ModuleList = {
 		"PerformanceRuntime",
@@ -1883,10 +1916,8 @@ Main = (function()
 			elseif type(iconIndex) == "string" then
 				data.IconMap:DisplayByKey(app.Main.Icon, iconIndex)
 			end
-		elseif type(iconIndex) == "string" then
-			app.Main.Icon.Image = iconIndex
-			app.Main.Icon.ImageRectOffset = Vector2.new(0, 0)
-			app.Main.Icon.ImageRectSize = Vector2.new(0, 0)
+		elseif type(iconIndex) == "string" or type(iconIndex) == "table" then
+			Main.SetIcon(app.Main.Icon, iconIndex)
 			app.Main.Icon.ScaleType = Enum.ScaleType.Fit
 		elseif menuTool and menuTool.LegacyIcon then
 			Main.LargeIcons:DisplayByKey(app.Main.Icon, menuTool.LegacyIcon)
@@ -2411,7 +2442,7 @@ Main = (function()
 			})
 			Lib.StudioText(b)
 			Lib.StudioCorner(b, 4)
-			local asset = Main.GetStudioAsset("menu/" .. text:lower())
+			local asset = Main.GetStudioIcon("menu/" .. text:lower())
 			createSimple("ImageLabel", {
 				Name = "Icon",
 				Parent = b,
@@ -2464,7 +2495,7 @@ Main = (function()
 		Lib.StudioText(openButton)
 		openButton.Size = UDim2.fromOffset(32, 32)
 		openButton.Position = UDim2.new(0.5, 0, 0, 8)
-		local launcherIcon = Main.GetStudioAsset("branding/dex/toolbar-white-v1")
+		local launcherIcon = Main.GetStudioIcon("branding/dex/toolbar-white-v1")
 		openButton.Text = launcherIcon and "" or "Dex"
 		createSimple("ImageLabel", {
 			Name = "DexIcon",
@@ -2537,7 +2568,8 @@ Main = (function()
 		settingsButton.Icon.AnchorPoint = Vector2.new(0.5, 0.5)
 		settingsButton.Icon.Position = UDim2.fromScale(0.5, 0.5)
 		settingsButton.Icon.Size = UDim2.fromOffset(16, 16)
-		settingsButton.Icon.Image = Main.GetStudioAsset("menu/settings") or settingsButton.Icon.Image
+		local settingsIcon = Main.GetStudioIcon("menu/settings")
+		if settingsIcon then Main.SetIcon(settingsButton.Icon, settingsIcon) end
 		settingsButton.Icon.ImageTransparency = 0
 		Lib.StudioTooltip(settingsButton, "Settings")
 		settingsButton.MouseEnter:Connect(function()
@@ -2725,7 +2757,7 @@ Main = (function()
 			return label
 		end
 
-		local logo = Main.GetStudioAsset("branding/dex/toolbar-white-v1")
+		local logo = Main.GetStudioIcon("branding/dex/toolbar-white-v1")
 		if logo then
 			createSimple("ImageLabel", {
 				Name = "Logo",
@@ -3021,14 +3053,14 @@ Main = (function()
 
 		Main.CreateApp({
 			Name = "Explorer",
-			Icon = Main.GetStudioAsset("menu/tool/explorer"),
+			Icon = Main.GetStudioIcon("menu/tool/explorer"),
 			Open = true,
 			Window = Explorer.Window,
 		})
 
 		Main.CreateApp({
 			Name = "Properties",
-			Icon = Main.GetStudioAsset("menu/tool/properties"),
+			Icon = Main.GetStudioIcon("menu/tool/properties"),
 			Open = true,
 			Window = Properties.Window,
 		})
@@ -3164,7 +3196,7 @@ Main = (function()
 		partPickerControl = Main.CreateApp({
 			Name = "Click part to select",
 			Description = "Pick a part in the 3D world to reveal it in Explorer",
-			Icon = Main.GetStudioAsset("native/transform/ribbon/select"),
+			Icon = Main.GetStudioIcon("native/transform/ribbon/select"),
 			OnClick = function(callback)
 				if Apps.TransformTools and Apps.TransformTools.SetWorldSelection then
 					Apps.TransformTools.SetWorldSelection(callback)
@@ -3255,7 +3287,7 @@ Main = (function()
 		uiPickerControl = Main.CreateApp({
 			Name = "Click UI to select",
 			Description = "Pick PlayerGui UI only and reveal it in Explorer (Esc to stop)",
-			Icon = Main.GetStudioAsset("menu/tool/ui_select"),
+			Icon = Main.GetStudioIcon("menu/tool/ui_select"),
 			OnClick = function(callback)
 				if callback then
 					if partPickerControl then
@@ -3283,16 +3315,16 @@ Main = (function()
 
 		Main.CreateApp({
 			Name = "Script Editor",
-			Icon = Main.GetStudioAsset("menu/tool/script"),
+			Icon = Main.GetStudioIcon("menu/tool/script"),
 			Window = ScriptViewer.Window,
 		})
 
-		Main.CreateApp({ Name = "Console", Icon = Main.GetStudioAsset("menu/tool/console"), Window = Console.Window })
+		Main.CreateApp({ Name = "Console", Icon = Main.GetStudioIcon("menu/tool/console"), Window = Console.Window })
 		local spyControl, spyLoading
 		spyControl = Main.CreateApp({
 			Name = "Spy",
 			Description = "Launch Cobalt Spy",
-			Icon = Main.GetStudioAsset("external/cobalt/logo"),
+			Icon = Main.GetStudioIcon("external/cobalt/logo"),
 			OnClick = function(open)
 				spyControl.Disable(true)
 				if not open or spyLoading then
@@ -3327,14 +3359,14 @@ Main = (function()
 
 		Main.CreateApp({
 			Name = "Save Instance",
-			Icon = Main.GetStudioAsset("menu/tool/save"),
+			Icon = Main.GetStudioIcon("menu/tool/save"),
 			Window = SaveInstance.Window,
 		})
 
 		local findInPlaceControl, findInPlaceWindow
 		findInPlaceControl = Main.CreateApp({
 			Name = "Find in Place",
-			Icon = Main.GetStudioAsset("menu/tool/find_in_place_modern"),
+			Icon = Main.GetStudioIcon("menu/tool/find_in_place_modern"),
 			OnClick = function(open)
 				if open then
 					Apps.ScriptViewer.OpenFindAll(false)
@@ -3353,7 +3385,7 @@ Main = (function()
 		assetManagerControl = Main.CreateApp({
 			Name = "Asset Manager",
 			Description = "Browse and preview assets used by game objects",
-			Icon = Main.GetStudioAsset("native/asset-manager/icon"),
+			Icon = Main.GetStudioIcon("native/asset-manager/icon"),
 			OnClick = function(open)
 				if open then
 					local first = Apps.AssetManager.Window == nil
@@ -3370,13 +3402,13 @@ Main = (function()
 		})
 		Main.CreateApp({
 			Name = "3D Viewer",
-			Icon = Main.GetStudioAsset("menu/tool/viewer"),
+			Icon = Main.GetStudioIcon("menu/tool/viewer"),
 			Window = ModelViewer.Window,
 		})
 		Main.CreateApp({
 			Name = "Transform Tools",
 			Description = "Move, rotate and resize selected objects",
-			Icon = Main.GetStudioAsset("native/transform/ribbon/move"),
+			Icon = Main.GetStudioIcon("native/transform/ribbon/move"),
 			Open = true,
 			OnClick = function(open)
 				Apps.TransformTools.SetEnabled(open)
@@ -3386,7 +3418,7 @@ Main = (function()
 		ReconstructorControl = Main.CreateApp({
 			Name = "Reconstructor",
 			Description = "Browse reconstructed server paths and their sources",
-			Icon = Main.GetStudioAsset("menu/tool/reconstructor"),
+			Icon = Main.GetStudioIcon("menu/tool/reconstructor"),
 			OnClick = function(open)
 				if open then
 					local first = Apps.Reconstructor.Window == nil
@@ -3406,7 +3438,7 @@ Main = (function()
 		aiBridgeControl = Main.CreateApp({
 			Name = "Dex MCP",
 			Description = "Connect a desktop AI client to Dex",
-			Icon = Main.GetStudioAsset("native/editor/analysis"),
+			Icon = Main.GetStudioIcon("native/editor/analysis"),
 			OnClick = function(open)
 				if open then
 					local first = Apps.AIBridge.Window == nil
@@ -3425,7 +3457,7 @@ Main = (function()
 		local macroControl
 		macroControl = Main.CreateApp({
 			Name = "Input Macros",
-			Icon = Main.GetStudioAsset("macro/play"),
+			Icon = Main.GetStudioIcon("macro/play"),
 			Description = "Record and replay keyboard and mouse input",
 			OnClick = function(open)
 				if open then
@@ -3554,6 +3586,45 @@ Main = (function()
 		return asset
 	end
 
+	local iconAtlas
+	local sprites: { [string]: StudioIcon } = {}
+	local loadingAtlas = false
+
+	local function StartIconAtlas(): ()
+		local ok, atlas = pcall(Main.LoadModule, "StudioIconAtlas")
+		if not ok then return end
+		loadingAtlas = true
+		task.spawn(function()
+			-- Preload as an image. A bare content ID can report a different fetch status.
+			local probe = Instance.new("ImageLabel")
+			probe.Image = atlas.Image
+			local loaded = false
+			local success = pcall(function()
+				service.ContentProvider:PreloadAsync({ probe }, function(_, status)
+					loaded = status == Enum.AssetFetchStatus.Success
+				end)
+			end)
+			probe:Destroy()
+			if success and loaded then iconAtlas = atlas end
+			loadingAtlas = false
+		end)
+	end
+
+	-- Keep GetStudioAsset available for cursor and scrollbar properties that require a whole texture.
+	Main.GetStudioIcon = function(key: string): (StudioIcon | string)?
+		local cached = sprites[key]
+		if cached then return cached end
+		local rect = iconAtlas and iconAtlas.Rects[key]
+		if not rect then return Main.GetStudioAsset(key) end
+		local icon = table.freeze({
+			Image = iconAtlas.Image,
+			ImageRectOffset = Vector2.new(rect[1], rect[2]),
+			ImageRectSize = Vector2.new(rect[3], rect[4]),
+		})
+		sprites[key] = icon
+		return icon
+	end
+
 	Main.SetupFilesystem = function()
 		if not env.writefile or not env.makefolder then
 			return
@@ -3593,6 +3664,7 @@ Main = (function()
 		Main.SetupFilesystem()
 		Main.LoadSettings()
 		Main.SetupStudioAssets()
+		StartIconAtlas()
 		if Settings.Theme.IconTheme == "Light" and StudioAssetData then
 			local ok, icons = pcall(Main.LoadModule, "LightClassIcons")
 			if ok then
@@ -3749,6 +3821,10 @@ Main = (function()
 			if not ok then warn("[Dex Explorer] Could not cache metadata: " .. tostring(problem)) end
 		end
 
+		-- Give the sheet a chance to load alongside metadata without blocking startup on a slow CDN.
+		while loadingAtlas and os.clock() - Main.StartupBegan < 2 do
+			task.wait()
+		end
 		intro.SetProgress("Initializing src/Shared/Lib.lua", 0.75)
 		Main.AppControls.Lib.InitDeps(Main.GetInitDeps())
 		Main.LoadModules()

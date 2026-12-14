@@ -81,7 +81,7 @@ local function CreateModule()
 			4
 		)
 		if icon.Image == "" then
-			local fallback = Main.GetStudioAsset and Main.GetStudioAsset("native/plugins/manage")
+			local fallback = Main.GetStudioIcon and Main.GetStudioIcon("native/plugins/manage")
 			if fallback then
 				ui:Node("ImageLabel", {
 					Parent = icon,
@@ -557,7 +557,7 @@ local function CreateModule()
 				return
 			end
 			entries.Size = UDim2.new(1, 0, 0, 0)
-			local icon = Main.GetStudioAsset("native/plugins/manage")
+			local icon = Main.GetStudioIcon("native/plugins/manage")
 			for index, name in ipairs(nextPackages) do
 				local row = ui:Node("Frame", {
 					Name = "File" .. index,
@@ -649,7 +649,7 @@ local function CreateModule()
 				Size = UDim2.new(1, 0, 0, fileBarHeight),
 				BackgroundTransparency = 1,
 			})
-			local folder = Main.GetStudioAsset("class/Folder")
+			local folder = Main.GetStudioIcon("class/Folder")
 			if folder then
 				ui:Node("ImageLabel", {
 					Parent = header,

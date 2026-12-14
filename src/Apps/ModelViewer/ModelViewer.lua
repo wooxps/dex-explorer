@@ -38,7 +38,7 @@ local function CreateModule()
 	}
 	local function node(class, props)
 		local value = Instance.new(class)
-		for key, item in pairs(props) do
+		for key, item in pairs(Main.IconProps(props)) do
 			value[key] = item
 		end
 		return value
@@ -257,7 +257,7 @@ local function CreateModule()
 			RowHeight = 24,
 			TextSize = 13,
 			CornerRadius = 4,
-			SubmenuImage = Main.GetStudioAsset("native/editor/submenu") or "",
+			SubmenuImage = Main.GetStudioIcon("native/editor/submenu") or "",
 		})
 		local function add(name, callback, disabled, shortcut)
 			menu:Add({ Name = name, OnClick = callback, Disabled = disabled, Shortcut = shortcut })
@@ -473,7 +473,7 @@ local function CreateModule()
 			node("ImageLabel", {
 				Parent = button,
 				Name = "DropdownArrow",
-				Image = Main.GetStudioAsset("native/editor/submenu") or "",
+				Image = Main.GetStudioIcon("native/editor/submenu") or "",
 				Rotation = 90,
 				BackgroundTransparency = 1,
 				Position = UDim2.new(1, -20, 0.5, -8),

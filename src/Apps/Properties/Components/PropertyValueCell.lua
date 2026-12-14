@@ -100,7 +100,7 @@ local function CreateModule()
 					native.Position = UDim2.fromScale(0.5, 0.5)
 					native.Size = UDim2.fromOffset(16, 16)
 					native.ScaleType = Enum.ScaleType.Fit
-					native.Image = Main.GetStudioAsset and Main.GetStudioAsset("explorer/options") or ""
+					Main.SetIcon(native, Main.GetStudioIcon and Main.GetStudioIcon("explorer/options") or "")
 					native.ImageColor3 = Settings.Theme.Text
 					native.ZIndex = rightButton.ZIndex + 1
 					native.Parent = rightButton

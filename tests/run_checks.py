@@ -35,6 +35,7 @@ subprocess.run([sys.executable,str(root/'tests/quick_actions_checks.py'),'--luau
 subprocess.run([sys.executable,str(root/'tests/gui_transform_checks.py'),'--luau',args.luau],check=True)
 subprocess.run([sys.executable,str(root/'tests/selection_renderer_checks.py'),'--luau',args.luau],check=True)
 subprocess.run([sys.executable, str(root / 'tests/native_assets_checks.py')], check=True)
+subprocess.run([sys.executable, str(root / 'scripts/pack_studio_icons.py'), '--check'], check=True)
 subprocess.run([sys.executable, str(root / 'tests/resize_cursors_checks.py'), '--luau', args.luau], check=True)
 subprocess.run([sys.executable, str(root / 'tests/preview_checks.py'), '--luau', args.luau], check=True)
 subprocess.run([sys.executable, str(root / 'tests/macro_engine_checks.py'), '--luau', args.luau], check=True)
@@ -622,6 +623,13 @@ parts += ['do\nlocal function CreateAssetLoader(env, StudioAssetData, warn)\nloc
           main_source[main_source.index('\tMain.StudioAssets = {}'):main_source.index('\n\tMain.SetupFilesystem')],
           'Main.SetupStudioAssets()\nreturn Main.GetStudioAsset\nend\n',
           (root/'tests/studio_assets.spec.luau').read_text(encoding='utf-8'), 'end']
+parts += ['do\n(function()\nlocal Vector2 = {new=function(x,y) return vector.create(x,y,0) end, zero=vector.zero}\n',
+          main_source[main_source.index('type StudioIcon ='):main_source.index('Main = (function()')],
+          'local sheet = (function()\n', module_file('StudioIconAtlas').read_text(encoding='utf-8'), 'end)().Main()\n',
+          'local function LoadIcons(provider)\nlocal task={spawn=function(fn) fn() end}\nlocal service={ContentProvider=provider}\nlocal Main={LoadModule=function() return sheet end, GetStudioAsset=function(key) return "local://"..key end}\n',
+          main_source[main_source.index('\tlocal iconAtlas'):main_source.index('\n\tMain.SetupFilesystem')],
+          'StartIconAtlas()\nassert(not loadingAtlas)\nreturn Main.GetStudioIcon\nend\n',
+          (root/'tests/studio_icon_atlas.spec.luau').read_text(encoding='utf-8'), 'end)()\nend']
 parts += [r'''
 do
 local Main = {}

@@ -401,8 +401,9 @@ local function CreateModule()
 		if not window.GuiElems then return end
 		window.Gui.DisplayOrder = Main.DisplayOrders.SideWindow + (if open then 2 else 0)
 		window.GuiElems.Main.Active = open
-		window.GuiElems.Minimize.ImageLabel.Image = if open then Lib.PanelAsset("pin") or "rbxassetid://5034768003"
+		local pin = if open then Lib.PanelAsset("pin") or "rbxassetid://5034768003"
 			else Lib.PanelAsset("pinned") or "rbxassetid://5448127505"
+		Main.SetIcon(window.GuiElems.Minimize.ImageLabel, pin)
 	end
 
 	function Layout.ConnectPanels(windows: any, sides: any, update: (boolean) -> (), screen: ScreenGui?, schedule: () -> ()): any

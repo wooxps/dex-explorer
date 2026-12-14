@@ -44,7 +44,7 @@ local function CreateModule()
 		end
 		local tokens = Apps.ExplorerPolicy.Tokens
 		local function createSimple(class, props)
-			return Apps.Dropdown.Create(Explorer.TreeRenderer, class, props)
+			return Apps.Dropdown.Create(Explorer.TreeRenderer, class, Main.IconProps(props))
 		end
 		local function corner(object, radius)
 			return Apps.Dropdown.Corner(Explorer.TreeRenderer, object, radius)
@@ -85,7 +85,7 @@ local function CreateModule()
 			Size = UDim2.fromOffset(16, 16),
 			Visible = false,
 			Rotation = -180,
-			Image = Main.GetStudioAsset("explorer/loadingSpinner") or "",
+			Image = Main.GetStudioIcon("explorer/loadingSpinner") or "",
 			ImageColor3 = Settings.Theme.Text,
 		})
 		local spinElapsed, spinPending = 0, 0
@@ -380,9 +380,9 @@ local function CreateModule()
 						if value == nil then
 							value = default
 						end
-						check.Image = Main.GetStudioAsset(
+						Main.SetIcon(check, Main.GetStudioIcon(
 							value and "native/explorer/checked" or "native/explorer/unchecked"
-						) or ""
+						) or "")
 					end
 					local function activate()
 						local value = Settings.Explorer[key]
@@ -564,7 +564,7 @@ local function CreateModule()
 				row.Position = UDim2.fromOffset(8, (i - 1) * 27 + 4 + (filters and 28 or 0))
 				if filters then
 					local keys = { "anchor", "lock", "transparency", "material", "mesh", "texture", "tag" }
-					local asset = Main.GetStudioAsset and Main.GetStudioAsset("native/filter/" .. keys[i])
+					local asset = Main.GetStudioIcon and Main.GetStudioIcon("native/filter/" .. keys[i])
 					local icon = createSimple("Frame", {
 						Name = "FilterIcon",
 						Parent = row,
@@ -609,7 +609,7 @@ local function CreateModule()
 					AutoButtonColor = false,
 					Position = UDim2.new(1, -24, 0, 8),
 					Size = UDim2.fromOffset(16, 16),
-					Image = Main.GetStudioAsset and Main.GetStudioAsset("native/filter/help") or "",
+					Image = Main.GetStudioIcon and Main.GetStudioIcon("native/filter/help") or "",
 				})
 				protectInput(help)
 				Apps.TooltipActions.Bind(

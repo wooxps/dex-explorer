@@ -1143,8 +1143,8 @@ local function CreateModule()
 			fold.Parent = self.GutterFrame or self.Frame
 			fold.Position = UDim2.fromOffset((self.GutterWidth or 42) - 20, (row - 1) * self.FontSize)
 			fold.Size = UDim2.fromOffset(20, self.FontSize)
-			local asset = Main.GetStudioAsset
-				and Main.GetStudioAsset(
+			local asset = Main.GetStudioIcon
+				and Main.GetStudioIcon(
 					model.collapsed[relaY] and "native/editor/fold_right" or "native/editor/fold_down"
 				)
 			local image = fold:FindFirstChild("StudioFold")
@@ -1162,7 +1162,7 @@ local function CreateModule()
 				image.Size = UDim2.fromOffset(size, size)
 			end
 			if image then
-				image.Image = asset or ""
+				Main.SetIcon(image, asset or "")
 				image.ImageColor3 = Settings.Theme.PlaceholderText
 				image.Visible = asset ~= nil
 			end

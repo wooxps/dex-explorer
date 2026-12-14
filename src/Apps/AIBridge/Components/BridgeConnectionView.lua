@@ -70,7 +70,7 @@ local function CreateModule()
 		local chevron = ui:Node("ImageLabel", {
 			Name = "Chevron",
 			Parent = toggle.Gui,
-			Image = Main.GetStudioAsset("native/editor/submenu") or "",
+			Image = Main.GetStudioIcon("native/editor/submenu") or "",
 			Size = UDim2.fromOffset(12, 12),
 			BackgroundTransparency = 1,
 			ScaleType = Enum.ScaleType.Fit,

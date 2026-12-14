@@ -58,7 +58,7 @@ local function CreateModule()
 					TextTruncate = if state.truncate == false then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd,
 					TextTransparency = if state.renaming then 1 else 0,
 				}),
-				StatusBadge = createElement("ImageLabel", {
+				StatusBadge = createElement("ImageLabel", Main.IconProps({
 					Name = "StatusBadge",
 					BackgroundTransparency = 1,
 					ZIndex = 3,
@@ -66,7 +66,7 @@ local function CreateModule()
 					Size = UDim2.fromOffset(16, 16),
 					Image = state.statusAsset or "",
 					Visible = state.statusAsset ~= nil,
-				}),
+				})),
 				Expand = createElement("TextButton", {
 					BackgroundTransparency = 1,
 					ZIndex = 3,
@@ -76,15 +76,15 @@ local function CreateModule()
 					Position = UDim2.fromOffset(-20, 0),
 					Size = UDim2.new(0, 20, 1, 0),
 				}, {
-					StudioChevron = createElement("ImageLabel", {
+					StudioChevron = createElement("ImageLabel", Main.IconProps({
 						BackgroundTransparency = 1,
 						ZIndex = 3,
 						AnchorPoint = Vector2.new(0.5, 0.5),
 						Position = UDim2.new(0, 11.5, 0.5, 0),
 						Size = UDim2.fromOffset(16, 16),
-						Image = Main.GetStudioAsset(chevronAsset) or "",
+						Image = Main.GetStudioIcon(chevronAsset) or "",
 						ImageColor3 = state.TextColor,
-					}),
+					})),
 				}),
 			}),
 			Insert = Apps.InsertObjectOverlay.Render(React, state),

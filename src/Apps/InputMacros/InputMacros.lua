@@ -166,7 +166,7 @@ local function CreateModule()
 			Interactable = false,
 		})
 		ui:Round(dot, 4)
-		local playImage = Main.GetStudioAsset("macro/play")
+		local playImage = Main.GetStudioIcon("macro/play")
 		local playIcon = if playImage
 			then ui:Node("ImageLabel", {
 				Parent = panel,
@@ -492,7 +492,7 @@ local function CreateModule()
 		})
 		local add = button(sidebar, "New", "+", UDim2.new(1, -27, 0, 4), UDim2.fromOffset(24, 24), createMacro, "quiet")
 		local addIcon
-		local addImage = Main.GetStudioAsset("native/plugins/add")
+		local addImage = Main.GetStudioIcon("native/plugins/add")
 		if addImage then
 			add.Gui.Text = ""
 			addIcon = ui:Node("ImageLabel", {
@@ -546,7 +546,7 @@ local function CreateModule()
 			"quiet"
 		)
 		local moreIcon
-		local moreImage = Main.GetStudioAsset("native/plugins/more")
+		local moreImage = Main.GetStudioIcon("native/plugins/more")
 		if moreImage then
 			menuButton.Gui.Text = ""
 			moreIcon = ui:Node("ImageLabel", {
@@ -605,7 +605,7 @@ local function CreateModule()
 		local play = button(transport, "Play", "Play", UDim2.fromOffset(90, 5), UDim2.fromOffset(50, 24), function()
 			startPlayback(active)
 		end, "quiet")
-		local playImage = Main.GetStudioAsset("macro/play")
+		local playImage = Main.GetStudioIcon("macro/play")
 		if playImage then
 			play.Gui.TextXAlignment = Enum.TextXAlignment.Right
 			ui:Node("UIPadding", { Parent = play.Gui, PaddingRight = UDim.new(0, 7) })

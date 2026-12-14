@@ -55,11 +55,10 @@ local function CreateModule()
 		local errorColor = if light then Color3.fromRGB(217, 28, 21) else Color3.fromRGB(240, 68, 51)
 		local outlineAlpha = light and 0.85 or 0.88
 		local function asset(name)
-			if not Main.GetStudioAsset then
-				return nil
-			end
-			return light and Main.GetStudioAsset("native/find-all-light/" .. name)
-				or Main.GetStudioAsset("native/find-all/" .. name)
+			local whole = name == "TopImage" or name == "MidImage" or name == "BottomImage"
+			local resolve = if whole then Main.GetStudioAsset else Main.GetStudioIcon
+			return light and resolve("native/find-all-light/" .. name)
+				or resolve("native/find-all/" .. name)
 		end
 		local state = { Groups = {}, MatchCount = 0 }
 		local paint, layout, search, list
@@ -105,7 +104,7 @@ local function CreateModule()
 			b.TextColor3 = textColor
 			if icon then
 				local image = icon:sub(1, 16) == "native/find-all/" and asset(icon:sub(17))
-					or Main.GetStudioAsset and Main.GetStudioAsset(icon)
+					or Main.GetStudioIcon and Main.GetStudioIcon(icon)
 				if image then
 					b.Text = ""
 					make("ImageLabel", {
@@ -619,9 +618,9 @@ local function CreateModule()
 							.. "</font>"
 							.. escape(snippet:sub(ending + 1))
 					else
-						entry.Arrow.Image = asset(collapsed[row.Group] and "ExpandArrow" or "CollapseArrow") or ""
+						Main.SetIcon(entry.Arrow, asset(collapsed[row.Group] and "ExpandArrow" or "CollapseArrow") or "")
 						local class = row.Group.Object and row.Group.Object.ClassName or "Script"
-						entry.Icon.Image = asset(class .. "Icon") or asset("ScriptIcon") or ""
+						Main.SetIcon(entry.Icon, asset(class .. "Icon") or asset("ScriptIcon") or "")
 						entry.Pill.Text = tostring(#row.Group.Matches)
 						entry.Text.Position = UDim2.fromOffset(42, 0)
 						entry.Text.Size = UDim2.new(1, -70, 0, 24)

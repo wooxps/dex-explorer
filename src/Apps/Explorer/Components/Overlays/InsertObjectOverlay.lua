@@ -12,7 +12,7 @@ end
 local function CreateModule()
 	local Insert = { Size = 20, IconSize = 12, MenuWidth = 240 }
 	function Insert.Render(React, state)
-		local image = Main.GetStudioAsset("explorer/insert")
+		local image = Main.GetStudioIcon("explorer/insert")
 		local e = React.createElement
 		return e("TextButton", {
 			Name = "Insert",
@@ -25,14 +25,14 @@ local function CreateModule()
 			Visible = state.insertVisible,
 			ZIndex = 4,
 		}, {
-			StudioIcon = e("ImageLabel", {
+			StudioIcon = e("ImageLabel", Main.IconProps({
 				BackgroundTransparency = 1,
 				Image = image or "",
 				ImageColor3 = Settings.Theme.PlaceholderText,
 				Position = UDim2.fromOffset(4, 4),
 				Size = UDim2.fromOffset(12, 12),
 				ZIndex = 5,
-			}),
+			})),
 			Horizontal = not image and e("Frame", {
 				BackgroundColor3 = Settings.Theme.PlaceholderText,
 				BorderSizePixel = 0,

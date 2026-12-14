@@ -31,7 +31,7 @@ local function CreateModule()
 	}
 	local function node(class, props)
 		local value = Instance.new(class)
-		for key, item in pairs(props) do
+		for key, item in pairs(Main.IconProps(props)) do
 			value[key] = item
 		end
 		return value
@@ -45,7 +45,7 @@ local function CreateModule()
 		end
 	end
 	local function asset(key)
-		return Main.GetStudioAsset and Main.GetStudioAsset(key) or ""
+		return Main.GetStudioIcon and Main.GetStudioIcon(key) or ""
 	end
 	local function label(parent, name, size)
 		return node("TextLabel", {

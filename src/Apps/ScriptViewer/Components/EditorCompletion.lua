@@ -335,7 +335,7 @@ local function CreateModule()
 			sampleButton.Size = UDim2.new(1, -2 * exampleInset - scrollbar, 0, exampleToggleHeight)
 			sampleCaption.Text = sampleExpanded and "Hide Code Example" or "Show Code Example"
 			local arrow = sampleExpanded and "CollapseArrow" or "ExpandArrow"
-			sampleChevron.Image = Main.GetStudioAsset and Main.GetStudioAsset("native/find-all/" .. arrow) or ""
+			Main.SetIcon(sampleChevron, Main.GetStudioIcon and Main.GetStudioIcon("native/find-all/" .. arrow) or "")
 			if layout.Sample and sampleExpanded then
 				if not samplePreview then
 					samplePanel = node("Frame", {
@@ -519,11 +519,11 @@ local function CreateModule()
 					Type = "enum",
 					Value = "property",
 				})[item.Kind] or "text"
-				local asset = Main.GetStudioAsset and Main.GetStudioAsset("native/editor/completion/" .. key)
+				local asset = Main.GetStudioIcon and Main.GetStudioIcon("native/editor/completion/" .. key)
 				local iconSize = cf.FontSize
 				button.Kind.Size = UDim2.fromOffset(iconSize, iconSize)
 				button.Kind.Position = UDim2.fromOffset(rowInset, rowInset)
-				button.Kind.Image = asset or ""
+				Main.SetIcon(button.Kind, asset or "")
 				button.Kind.Visible = asset ~= nil
 				local textInset = rowInset + iconSize + labelGap
 				button.Label.Position = UDim2.fromOffset(textInset, 0)

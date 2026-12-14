@@ -65,6 +65,7 @@ def main():
     # dumps, legacy vendor bundles, backups and generated offline builds.
     paths=['src','mcp','docs/mcp','docs/LUAU-LICENSE.txt','docs/PLUGINS.md','docs/USSI-LICENSE.txt',
            'main.lua','header.lua','studio_assets.lua','manifest.json','README.md',
+           'assets/dex-icons.png','scripts/pack_studio_icons.py',
            'scripts/embed_native_find_icons.py','scripts/embed_current_find_assets.py','scripts/extract_resize_cursors.py','scripts/embed_quick_action_icons.py','scripts/generate_editor_signatures.py',
            'LICENSE','BUILDING.md',
            'build.py','build.bat','tools.lock.json','selene.toml','dex_executor.yml',

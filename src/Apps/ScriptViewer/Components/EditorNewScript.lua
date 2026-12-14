@@ -36,7 +36,7 @@ local function CreateModule()
 			object.BorderSizePixel = 0
 			object.BackgroundTransparency = 1
 			object.ZIndex = 42
-			for key, value in pairs(props) do
+			for key, value in pairs(Main.IconProps(props)) do
 				object[key] = value
 			end
 			object.Parent = parent
@@ -128,7 +128,7 @@ local function CreateModule()
 		end
 		local function objectIcon(object)
 			return object
-					and (Main.GetStudioAsset("class/" .. object.ClassName) or Main.GetStudioAsset("class/Placeholder"))
+					and (Main.GetStudioIcon("class/" .. object.ClassName) or Main.GetStudioIcon("class/Placeholder"))
 				or ""
 		end
 		local overlay = gui("TextButton", content, "NewScriptDialog", {
@@ -233,7 +233,7 @@ local function CreateModule()
 					self:SelectType(className)
 				end
 			)
-			icon(row, "ClassIcon", Main.GetStudioAsset("class/" .. className), UDim2.fromOffset(6, 2))
+			icon(row, "ClassIcon", Main.GetStudioIcon("class/" .. className), UDim2.fromOffset(6, 2))
 			local caption =
 				text("TextLabel", row, "Caption", className, UDim2.fromOffset(28, 0), UDim2.new(1, -34, 1, 0))
 			caption.ZIndex = 43
@@ -277,7 +277,7 @@ local function CreateModule()
 			return self.Mode == "Parent" and "Cancel parent selection" or "Select in Explorer"
 		end)
 		local iconTheme = theme.IconTheme == "Light" and "light" or "dark"
-		local selectAsset = Main.GetStudioAsset("native/dragger/select-" .. iconTheme)
+		local selectAsset = Main.GetStudioIcon("native/dragger/select-" .. iconTheme)
 		local pickerIcon = icon(parentButton, "Pick", selectAsset, UDim2.new(1, -20, 0, 3))
 		pickerIcon.ScaleType = Enum.ScaleType.Fit
 		pickerIcon.ResampleMode = Enum.ResamplerMode.Default
@@ -367,7 +367,7 @@ local function CreateModule()
 		end
 		local function showParent()
 			parentPath.Text = self.Parent and self.Parent:GetFullName() or "Select Parent…"
-			parentIcon.Image = objectIcon(self.Parent) or ""
+			Main.SetIcon(parentIcon, objectIcon(self.Parent) or "")
 		end
 		function self:CancelPicker(focus)
 			if self.Mode ~= "Parent" then
@@ -376,7 +376,7 @@ local function CreateModule()
 			self.Mode = "Create"
 			explorer.SetObjectPicker(nil)
 			parentBorder.Color = theme.Outline2
-			pickerIcon.Image = selectAsset or ""
+			Main.SetIcon(pickerIcon, selectAsset or "")
 			showParent()
 			validate()
 			if focus ~= false then
@@ -443,9 +443,9 @@ local function CreateModule()
 				Apps.Properties.CancelObjectSelection()
 			end
 			parentPath.Text = "Click an object in Explorer"
-			parentIcon.Image = ""
+			Main.SetIcon(parentIcon, "")
 			parentBorder.Color = theme.Focus
-			pickerIcon.Image = closeAsset or ""
+			Main.SetIcon(pickerIcon, closeAsset or "")
 			setError(nil)
 			validate()
 			explorer.SetObjectPicker(pick)

@@ -479,7 +479,7 @@ local function CreateModule()
 			AutoButtonColor = false,
 		})
 		if icon then
-			local image = Main.GetStudioAsset(icon)
+			local image = Main.GetStudioIcon(icon)
 			if image then
 				control.Text = ""
 				node("ImageLabel", {
@@ -534,7 +534,7 @@ local function CreateModule()
 	severity.TextXAlignment = Enum.TextXAlignment.Left
 	createSimple("UIPadding", { Parent = severity, PaddingLeft = UDim.new(0, 7) })
 	outline(severity)
-	local chevron = Main.GetStudioAsset("bridge/chevron-down")
+	local chevron = Main.GetStudioIcon("bridge/chevron-down")
 	node("ImageLabel", {
 		Parent = severity,
 		Position = UDim2.new(1, -23, 0, 5),
@@ -862,7 +862,7 @@ local function CreateModule()
 			populate(menu)
 			menu:Show(anchor.AbsolutePosition.X, anchor.AbsolutePosition.Y + anchor.AbsoluteSize.Y + 3)
 		end
-		local checked = Main.GetStudioAsset("native/explorer/checked")
+		local checked = Main.GetStudioIcon("native/explorer/checked")
 		local function addToggle(menu, text, enabled, callback)
 			menu:Add({ Text = text, Icon = if enabled then checked else nil, OnClick = callback })
 		end

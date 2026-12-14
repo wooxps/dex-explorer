@@ -56,7 +56,7 @@ local function CreateModule()
 				BackgroundTransparency = 1,
 				ScaleType = Enum.ScaleType.Fit,
 				ImageColor3 = color or theme.Text,
-				Image = Main.GetStudioAsset("bridge/" .. glyph) or "",
+				Image = Main.GetStudioIcon("bridge/" .. glyph) or "",
 				ZIndex = parent.ZIndex + 1,
 			})
 		end

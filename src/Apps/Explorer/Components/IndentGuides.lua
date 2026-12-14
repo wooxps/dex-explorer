@@ -14,9 +14,9 @@ local function CreateModule()
 	function Guides.Render(React, count)
 		local children = {}
 		for level = 1, count do
-			children[tostring(level)] = React.createElement("ImageLabel", {
+			children[tostring(level)] = React.createElement("ImageLabel", Main.IconProps({
 				BackgroundTransparency = 1,
-				Image = Main.GetStudioAsset("native/explorer/indent_guide") or "",
+				Image = Main.GetStudioIcon("native/explorer/indent_guide") or "",
 				ImageColor3 = Settings.Theme.SurfaceOutline or Color3.new(1, 1, 1),
 				ImageTransparency = Settings.Theme.SurfaceOutlineTransparency or 0.88,
 				BorderSizePixel = 0,
@@ -25,7 +25,7 @@ local function CreateModule()
 				TileSize = UDim2.fromScale(1, 1),
 				Position = UDim2.fromOffset((level - 1) * 12, 0),
 				Size = UDim2.new(0, 12, 1, 0),
-			})
+			}))
 		end
 		return React.createElement("Folder", {}, children)
 	end
@@ -37,7 +37,7 @@ local function CreateModule()
 				guide = createSimple("ImageLabel", { Name = name, Parent = folder, BorderSizePixel = 0 })
 			end
 			guide.BackgroundTransparency = 1
-			guide.Image = Main.GetStudioAsset("native/explorer/indent_guide") or ""
+			Main.SetIcon(guide, Main.GetStudioIcon("native/explorer/indent_guide") or "")
 			guide.ImageColor3 = Settings.Theme.SurfaceOutline or Color3.new(1, 1, 1)
 			guide.ImageTransparency = Settings.Theme.SurfaceOutlineTransparency or 0.88
 			guide.ScaleType = Enum.ScaleType.Tile

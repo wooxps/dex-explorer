@@ -197,7 +197,7 @@ local function CreateModule()
 			local function paint()
 				local current = entry.Data
 				local image = current.Icon
-				icon.Image = image and image ~= "" and image or Main.GetStudioAsset("native/plugins/manage") or ""
+				Main.SetIcon(icon, image and image ~= "" and image or Main.GetStudioIcon("native/plugins/manage") or "")
 				icon.ImageTransparency = current.Enabled and 0 or 0.45
 				initial.Visible = icon.Image == ""
 				if initial.Visible then

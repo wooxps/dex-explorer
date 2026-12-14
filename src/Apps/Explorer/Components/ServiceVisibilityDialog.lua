@@ -90,12 +90,12 @@ local function CreateModule()
 					render()
 				end,
 			}, {
-				Icon = e("ImageLabel", {
+				Icon = e("ImageLabel", Main.IconProps({
 					BackgroundTransparency = 1,
-					Image = Main.GetStudioAsset("class/" .. name) or Main.GetStudioAsset("class/Service") or "",
+					Image = Main.GetStudioIcon("class/" .. name) or Main.GetStudioIcon("class/Service") or "",
 					Position = UDim2.fromOffset(6, 4),
 					Size = UDim2.fromOffset(16, 16),
-				}),
+				})),
 				Label = e("TextLabel", {
 					BackgroundTransparency = 1,
 					Text = name,

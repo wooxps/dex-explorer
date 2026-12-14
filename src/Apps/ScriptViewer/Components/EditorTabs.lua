@@ -264,15 +264,18 @@ local function CreateModule()
 					self.Entries[doc] = entry
 				end
 				local image = (
-					Main.GetStudioAsset
-					and Main.GetStudioAsset("class/" .. (doc.script and doc.script.ClassName or "LocalScript"))
+					Main.GetStudioIcon
+					and Main.GetStudioIcon("class/" .. (doc.script and doc.script.ClassName or "LocalScript"))
 				) or ""
 				local changed = entry.Title ~= doc.title
 					or entry.Preview ~= doc.preview
-					or entry.Icon.Image ~= image
+					or entry.IconSource ~= image
 					or entry.MeasuredFont ~= entry.Label.Font
 					or entry.MeasuredSize ~= entry.Label.TextSize
-				entry.Icon.Image = image
+				if entry.IconSource ~= image then
+					entry.IconSource = image
+					Main.SetIcon(entry.Icon, image)
+				end
 				if changed then
 					layout(entry, doc)
 					entry.MeasuredFont = entry.Label.Font

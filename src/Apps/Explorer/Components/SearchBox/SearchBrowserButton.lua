@@ -30,13 +30,13 @@ local function CreateModule()
 				Size = UDim2.fromOffset(20, 20),
 			}, {
 				Corner = e("UICorner", { CornerRadius = UDim.new(0, 4) }),
-				StudioIcon = e("ImageLabel", {
+				StudioIcon = e("ImageLabel", Main.IconProps({
 					BackgroundTransparency = 1,
 					Position = UDim2.fromOffset(2, 2),
 					Size = UDim2.fromOffset(16, 16),
-					Image = Main.GetStudioAsset("explorer/" .. keys[name]) or "",
+					Image = Main.GetStudioIcon("explorer/" .. keys[name]) or "",
 					ImageColor3 = Settings.Theme.Text,
-				}),
+				})),
 			}),
 			parent
 		)

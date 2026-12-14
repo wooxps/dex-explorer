@@ -54,7 +54,7 @@ local function CreateModule()
 	end
 	local function node(class, props)
 		local object = Instance.new(class)
-		for key, value in pairs(props) do
+		for key, value in pairs(Main.IconProps(props)) do
 			object[key] = value
 		end
 		return object
@@ -1059,7 +1059,7 @@ local function CreateModule()
 				Parent = b,
 				Name = "Icon",
 				BackgroundTransparency = 1,
-				Image = Main.GetStudioAsset("native/transform/ribbon/" .. tool:lower()) or "",
+				Image = Main.GetStudioIcon("native/transform/ribbon/" .. tool:lower()) or "",
 				Position = UDim2.fromOffset(2, 2),
 				Size = UDim2.fromOffset(24, 24),
 			})

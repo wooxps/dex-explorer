@@ -23,12 +23,12 @@ local function CreateModule()
 				Position = UDim2.fromScale(0.5, 0.5),
 				Size = UDim2.fromOffset(size, size),
 			}, {
-				Native = e("ImageLabel", {
+				Native = e("ImageLabel", Main.IconProps({
 					BackgroundTransparency = 1,
 					Size = UDim2.fromScale(1, 1),
-					Image = Main.GetStudioAsset(key) or "",
+					Image = Main.GetStudioIcon(key) or "",
 					ScaleType = Enum.ScaleType.Fit,
-				}),
+				})),
 			})
 		end
 		local old = parent:FindFirstChild("SearchFrame")
@@ -77,12 +77,12 @@ local function CreateModule()
 						Position = UDim2.new(1, -42, 0, 2),
 						Size = UDim2.fromOffset(16, 16),
 					}, {
-						Icon = e("ImageLabel", {
+						Icon = e("ImageLabel", Main.IconProps({
 							BackgroundTransparency = 1,
 							Position = UDim2.fromOffset(0, 0),
 							Size = UDim2.fromOffset(16, 16),
-							Image = Main.GetStudioAsset("explorer/clear") or "",
-						}),
+							Image = Main.GetStudioIcon("explorer/clear") or "",
+						})),
 					}),
 					History = e("TextButton", {
 						AutoButtonColor = false,

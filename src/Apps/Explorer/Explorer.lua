@@ -680,20 +680,21 @@ local function CreateModule()
 		local cacheKey = (Settings.Theme.IconTheme or "Dark") .. "/" .. (assetKey or className)
 		local data = Explorer.NativeClassIconCache[cacheKey]
 		if data == nil then
-			local asset = if not assetKey and Settings.Theme.IconTheme == "Light" and Main.GetStudioAsset
-				then Main.GetStudioAsset("class/Light/" .. className) else nil
-			asset = asset or (Main.GetStudioAsset and Main.GetStudioAsset(assetKey or "class/" .. className))
+			local asset = if not assetKey and Settings.Theme.IconTheme == "Light" and Main.GetStudioIcon
+				then Main.GetStudioIcon("class/Light/" .. className) else nil
+			asset = asset or (Main.GetStudioIcon and Main.GetStudioIcon(assetKey or "class/" .. className))
 			if not asset and assetKey then
-				asset = Main.GetStudioAsset and Main.GetStudioAsset("class/" .. className)
+				asset = Main.GetStudioIcon and Main.GetStudioIcon("class/" .. className)
 			end
 			if not asset and className:match("Service$") then
-				asset = Main.GetStudioAsset and Main.GetStudioAsset("class/Service")
+				asset = Main.GetStudioIcon and Main.GetStudioIcon("class/Service")
 			end
 			if not asset then
-				asset = Main.GetStudioAsset and Main.GetStudioAsset("class/Placeholder")
+				asset = Main.GetStudioIcon and Main.GetStudioIcon("class/Placeholder")
 			end
 			if asset then
-				data = { Image = asset, ImageRectOffset = Vector2.new(0, 0), ImageRectSize = Vector2.new(0, 0) }
+				data = if type(asset) == "table" then asset
+					else { Image = asset, ImageRectOffset = Vector2.new(0, 0), ImageRectSize = Vector2.new(0, 0) }
 			else
 				local ok, result = pcall(function()
 					return game:GetService("StudioService"):GetClassIcon(className)
@@ -2152,7 +2153,7 @@ local function CreateModule()
 					state.size = rowSize
 					state.position = UDim2.fromOffset(0, rowHeight * (i - 1))
 					state.labelWidth = math.max(4, node.LabelWidth)
-					state.statusAsset = statusKey and Main.GetStudioAsset(statusKey) or nil
+					state.statusAsset = statusKey and Main.GetStudioIcon(statusKey) or nil
 					state.statusText = statusText
 					state.statusX = 21 + state.labelWidth + 4
 					state.truncate = false
@@ -2945,7 +2946,7 @@ local function CreateModule()
 			OutlineColor = Color3.fromRGB(43, 45, 54),
 			DividerColor = Color3.fromRGB(32, 34, 39),
 			TextColor = Color3.fromRGB(214, 216, 225),
-			SubmenuImage = Main.GetStudioAsset("native/editor/submenu"),
+			SubmenuImage = Main.GetStudioIcon("native/editor/submenu"),
 		})
 		local register = context.Register
 		local edits = {

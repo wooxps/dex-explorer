@@ -19,7 +19,7 @@ local function CreateModule()
 	local preferences = "dex-explorer/save-instance.json"
 	local function node(class, props)
 		local item = Instance.new(class)
-		for key, value in pairs(props) do
+		for key, value in pairs(Main.IconProps(props)) do
 			item[key] = value
 		end
 		return item
@@ -191,7 +191,7 @@ local function CreateModule()
 			node("ImageLabel", {
 				Name = "DropdownArrow",
 				Parent = control,
-				Image = Main.GetStudioAsset("native/editor/submenu") or "",
+				Image = Main.GetStudioIcon("native/editor/submenu") or "",
 				Rotation = 90,
 				BackgroundTransparency = 1,
 				Position = UDim2.new(1, 8, 0.5, -8),
@@ -401,7 +401,7 @@ local function CreateModule()
 						if value == nil then
 							value = field.Default == "true"
 						end
-						icon.Image = Main.GetStudioAsset(value and "prop/checkbox_on" or "prop/checkbox_off") or ""
+						Main.SetIcon(icon, Main.GetStudioIcon(value and "prop/checkbox_on" or "prop/checkbox_off") or "")
 						b:SetAttribute("Checked", value)
 					end
 					b = button(frame, "", UDim2.new(1, -60, 0, 3), UDim2.fromOffset(28, 28), function()
@@ -476,7 +476,7 @@ local function CreateModule()
 					BackgroundTransparency = 1,
 					Position = UDim2.fromOffset(4, 4),
 					Size = UDim2.fromOffset(16, 16),
-					Image = Main.GetStudioAsset("native/references/refresh") or "",
+					Image = Main.GetStudioIcon("native/references/refresh") or "",
 				})
 				local more = button(frame, "", UDim2.new(1, -26, 0, 3), UDim2.fromOffset(26, 28), function()
 					expanded = not expanded
@@ -494,7 +494,7 @@ local function CreateModule()
 					BackgroundTransparency = 1,
 					Position = UDim2.fromOffset(5, 6),
 					Size = UDim2.fromOffset(16, 16),
-					Image = Main.GetStudioAsset("explorer/options") or "",
+					Image = Main.GetStudioIcon("explorer/options") or "",
 				})
 			end
 		end
