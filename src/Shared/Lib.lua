@@ -3714,11 +3714,15 @@ local function CreateModule()
 						local available = peer.SizeY - 4
 						local maximum = available - (peer.MinY or 100)
 						local minimum = window.MinY or 100
-						local direction = ShowGuide("Group", cx, cy, x, y, room and maximum >= minimum)
+						local direction = ShowGuide("Group", cx, cy, x, y, room)
 						if direction == 0 then
 							alignIndicator.Indicator.Position = UDim2.fromOffset(pos.X, pos.Y)
 							alignIndicator.Indicator.Size = UDim2.fromOffset(size.X, size.Y)
 							target = { Side = side, Group = peer }
+						elseif direction and maximum < minimum then
+							local insert = if direction == -1 then index else index + 1
+							previewDock(side, window, insert)
+							target = { Side = side, Index = insert }
 						elseif direction then
 							local above = direction == -1
 							local height = math.clamp(math.floor(available / 2), minimum, maximum)

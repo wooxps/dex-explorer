@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "00005e2b4c9711a3e19c",
+  "release": "bc502d866c4c8aff4f41",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -1050,9 +1050,9 @@
       "sha256": "6fa54096490a64075e5f74f7d0da7d404b204a7431325828995ded208c4d3397"
     },
     "src/Shared/Lib.lua": {
-      "bytes": 355129,
-      "checksum": 4084159276,
-      "sha256": "2349029a397ddfcb5ab7208d309e1dcc13afddb4e26b2cab0d4df1cc3c9df535"
+      "bytes": 355312,
+      "checksum": 3289090384,
+      "sha256": "1463bbb7c30d2f4da3ac2f352380d3b4e04df4ad3076b13af678df80b54e9370"
     },
     "src/Shared/LightClassIcons.lua": {
       "bytes": 692349,

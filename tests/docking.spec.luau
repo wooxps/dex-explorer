@@ -165,6 +165,37 @@
 	assert(properties.GuiElems.Main.AbsolutePosition.Y == previewPos.Y.Offset and properties.SizeY == 398)
 	assert(explorer.SizeY == 398 and rightSide.Windows[2] == properties, "split preview and committed heights agree")
 
+	do
+		explorer.MinY, properties.MinY, editor.MinY = 200, 200, 260
+		local original = layout.Capture(windows, sides)
+		press(editor, 450, 110)
+		move(930, 163)
+		assert(alignIndicator.Group.Above.Visible and indicator.Visible and indicator.AbsolutePosition.Y == 0,
+			"the full dock has room for a third window even when neither half can split alone")
+		move(930, 637)
+		assert(alignIndicator.Group.Below.Visible and indicator.Visible)
+		assert(indicator.AbsolutePosition.Y + indicator.AbsoluteSize.Y == 800)
+		assert(explorer.SizeY == 398 and properties.SizeY == 398, "preview leaves the existing windows in place")
+		move(930, 565)
+		previewPos, previewSize = indicator.Position, indicator.Size
+		release()
+		assert(#rightSide.Windows == 3 and #rightSide.Dividers == 2 and rightSide.Windows[2] == editor)
+		assert(editor.GuiElems.Main.AbsolutePosition.Y == previewPos.Y.Offset and editor.GuiElems.Main.Size == previewSize)
+		local saved = layout.Capture(windows, sides)
+		assert(layout.Apply(saved, windows, sides, updateWindows))
+		local top = 0
+		for index, id in { "Explorer", "ScriptViewer", "Properties" } do
+			local panel = windows[id]
+			assert(rightSide.Windows[index] == panel and panel.GuiElems.Main.Visible and panel.SizeY >= panel.MinY)
+			assert(panel.GuiElems.Main.AbsolutePosition.Y == top and panel.SizeY == saved.Panels[id].Height)
+			top += panel.SizeY + 4
+		end
+		assert(top - 4 == sidesGui.AbsoluteSize.Y)
+		assert(layout.Apply(original, windows, sides, updateWindows))
+		explorer.MinY, properties.MinY, editor.MinY = 100, 100, 100
+		print("PASS: three visible dock windows, split previews, minimum heights, dividers and restored order")
+	end
+
 	press(editor, 450, 110)
 	move(930, 199)
 	assert(indicator.Visible and indicator.Size.Y.Offset == explorer.SizeY)
@@ -228,11 +259,12 @@
 		assert(indicator.AbsolutePosition.Y == 0 and indicator.AbsoluteSize.Y == 197)
 		move(930, 235)
 		assert(indicator.Visible and indicator.AbsolutePosition.Y == 201)
-		tool.MinY = 300
+		tool.MinY = 600
 		move(930, 163)
 		assert(cross.Visible and not cross.Above.Visible and not cross.Below.Visible and not indicator.Visible)
 		move(930, 199)
 		assert(indicator.Visible and indicator.AbsoluteSize.Y == 398)
+		tool.MinY = 300
 		release()
 		assert(#tool.DockSlot.Tabs == 3 and tool.TabStrip and tool.DockSlot.Active == tool)
 		local lastStrip = tool.TabStrip
