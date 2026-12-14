@@ -180,6 +180,10 @@
 		local inactive = editor.TabStrip.Explorer
 		local active = editor.TabStrip["Script Editor"]
 		assert(active.Position.Y.Offset == 0 and inactive.Position.Y.Offset == 2)
+		local divider = editor.TabStrip.TabDivider
+		assert(divider.Size == UDim2.new(1, 0, 0, 1) and divider.Position.Y.Offset == 1)
+		assert(divider.ZIndex < active.ZIndex and divider.Position.Y.Offset < inactive.Position.Y.Offset,
+			"the horizontal divider runs above inactive tabs and behind the raised tab")
 		assert(active.BackgroundColor3 == layout.PanelStyle.Header and inactive.BackgroundColor3 == layout.PanelStyle.Surface)
 		inactive.MouseEnter:Fire()
 		assert(inactive.BackgroundColor3 == layout.PanelStyle.Header and inactive.Position.Y.Offset == 2)

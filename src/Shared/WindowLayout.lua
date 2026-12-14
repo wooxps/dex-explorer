@@ -415,6 +415,14 @@ local function CreateModule()
 			strip.ZIndex = active.GuiElems.TopBar.ZIndex + 1
 			strip.ClipsDescendants = true
 			strip.Parent = active.GuiElems.Main
+			local divider = Instance.new("Frame")
+			divider.Name = "TabDivider"
+			divider.BackgroundColor3 = Color3.fromRGB(58, 60, 71)
+			divider.BorderSizePixel = 0
+			divider.Position = UDim2.fromOffset(0, 1)
+			divider.Size = UDim2.new(1, 0, 0, 1)
+			divider.ZIndex = strip.ZIndex
+			divider.Parent = strip
 			active.TabStrip = strip
 			active.GuiElems.Content.Size = UDim2.new(1, 0, 1, -(active.TitleBarHeight or 28) - TabHeight)
 			local buttons, widths, total = {}, {}, 0
@@ -432,7 +440,7 @@ local function CreateModule()
 					local width = math.round(finish) - math.round(x)
 					button.Position = UDim2.fromOffset(if moving then drag.X else math.round(x), inset)
 					button.Size = UDim2.fromOffset(width, TabHeight - inset)
-					button.ZIndex = strip.ZIndex + (if moving then 1 else 0)
+					button.ZIndex = strip.ZIndex + (if moving then 2 else 1)
 					x = finish + 1
 				end
 			end
