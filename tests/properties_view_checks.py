@@ -1086,6 +1086,17 @@ local rowLine, columnLine = entry.RowDivider, entry.ValueFrame.Line
 assert(rowLine.BackgroundColor3 == Colors.Grid and columnLine.BackgroundColor3 == Colors.Grid)
 assert(rowLine.Size.Y.Offset == 1 and rowLine.Position.Y.Scale == 1 and rowLine.Position.Y.Offset == -1)
 assert(columnLine.Size.X.Offset == 1 and columnLine.Position.X.Offset == 0 and columnLine.Size.Y.Scale == 1)
+do
+ local inputBox, inputTextBox
+ local Lib={StudioText=Lib.StudioText,ViewportTextBox={convert=function() end}}
+ Properties.Window={GuiElems={Content={List=propsFrame}}}
+""" + props[props.index('\tProperties.InitInputBox = function()'):props.index('\n\tProperties.SetInputProp = function')] + """
+ Properties.InitInputBox()
+ assert(inputBox.BorderMode==Enum.BorderMode.Inset and inputBox.BorderSizePixel==1 and inputBox.BorderColor3==Settings.Theme.Focus,
+  "the focus border fits inside the edited cell at the clipped list edge")
+ assert(inputBox.ZIndex>rowLine.ZIndex and inputBox.ZIndex>columnLine.ZIndex and inputTextBox.ZIndex>=inputBox.ZIndex,
+  "the editor stays above both grid lines")
+end
 local module=(function()
 """ + (ROOT/'src/Apps/Properties/Components/PropertyRow.lua').read_text(encoding='utf-8') + """
 end)()

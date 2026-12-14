@@ -1990,11 +1990,13 @@ local function CreateModule()
 				"Frame",
 				{
 					BackgroundColor3 = Color3.new(0.14901961386204, 0.14901961386204, 0.14901961386204),
-					BorderSizePixel = 0,
+					BorderMode = Enum.BorderMode.Inset,
+					BorderColor3 = Settings.Theme.Focus,
+					BorderSizePixel = 1,
 					Name = "InputBox",
 					Size = UDim2.new(0, 200, 0, 22),
 					Visible = false,
-					ZIndex = 2,
+					ZIndex = 4,
 				},
 			},
 			{
@@ -2015,7 +2017,7 @@ local function CreateModule()
 					TextColor3 = Color3.new(1, 1, 1),
 					TextSize = 14,
 					TextXAlignment = 0,
-					ZIndex = 2,
+					ZIndex = 4,
 				},
 			},
 		})
@@ -2025,12 +2027,6 @@ local function CreateModule()
 		inputTextBox.Font = propertyFont
 		inputTextBox.TextSize = 14
 		inputBox.BackgroundColor3 = Settings.Theme.TextBox
-		createSimple("UIStroke", {
-			Parent = inputBox,
-			Color = Settings.Theme.Focus,
-			Thickness = 1,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		})
 		inputBox.Parent = Properties.Window.GuiElems.Content.List
 
 		inputTextBox.InputBegan:Connect(function(input: InputObject): ()
