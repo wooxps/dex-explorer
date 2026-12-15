@@ -1,49 +1,42 @@
 --!strict
 
-
 ------------------------------ Variables ------------------------------
 
 local Main, Lib, Apps, Settings
-local Explorer, Properties, ScriptViewer, Notebook
-local API, env, service, plr, Create
+local Explorer
+local API, service, Create
 
 ------------------------------ Initialization ------------------------------
 
-local function InitDeps(data)
-	Main = data.Main
-	Lib = data.Lib
-	Apps = data.Apps
-	Settings = data.Settings
-
-	API = data.API
-	env = data.env
-	service = data.service
-	plr = data.plr
-	Create = data.createSimple
+local function InitDeps(deps: any): ()
+	Main = deps.Main
+	Lib = deps.Lib
+	Apps = deps.Apps
+	Settings = deps.Settings
+	API = deps.API
+	service = deps.service
+	Create = deps.createSimple
 end
 
-local function InitAfterMain()
+local function InitAfterMain(): ()
 	Explorer = Apps.Explorer
-	Properties = Apps.Properties
-	ScriptViewer = Apps.ScriptViewer
-	Notebook = Apps.Notebook
 end
 
 ------------------------------ Module ------------------------------
 
-local function CreateModule()
+local function CreateModule(): any
 	local Properties = {}
 	local View = Apps.StudioPropertiesView
 	local propertyFont = Enum.Font.SourceSans
 	local propertyBold = Enum.Font.SourceSansSemibold
-	local Colors = {
-		Surface = Color3.fromRGB(25, 26, 31),
-		Category = Color3.fromRGB(32, 34, 39),
-		Grid = Color3.fromRGB(32, 34, 39),
-		Outline = Color3.fromRGB(53, 55, 65),
-		Text = Color3.fromRGB(188, 190, 200),
-		ReadOnly = Color3.fromRGB(73, 77, 90),
-	}
+	local Colors = table.freeze({
+		Surface = Lib.Palette.Surface,
+		Category = Lib.Palette.Header,
+		Grid = Lib.Palette.Header,
+		Outline = Lib.Palette.Hover,
+		Text = Lib.Palette.Text,
+		ReadOnly = Lib.Palette.ReadOnly,
+	})
 
 	local window, toolBar, propsFrame, columnSplitter
 	local scrollV, scrollH
@@ -1314,7 +1307,7 @@ local function CreateModule()
 		local box = d.make("TextBox",d.panel,{Name="NameBox",Position=UDim2.fromOffset(66,46),Size=UDim2.fromOffset(156,21),
 			Text=if editAttr then editAttr.AttributeName else "",TextSize=12,Font=Enum.Font.BuilderSans,
 			TextXAlignment=Enum.TextXAlignment.Left,ClearTextOnFocus=false,BorderSizePixel=0,
-			TextColor3=Color3.fromRGB(220,222,228),BackgroundColor3=Color3.fromRGB(40,41,49)})
+			TextColor3=Color3.fromRGB(220,222,228),BackgroundColor3=Lib.Palette.Field})
 		d.make("UIPadding",box,{PaddingLeft=UDim.new(0,4)})
 		local stroke = d.make("UIStroke",box,{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Thickness=1,Color=Settings.Theme.Outline2})
 		box.Focused:Connect(function() stroke.Color = Settings.Theme.Focus end)
@@ -1330,7 +1323,7 @@ local function CreateModule()
 				chooser:SetOptions(Properties.AllowedAttributeTypes)
 				Properties.AttributeTypeChooser = chooser
 				chooser.Gui.BorderSizePixel = 0
-				chooser.Gui.BackgroundColor3 = Color3.fromRGB(40,41,49)
+				chooser.Gui.BackgroundColor3 = Lib.Palette.Field
 				chooser.GuiElems.Label.TextSize = 12
 				chooser.GuiElems.Label.Position = UDim2.fromOffset(4,0)
 				chooser.GuiElems.Label.Size = UDim2.new(1,-38,1,0)
@@ -1712,7 +1705,7 @@ local function CreateModule()
 							and (inputProp.Class .. "." .. inputProp.Name .. (inputProp.SubName or ""))
 						if gName == inputFullName then
 							local dropdown = Apps.PropertyDropdown.Supports(prop)
-							entry.BackgroundColor3 = if dropdown then Color3.fromRGB(19, 35, 93) else Color3.fromRGB(24, 40, 98)
+							entry.BackgroundColor3 = if dropdown then Lib.Palette.DropdownSelection else Lib.Palette.RowSelection
 							nameFrame.BackgroundColor3 = entry.BackgroundColor3
 							nameFrame.BackgroundTransparency = 0
 							if
@@ -1983,43 +1976,11 @@ local function CreateModule()
 	end
 
 	Properties.InitInputBox = function()
-		local function buildPropertyInput(): Frame
-			local inputBox = Create("Frame", {
-				Name = "InputBox",
-				BackgroundColor3 = Color3.fromRGB(38, 38, 38),
-				BorderMode = Enum.BorderMode.Inset,
-				BorderColor3 = Settings.Theme.Focus,
-				BorderSizePixel = 1,
-				Size = UDim2.fromOffset(200, 22),
-				Visible = false,
-				ZIndex = 4,
-			})
-			Create("TextBox", {
-				Parent = inputBox,
-				BackgroundColor3 = Color3.fromRGB(45, 45, 45),
-				BackgroundTransparency = 1,
-				BorderColor3 = Color3.fromRGB(16, 132, 255),
-				BorderSizePixel = 0,
-				ClearTextOnFocus = false,
-				Font = Enum.Font.BuilderSans,
-				PlaceholderColor3 = Color3.fromRGB(178, 178, 178),
-				Position = UDim2.fromOffset(3, 0),
-				Size = UDim2.new(1, -6, 1, 0),
-				Text = "",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				ZIndex = 4,
-			})
-			return inputBox
-		end
-		inputBox = buildPropertyInput()
-		inputBox.ClipsDescendants = true
+		inputBox = Apps.PropertyTemplates.Input()
 		inputTextBox = inputBox.TextBox
 		Lib.StudioText(inputTextBox)
 		inputTextBox.Font = propertyFont
 		inputTextBox.TextSize = 14
-		inputBox.BackgroundColor3 = Settings.Theme.TextBox
 		inputBox.Parent = Properties.Window.GuiElems.Content.List
 
 		inputTextBox.InputBegan:Connect(function(input: InputObject): ()
@@ -2199,7 +2160,7 @@ local function CreateModule()
 		local searchBox = Lib.StudioSearch(Properties.GuiElems.ToolBar, Lib.ShortcutText("Filter Properties (Ctrl+Shift+P)"), nil, {
 			PersistentBorder = true,
 			PixelBorder = true,
-			BorderColor = Color3.fromRGB(40, 41, 49),
+			BorderColor = Lib.Palette.Field,
 			HoverBorderColor = Color3.fromRGB(102, 104, 114),
 		})
 		local toolbar = Properties.GuiElems.ToolBar
@@ -2296,415 +2257,7 @@ local function CreateModule()
 	end
 
 	Properties.InitEntryStuff = function()
-		local function buildPropertyRow(): TextButton
-			local entry = Create("TextButton", {
-				Name = "Entry",
-				AutoButtonColor = false,
-				BackgroundColor3 = Color3.fromRGB(45, 45, 45),
-				BorderColor3 = Color3.fromRGB(33, 33, 33),
-				Font = Enum.Font.BuilderSans,
-				Position = UDim2.fromOffset(1, 1),
-				Size = UDim2.fromOffset(250, 22),
-				Text = "",
-				TextSize = 14,
-			})
-			local nameFrame = Create("Frame", {
-				Name = "NameFrame",
-				Parent = entry,
-				BackgroundColor3 = Color3.fromRGB(11, 90, 175),
-				BackgroundTransparency = 1,
-				BorderColor3 = Color3.fromRGB(86, 125, 188),
-				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(20, 0),
-				Size = UDim2.new(1, -40, 1, 0),
-			})
-			Create("TextLabel", {
-				Name = "PropName",
-				Parent = nameFrame,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				Font = Enum.Font.BuilderSans,
-				Position = UDim2.fromOffset(2, 0),
-				Size = UDim2.new(1, -2, 1, 0),
-				Text = "Anchored",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-				TextTransparency = 0.10000000149012,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				TextXAlignment = Enum.TextXAlignment.Left,
-			})
-			local expand = Create("TextButton", {
-				Name = "Expand",
-				Parent = nameFrame,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				ClipsDescendants = true,
-				Font = Enum.Font.BuilderSans,
-				Position = UDim2.fromOffset(-20, 1),
-				Size = UDim2.fromOffset(20, 20),
-				Text = "",
-				TextSize = 14,
-				Visible = false,
-			})
-			Create("ImageLabel", {
-				Name = "Icon",
-				Parent = expand,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				Image = "rbxassetid://5642383285",
-				ImageRectOffset = Vector2.new(144, 16),
-				ImageRectSize = Vector2.new(16, 16),
-				Position = UDim2.fromOffset(2, 2),
-				ScaleType = Enum.ScaleType.Crop,
-				Size = UDim2.fromOffset(16, 16),
-			})
-			Create("TextButton", {
-				Name = "ToggleAttributes",
-				Parent = nameFrame,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Font = Enum.Font.BuilderSansBold,
-				Position = UDim2.new(1, -85, 0, 0),
-				Size = UDim2.fromOffset(85, 22),
-				Text = "Off",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-				TextTransparency = 0.10000000149012,
-				Visible = false,
-			})
-			local valueFrame = Create("Frame", {
-				Name = "ValueFrame",
-				Parent = entry,
-				BackgroundColor3 = Color3.fromRGB(11, 90, 175),
-				BackgroundTransparency = 1,
-				BorderColor3 = Color3.fromRGB(86, 125, 188),
-				BorderSizePixel = 0,
-				Position = UDim2.new(1, -100, 0, 0),
-				Size = UDim2.new(0, 80, 1, 0),
-			})
-			Create("Frame", {
-				Name = "Line",
-				Parent = valueFrame,
-				BackgroundColor3 = Color3.fromRGB(36, 36, 36),
-				BorderColor3 = Color3.fromRGB(86, 125, 188),
-				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(-1, 0),
-				Size = UDim2.new(0, 1, 1, 0),
-			})
-			local colorButton = Create("TextButton", {
-				Name = "ColorButton",
-				Parent = valueFrame,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Font = Enum.Font.BuilderSans,
-				Size = UDim2.fromOffset(20, 22),
-				Text = "",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-				Visible = false,
-			})
-			local colorPreview = Create("Frame", {
-				Name = "ColorPreview",
-				Parent = colorButton,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BorderColor3 = Color3.fromRGB(0, 0, 0),
-				Position = UDim2.fromOffset(5, 6),
-				Size = UDim2.fromOffset(10, 10),
-			})
-			Create("UIGradient", {
-				Parent = colorPreview,
-			})
-			local enumArrow = Create("Frame", {
-				Name = "EnumArrow",
-				Parent = valueFrame,
-				BackgroundTransparency = 1,
-				Position = UDim2.new(1, -17, 0, 2),
-				Size = UDim2.fromOffset(16, 16),
-				Visible = false,
-			})
-			Create("Frame", {
-				Parent = enumArrow,
-				BackgroundColor3 = Color3.fromRGB(220, 220, 220),
-				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(8, 9),
-				Size = UDim2.fromOffset(1, 1),
-			})
-			Create("Frame", {
-				Parent = enumArrow,
-				BackgroundColor3 = Color3.fromRGB(220, 220, 220),
-				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(7, 8),
-				Size = UDim2.fromOffset(3, 1),
-			})
-			Create("Frame", {
-				Parent = enumArrow,
-				BackgroundColor3 = Color3.fromRGB(220, 220, 220),
-				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(6, 7),
-				Size = UDim2.fromOffset(5, 1),
-			})
-			Create("TextButton", {
-				Name = "ValueBox",
-				Parent = valueFrame,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				Font = Enum.Font.BuilderSans,
-				Position = UDim2.fromOffset(4, 0),
-				Size = UDim2.new(1, -8, 1, 0),
-				Text = "",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-				TextTransparency = 0.10000000149012,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				TextXAlignment = Enum.TextXAlignment.Left,
-			})
-			Create("TextButton", {
-				Name = "RightButton",
-				Parent = valueFrame,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Font = Enum.Font.BuilderSans,
-				Position = UDim2.new(1, -20, 0, 0),
-				Size = UDim2.fromOffset(20, 22),
-				Text = "...",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-				Visible = false,
-			})
-			Create("TextButton", {
-				Name = "SettingsButton",
-				Parent = valueFrame,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Font = Enum.Font.BuilderSans,
-				Position = UDim2.new(1, -20, 0, 0),
-				Size = UDim2.fromOffset(20, 22),
-				Text = "",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-				Visible = false,
-			})
-			local soundPreview = Create("Frame", {
-				Name = "SoundPreview",
-				Parent = valueFrame,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				Size = UDim2.fromScale(1, 1),
-				Visible = false,
-			})
-			local controlButton = Create("TextButton", {
-				Name = "ControlButton",
-				Parent = soundPreview,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Font = Enum.Font.BuilderSans,
-				AutoButtonColor = false,
-				Position = UDim2.fromOffset(1, 2),
-				Size = UDim2.fromOffset(16, 16),
-				Text = "",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-			})
-			Create("ImageLabel", {
-				Name = "Icon",
-				Parent = controlButton,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				Image = "rbxassetid://5642383285",
-				ImageRectOffset = Vector2.new(144, 16),
-				ImageRectSize = Vector2.new(16, 16),
-				Position = UDim2.fromOffset(0, 0),
-				ScaleType = Enum.ScaleType.Crop,
-				Size = UDim2.fromOffset(16, 16),
-			})
-			local timeLine = Create("Frame", {
-				Name = "TimeLine",
-				Parent = soundPreview,
-				BackgroundColor3 = Color3.fromRGB(40, 41, 49),
-				BorderSizePixel = 0,
-				ClipsDescendants = true,
-				Position = UDim2.fromOffset(17, 2),
-				Size = UDim2.new(1, -17, 0, 17),
-			})
-			local travel = Create("Frame", {
-				Name = "Travel",
-				Parent = timeLine,
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				ZIndex = 2,
-				Position = UDim2.fromOffset(1, 2),
-				Size = UDim2.new(1, -11, 0, 13),
-			})
-			local editAttributeButton = Create("TextButton", {
-				Name = "EditAttributeButton",
-				Parent = entry,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Font = Enum.Font.BuilderSans,
-				Position = UDim2.new(1, -20, 0, 0),
-				Size = UDim2.fromOffset(20, 22),
-				Text = "",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-			})
-			Create("ImageLabel", {
-				Name = "Icon",
-				Parent = editAttributeButton,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				Image = "rbxassetid://5034718180",
-				ImageTransparency = 0.20000000298023,
-				Position = UDim2.fromOffset(2, 3),
-				Size = UDim2.fromOffset(16, 16),
-			})
-			Create("TextButton", {
-				Name = "RowButton",
-				Parent = entry,
-				AutoButtonColor = false,
-				BackgroundColor3 = Color3.fromRGB(60, 60, 60),
-				BorderSizePixel = 0,
-				Font = Enum.Font.BuilderSans,
-				Size = UDim2.fromScale(1, 1),
-				Text = "Add Attribute",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-				TextTransparency = 0.10000000149012,
-				Visible = false,
-			})
-			Create("Frame", {
-				Name = "Slider",
-				Parent = travel,
-				BackgroundColor3 = Color3.fromRGB(53, 55, 65),
-				BorderColor3 = Color3.fromRGB(40, 41, 49),
-				BorderSizePixel = 1,
-				Position = UDim2.fromOffset(0, 0),
-				Size = UDim2.fromOffset(9, 13),
-				ZIndex = 2,
-			})
-			return entry
-		end
-		Properties.EntryTemplate = buildPropertyRow()
-
-		Properties.EntryTemplate.BorderSizePixel = 0
-		Properties.EntryTemplate.BackgroundColor3 = Colors.Surface
-		Properties.EntryTemplate.ValueFrame.Line.BackgroundColor3 = Colors.Grid
-		Properties.EntryTemplate.ValueFrame.Line.Position = UDim2.fromOffset(0, 0)
-		Properties.EntryTemplate.ValueFrame.Line.ZIndex = 2
-		Create("UISizeConstraint", {
-			Parent = Properties.EntryTemplate.ValueFrame.SoundPreview,
-			MaxSize = Vector2.new(101, 100),
-		})
-		Create("Frame", {
-			Parent = Properties.EntryTemplate.ValueFrame.SoundPreview.TimeLine,
-			Name = "Groove",
-			BackgroundColor3 = Color3.fromRGB(73, 77, 90),
-			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(0, 8),
-			Size = UDim2.new(1, 0, 0, 3),
-		})
-		Properties.EntryTemplate.NameFrame.PropName.TextTransparency = 0
-		Properties.EntryTemplate.ValueFrame.ValueBox.TextTransparency = 0
-		Properties.EntryTemplate.NameFrame.PropName.Font = propertyFont
-		Properties.EntryTemplate.ValueFrame.ValueBox.Font = propertyFont
-		Create("Frame", {
-			Name = "RowDivider",
-			Parent = Properties.EntryTemplate,
-			BackgroundColor3 = Colors.Grid,
-			BorderSizePixel = 0,
-			Position = UDim2.new(0, 0, 1, -1),
-			ZIndex = 3,
-			Size = UDim2.new(1, 0, 0, 1),
-		})
-		local add = Properties.EntryTemplate.NameFrame.ToggleAttributes
-		add.Text = ""
-		add.AutoButtonColor = false
-		add.TextScaled = false
-		for _, size in ipairs({ Vector2.new(8, 2), Vector2.new(2, 8) }) do
-			Create("Frame", {
-				Parent = add,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromOffset(size.X, size.Y),
-				BorderSizePixel = 0,
-				BackgroundColor3 = Settings.Theme.Text,
-			})
-		end
-		local emptyAttributes = Create("TextLabel", {
-			Name = "EmptyAttributes",
-			Parent = Properties.EntryTemplate,
-			Visible = false,
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(20, 0),
-			Size = UDim2.new(1, -44, 1, 0),
-			Text = "No Attributes have been added yet",
-			TextXAlignment = Enum.TextXAlignment.Left,
-		})
-		Lib.StudioText(emptyAttributes)
-		emptyAttributes.Font = propertyFont
-		emptyAttributes.TextSize = 14
-		emptyAttributes.TextColor3 = Colors.ReadOnly
-		local removeTag = Create("TextButton", {
-			Name = "TagRemove",
-			Parent = Properties.EntryTemplate,
-			Visible = false,
-			AutoButtonColor = false,
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			Position = UDim2.new(1, -22, 0, 0),
-			Size = UDim2.fromOffset(20, 22),
-			Text = "×",
-		})
-		Lib.StudioText(removeTag)
-		removeTag.TextSize = 18
-		Lib.SetNativeIcon(removeTag, "nav/close")
-		local gear = Properties.EntryTemplate.EditAttributeButton.Icon
-		local gearAsset = Main.GetStudioIcon("nav/settings")
-		if gearAsset then Main.SetIcon(gear, gearAsset) end
-		gear.ScaleType = Enum.ScaleType.Fit
-		Lib.StudioChevron(Properties.EntryTemplate.NameFrame.Expand, false, false)
-		local enumArrow = Properties.EntryTemplate.ValueFrame.EnumArrow
-		local arrowImage = Lib.PanelAsset("dropdown")
-		if arrowImage then
-			enumArrow:ClearAllChildren()
-			Create("ImageLabel", {
-				Name = "Native",
-				Parent = enumArrow,
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(2, 2),
-				Size = UDim2.fromOffset(12, 12),
-				Image = arrowImage,
-				ImageColor3 = Color3.fromRGB(202, 204, 215),
-			})
-		end
-		local rightButton = Properties.EntryTemplate.ValueFrame.RightButton
-		rightButton.Text = ""
-		Create("ImageLabel", {
-			Name = "Native",
-			Parent = rightButton,
-			BackgroundTransparency = 1,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(16, 16),
-			Image = Main.GetStudioIcon("explorer/options") or "",
-			ScaleType = Enum.ScaleType.Fit,
-		})
-		local settingsButton = Properties.EntryTemplate.ValueFrame.SettingsButton
-		Create("ImageLabel", {
-			Name = "Native",
-			Parent = settingsButton,
-			BackgroundTransparency = 1,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(16, 16),
-			Image = Main.GetStudioIcon("nav/settings") or "",
-			ScaleType = Enum.ScaleType.Fit,
-		})
+		Properties.EntryTemplate = Apps.PropertyTemplates.Row()
 
 		local fullNameFrame = Lib.Frame.new()
 		local label = Lib.Label.new()
@@ -2714,119 +2267,12 @@ local function CreateModule()
 		fullNameFrame.Visible = false
 		fullNameFrame.Parent = window.Gui
 
-		Properties.EntryTemplate.BackgroundTransparency = 0
-
 		Properties.FullNameFrame = fullNameFrame
 		Properties.FullNameFrameAttach = Lib.AttachTo(fullNameFrame)
 	end
 
 	Properties.Init = function()
-		local function buildPropertyPanel(): Folder
-			local items = Create("Folder", {
-				Name = "Items",
-			})
-			local toolBar = Create("Frame", {
-				Name = "ToolBar",
-				Parent = items,
-				BackgroundColor3 = Color3.fromRGB(52, 52, 52),
-				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, 22),
-			})
-			local searchFrame = Create("Frame", {
-				Name = "SearchFrame",
-				Parent = toolBar,
-				BackgroundColor3 = Color3.fromRGB(38, 38, 38),
-				BorderColor3 = Color3.fromRGB(30, 30, 30),
-				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(3, 1),
-				Size = UDim2.new(1, -6, 0, 18),
-			})
-			Create("TextBox", {
-				Name = "SearchBox",
-				Parent = searchFrame,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				ClearTextOnFocus = false,
-				Font = Enum.Font.BuilderSans,
-				PlaceholderColor3 = Color3.fromRGB(100, 100, 100),
-				PlaceholderText = "Search properties",
-				Position = UDim2.fromOffset(4, 0),
-				Size = UDim2.new(1, -24, 0, 18),
-				Text = "",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-				TextXAlignment = Enum.TextXAlignment.Left,
-			})
-			Create("UICorner", {
-				Parent = searchFrame,
-				CornerRadius = UDim.new(0, 2),
-			})
-			local reset = Create("TextButton", {
-				Name = "Reset",
-				Parent = searchFrame,
-				AutoButtonColor = false,
-				BackgroundColor3 = Color3.fromRGB(32, 32, 32),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Font = Enum.Font.BuilderSans,
-				Position = UDim2.new(1, -17, 0, 1),
-				Size = UDim2.fromOffset(16, 16),
-				Text = "",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-			})
-			Create("ImageLabel", {
-				Parent = reset,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				Image = "rbxassetid://5034718129",
-				ImageColor3 = Color3.fromRGB(100, 100, 100),
-				Size = UDim2.fromOffset(16, 16),
-			})
-			local refresh = Create("TextButton", {
-				Name = "Refresh",
-				Parent = toolBar,
-				AutoButtonColor = false,
-				BackgroundColor3 = Color3.fromRGB(32, 32, 32),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Font = Enum.Font.BuilderSans,
-				Position = UDim2.new(1, -20, 0, 1),
-				Size = UDim2.fromOffset(18, 18),
-				Text = "",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-				Visible = false,
-			})
-			Create("ImageLabel", {
-				Parent = refresh,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				Image = "rbxassetid://5642310344",
-				Position = UDim2.fromOffset(3, 3),
-				Size = UDim2.fromOffset(12, 12),
-			})
-			Create("Frame", {
-				Name = "ScrollCorner",
-				Parent = items,
-				BackgroundColor3 = Color3.fromRGB(40, 40, 40),
-				BorderSizePixel = 0,
-				Position = UDim2.new(1, -16, 1, -16),
-				Size = UDim2.fromOffset(16, 16),
-				Visible = false,
-			})
-			Create("Frame", {
-				Name = "List",
-				Parent = items,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				ClipsDescendants = true,
-				Position = UDim2.fromOffset(0, 23),
-				Size = UDim2.new(1, 0, 1, -23),
-			})
-			return items
-		end
-		local guiItems = buildPropertyPanel()
+		local guiItems = Apps.PanelTemplates.Properties()
 
 		categoryOrder = API.CategoryOrder
 		expanded["Sound.SoundId"] = true
@@ -2940,8 +2386,9 @@ local function CreateModule()
 	return Properties
 end
 
+local control = table.freeze({ InitDeps = InitDeps, InitAfterMain = InitAfterMain, Main = CreateModule })
 if gethsfuncs then
-	_G.moduleData = { InitDeps = InitDeps, InitAfterMain = InitAfterMain, Main = CreateModule }
+	_G.moduleData = control
 else
-	return { InitDeps = InitDeps, InitAfterMain = InitAfterMain, Main = CreateModule }
+	return control
 end

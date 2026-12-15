@@ -281,9 +281,9 @@ local function CreateModule()
 
 	local RailWidth, TabHeight = 24, 22
 	local PanelStyle = table.freeze({
-		Header = Color3.fromRGB(32, 34, 39),
-		Surface = Color3.fromRGB(25, 26, 31),
-		Text = Color3.fromRGB(188, 190, 200),
+		Header = Lib.Palette.Header,
+		Surface = Lib.Palette.Surface,
+		Text = Lib.Palette.Text,
 		Font = Enum.Font.SourceSans,
 		TextSize = 14,
 		TitleHeight = 24,
@@ -291,7 +291,6 @@ local function CreateModule()
 	Layout.PanelStyle = PanelStyle
 	local SlideInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 
-	-- Qtitan draws the guide as an 80% opaque path with 20px arms and 10px bevels.
 	function Layout.CreateDockGuide(parent: ScreenGui, name: string): any
 		local group = name == "Group"
 		local extent = if group then 112 else 40

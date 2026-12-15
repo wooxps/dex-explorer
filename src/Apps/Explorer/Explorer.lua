@@ -3,36 +3,32 @@
 ------------------------------ Variables ------------------------------
 
 local Main, Lib, Apps, Settings
-local Explorer, Properties, ScriptViewer, ModelViewer, Notebook
-local API, RMD, env, service, plr, Create
+local Properties, ScriptViewer, ModelViewer
+local API, RMD, env, service, plr
 
 ------------------------------ Initialization ------------------------------
 
-local function InitDeps(data)
-	Main = data.Main
-	Lib = data.Lib
-	Apps = data.Apps
-	Settings = data.Settings
-
-	API = data.API
-	RMD = data.RMD
-	env = data.env
-	service = data.service
-	plr = data.plr
-	Create = data.createSimple
+local function InitDeps(deps: any): ()
+	Main = deps.Main
+	Lib = deps.Lib
+	Apps = deps.Apps
+	Settings = deps.Settings
+	API = deps.API
+	RMD = deps.RMD
+	env = deps.env
+	service = deps.service
+	plr = deps.plr
 end
 
-local function InitAfterMain()
-	Explorer = Apps.Explorer
+local function InitAfterMain(): ()
 	Properties = Apps.Properties
 	ScriptViewer = Apps.ScriptViewer
 	ModelViewer = Apps.ModelViewer
-	Notebook = Apps.Notebook
 end
 
 ------------------------------ Module ------------------------------
 
-local function CreateModule()
+local function CreateModule(): any
 	local Explorer = {}
 	local viewing
 	local function clearViewing()
@@ -655,73 +651,9 @@ local function CreateModule()
 	Explorer.FreeWidth = 20
 	Explorer.GuiElems = {}
 	Explorer.NativeClassIconCache = {}
-
-	Explorer.DisplayClassIcon = function(container, className, assetKey)
-		Explorer.MiscIcons:DisplayExplorerIcons(container, className)
-		local fallback = container:FindFirstChild("IconMap")
-		if fallback then
-			fallback.ZIndex = container.ZIndex
-		end
-
-		local native = container:FindFirstChild("StudioClassIcon")
-		if not native then
-			native = Create("ImageLabel", {
-				Name = "StudioClassIcon",
-				Parent = container,
-				BackgroundTransparency = 1,
-				Position = UDim2.fromScale(0, 0),
-				Size = UDim2.fromOffset(16, 16),
-				ZIndex = container.ZIndex + 1,
-				ScaleType = Enum.ScaleType.Fit,
-			})
-		end
-
-		local cacheKey = (Settings.Theme.IconTheme or "Dark") .. "/" .. (assetKey or className)
-		local data = Explorer.NativeClassIconCache[cacheKey]
-		if data == nil then
-			local asset = if not assetKey and Settings.Theme.IconTheme == "Light" and Main.GetStudioIcon
-				then Main.GetStudioIcon("class/Light/" .. className) else nil
-			asset = asset or (Main.GetStudioIcon and Main.GetStudioIcon(assetKey or "class/" .. className))
-			if not asset and assetKey then
-				asset = Main.GetStudioIcon and Main.GetStudioIcon("class/" .. className)
-			end
-			if not asset and className:match("Service$") then
-				asset = Main.GetStudioIcon and Main.GetStudioIcon("class/Service")
-			end
-			if not asset then
-				asset = Main.GetStudioIcon and Main.GetStudioIcon("class/Placeholder")
-			end
-			if asset then
-				data = if type(asset) == "table" then asset
-					else { Image = asset, ImageRectOffset = Vector2.new(0, 0), ImageRectSize = Vector2.new(0, 0) }
-			else
-				local ok, result = pcall(function()
-					return game:GetService("StudioService"):GetClassIcon(className)
-				end)
-				if ok and type(result) == "table" and type(result.Image) == "string" and result.Image ~= "" then
-					data = result
-				else
-					data = false
-				end
-			end
-			Explorer.NativeClassIconCache[cacheKey] = data
-		end
-
-		if data and data.Image then
-			native.Image = data.Image
-			native.ImageRectOffset = data.ImageRectOffset or Vector2.new(0, 0)
-			native.ImageRectSize = data.ImageRectSize or Vector2.new(0, 0)
-			native.Visible = true
-			if fallback then
-				fallback.Visible = false
-			end
-		else
-			native.Visible = false
-			if fallback then
-				fallback.Visible = true
-			end
-		end
-	end
+	local icons = Apps.IconAppearance.CreateRenderer(Explorer)
+	Explorer.DisplayClassIcon = icons.DisplayClassIcon
+	Explorer.UpdateRowIcon = icons.UpdateRowIcon
 
 	Explorer.InitRenameBox = function()
 		renameBox = Apps.RenameBox.Create(Explorer.TreeRenderer, Explorer.TreeRenderer.Layer)
@@ -1910,48 +1842,6 @@ local function CreateModule()
 		return newEntry
 	end
 
-	local rowIcons = setmetatable({}, { __mode = "k" })
-	Explorer.UpdateRowIcon = function(entry, className, transparency, enabled, object)
-		local iconClass, assetKey, folderTint = Apps.IconAppearance.Resolve(object, className)
-		local tint = not enabled
-				and Settings.Theme.TintDisabledIcons
-				and (Settings.Theme.DisabledText or Color3.fromRGB(105, 106, 109))
-			or folderTint
-		local previous = rowIcons[entry]
-		if
-			previous
-			and previous.className == iconClass
-			and previous.assetKey == assetKey
-			and previous.theme == Settings.Theme.IconTheme
-			and previous.transparency == transparency
-			and previous.tint == tint
-		then
-			return false
-		end
-		if not previous or previous.className ~= iconClass or previous.assetKey ~= assetKey or previous.theme ~= Settings.Theme.IconTheme then
-			Explorer.DisplayClassIcon(entry.Indent.Icon, iconClass, assetKey)
-		end
-		local originals = previous and previous.originals or setmetatable({}, { __mode = "k" })
-		for _, icon in ipairs(entry.Indent.Icon:GetDescendants()) do
-			if icon:IsA("ImageLabel") then
-				if originals[icon] == nil then
-					originals[icon] = icon.ImageColor3 or Color3.new(1, 1, 1)
-				end
-				icon.ImageTransparency = transparency
-				icon.ImageColor3 = tint or originals[icon]
-			end
-		end
-		rowIcons[entry] = {
-			theme = Settings.Theme.IconTheme,
-			className = iconClass,
-			assetKey = assetKey,
-			transparency = transparency,
-			tint = tint,
-			originals = originals,
-		}
-		return true
-	end
-
 	local function VisibleAncestor(node: any, useIndices: boolean): any
 		if useIndices then
 			while node and not visibleIndices[node] do
@@ -2936,15 +2826,7 @@ local function CreateModule()
 		context.Width = 162
 		context:ApplyTheme({
 			Compact = true,
-			CornerRadius = 0,
-			RowHeight = 22,
-			TextSize = 12,
 			TextInset = 29,
-			ContentColor = Color3.fromRGB(25, 26, 31),
-			HighlightColor = Color3.fromRGB(53, 55, 65),
-			OutlineColor = Color3.fromRGB(43, 45, 54),
-			DividerColor = Color3.fromRGB(32, 34, 39),
-			TextColor = Color3.fromRGB(214, 216, 225),
 			SubmenuImage = Main.GetStudioIcon("native/editor/submenu"),
 		})
 		local register = context.Register
@@ -6567,114 +6449,7 @@ return search]==]
 		nilNode.Obj.Name = "Nil Instances"
 		nilNode.Locked = true
 
-		local function buildExplorerPanel(): Folder
-			local explorerItems = Create("Folder", {
-				Name = "ExplorerItems",
-			})
-			local toolBar = Create("Frame", {
-				Name = "ToolBar",
-				Parent = explorerItems,
-				BackgroundColor3 = Color3.fromRGB(52, 52, 52),
-				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, 22),
-			})
-			local searchFrame = Create("Frame", {
-				Name = "SearchFrame",
-				Parent = toolBar,
-				BackgroundColor3 = Color3.fromRGB(38, 38, 38),
-				BorderColor3 = Color3.fromRGB(30, 30, 30),
-				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(3, 1),
-				Size = UDim2.new(1, -6, 0, 18),
-			})
-			Create("TextBox", {
-				Name = "SearchBox",
-				Parent = searchFrame,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				ClearTextOnFocus = false,
-				Font = Enum.Font.BuilderSans,
-				PlaceholderColor3 = Color3.fromRGB(100, 100, 100),
-				PlaceholderText = "Search workspace",
-				Position = UDim2.fromOffset(4, 0),
-				Size = UDim2.new(1, -24, 0, 18),
-				Text = "",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-				TextXAlignment = Enum.TextXAlignment.Left,
-			})
-			Create("UICorner", {
-				Parent = searchFrame,
-				CornerRadius = UDim.new(0, 2),
-			})
-			Create("UIStroke", {
-				Parent = searchFrame,
-				Thickness = 1.4,
-				Color = Color3.fromRGB(42, 42, 42),
-			})
-			local reset = Create("TextButton", {
-				Name = "Reset",
-				Parent = searchFrame,
-				AutoButtonColor = false,
-				BackgroundColor3 = Color3.fromRGB(32, 32, 32),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Font = Enum.Font.BuilderSans,
-				Position = UDim2.new(1, -17, 0, 1),
-				Size = UDim2.fromOffset(16, 16),
-				Text = "",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-			})
-			Create("ImageLabel", {
-				Parent = reset,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				Image = "rbxassetid://5034718129",
-				ImageColor3 = Color3.fromRGB(100, 100, 100),
-				Size = UDim2.fromOffset(16, 16),
-			})
-			local refresh = Create("TextButton", {
-				Name = "Refresh",
-				Parent = toolBar,
-				AutoButtonColor = false,
-				BackgroundColor3 = Color3.fromRGB(32, 32, 32),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Font = Enum.Font.BuilderSans,
-				Position = UDim2.new(1, -20, 0, 1),
-				Size = UDim2.fromOffset(18, 18),
-				Text = "",
-				TextColor3 = Color3.fromRGB(255, 255, 255),
-				TextSize = 14,
-				Visible = false,
-			})
-			Create("ImageLabel", {
-				Parent = refresh,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				Image = "rbxassetid://5642310344",
-				Position = UDim2.fromOffset(3, 3),
-				Size = UDim2.fromOffset(12, 12),
-			})
-			Create("ScrollingFrame", {
-				Name = "List",
-				Parent = explorerItems,
-				CanvasPosition = Vector2.new(0, 0),
-				CanvasSize = UDim2.fromOffset(0, 0),
-				BorderSizePixel = 0,
-				ScrollBarThickness = 6,
-				VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
-				ScrollBarImageColor3 = Settings.Theme.ExplorerScrollBar or Color3.fromRGB(116, 116, 118),
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				BackgroundTransparency = 1,
-				ClipsDescendants = true,
-				Position = UDim2.fromOffset(0, 23),
-				Size = UDim2.new(1, 0, 1, -23),
-			})
-			return explorerItems
-		end
-		local explorerItems = buildExplorerPanel()
+		local explorerItems = Apps.PanelTemplates.Explorer()
 
 		toolBar = explorerItems.ToolBar
 		treeFrame = explorerItems.List
@@ -6909,4 +6684,4 @@ return search]==]
 	return Explorer
 end
 
-return { InitDeps = InitDeps, InitAfterMain = InitAfterMain, Main = CreateModule }
+return table.freeze({ InitDeps = InitDeps, InitAfterMain = InitAfterMain, Main = CreateModule })

@@ -36,14 +36,18 @@ The test command downloads Luau if needed. Tool versions are listed in [tools.lo
 
 | Path | Contents |
 | --- | --- |
-| [main.lua](main.lua) | Startup, settings, and the tool menu |
-| [src/Apps](src/Apps) | Dex tools |
-| [src/Shared](src/Shared) | Shared UI and runtime code |
-| [src/Runtime](src/Runtime) | Hosted loader |
+| [main.lua](main.lua) | Startup order, module loading, and shutdown |
+| [src/Runtime](src/Runtime) | Hosted loader, settings, input focus, icons, and Studio metadata |
+| [src/Apps/Launcher](src/Apps/Launcher) | Tool menu and launcher actions |
+| [src/Apps](src/Apps) | Tool controllers, components, and services |
+| [src/Shared/UI](src/Shared/UI) | Controls, panel templates, windows, menus, and pickers |
+| [src/Shared/Lib.lua](src/Shared/Lib.lua) | Shared API for tools and plugins |
 | [mcp](mcp) | Dex MCP server |
 | [tests](tests) | Tests and fixtures |
 
 Each `.lua` file under `src` needs a unique filename. The loader uses that name, without the extension, as the module name.
+
+Use `deps.createSimple` as `Create` for native UI. [StudioControls](src/Shared/UI/StudioControls.lua) defines the shared palette and text helpers. [PanelTemplates](src/Shared/UI/PanelTemplates.lua) builds the Explorer and Properties toolbars. Keep tool-specific behavior in the app that owns it.
 
 Run `python scripts/package_runtime.py` to generate the hosted files in `dist/github`. This also updates the root `manifest.json`.
 

@@ -15,6 +15,20 @@ type SearchOptions = {
 
 ------------------------------ Constants ------------------------------
 
+local Palette = table.freeze({
+	Surface = Color3.fromRGB(25, 26, 31),
+	Header = Color3.fromRGB(32, 34, 39),
+	Field = Color3.fromRGB(40, 41, 49),
+	Outline = Color3.fromRGB(43, 45, 54),
+	Hover = Color3.fromRGB(53, 55, 65),
+	Pressed = Color3.fromRGB(66, 68, 78),
+	Text = Color3.fromRGB(188, 190, 200),
+	MenuText = Color3.fromRGB(214, 216, 225),
+	ReadOnly = Color3.fromRGB(73, 77, 90),
+	DropdownSelection = Color3.fromRGB(19, 35, 93),
+	RowSelection = Color3.fromRGB(24, 40, 98),
+})
+
 local ButtonTips = table.freeze({
 	History = "Recent searches",
 	Options = "Explorer options",
@@ -57,7 +71,7 @@ end
 ------------------------------ Module ------------------------------
 
 local function CreateModule(): any
-	local Lib = {}
+	local Lib = { Palette = Palette }
 	Lib.StudioFont = Enum.Font.BuilderSans
 	Lib.StudioBold = Enum.Font.BuilderSansBold
 	local frameTasks, frameConnection = {}, nil
@@ -319,7 +333,7 @@ local function CreateModule(): any
 		local enabled, hovered, pressed = true, false, false
 		local function paint(): ()
 			button.BackgroundTransparency = enabled and (hovered or pressed) and 0 or 1
-			button.BackgroundColor3 = pressed and Color3.fromRGB(66, 68, 78) or Color3.fromRGB(53, 55, 65)
+			button.BackgroundColor3 = pressed and Palette.Pressed or Palette.Hover
 		end
 		button.AutoButtonColor = false
 		button.BorderSizePixel = 0

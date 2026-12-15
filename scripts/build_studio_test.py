@@ -29,13 +29,16 @@ def build(studio, api, output):
         'Main.Elevated = false -- Studio Play Solo uses PlayerGui',
         'env.loadstring = (pcall(loadstring, "local a = 1") and loadstring)\n\t\t\tor (\n\t\t\t\tgame:GetService("RunService"):IsStudio()\n\t\t\t\tand script.Modules:FindFirstChild("Loadstring")\n\t\t\t\tand require(script.Modules:FindFirstChild("Loadstring"))\n\t\t\t)':
         'env.loadstring = nil -- Studio client cannot execute arbitrary source',
-        'Main.GetStudioAsset = function(key)':
-        'Main.GetStudioAsset = function(key)\n\t\tif StudioTestAssets[key] then return StudioTestAssets[key] end',
     }
     for before, after in replacements.items():
         assert main.count(before) == 1, 'Studio adapter source anchor changed: ' + before
         main = main.replace(before, after)
     sources['main.lua'] = main
+    icons_path = modules['StudioIcons']
+    before = 'Icons.GetStudioAsset = function(key: string): string?'
+    assert sources[icons_path].count(before) == 1, 'Studio icon adapter source anchor changed'
+    sources[icons_path] = sources[icons_path].replace(
+        before, before + '\n\t\tif StudioTestAssets[key] then return StudioTestAssets[key] end')
     explorer_path = 'src/Apps/Explorer/Explorer.lua'
     explorer = sources[explorer_path]
     before = 'local getDescendants = game.GetDescendants'

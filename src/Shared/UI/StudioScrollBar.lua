@@ -365,9 +365,9 @@ local function CreateModule(): any
 		self.ThumbThickness = 12
 		self.ThumbInset = 1
 		self.MinimumThumbLength = 16
-		self.ThumbColor = Color3.fromRGB(53, 55, 65)
-		self.LegacyHoverColor = Color3.fromRGB(66, 68, 78)
-		self.Gui.BackgroundColor3 = Color3.fromRGB(25, 26, 31)
+		self.ThumbColor = Lib.Palette.Hover
+		self.LegacyHoverColor = Lib.Palette.Pressed
+		self.Gui.BackgroundColor3 = Lib.Palette.Surface
 		self.Gui.BackgroundTransparency = 0
 		local layer = self.Gui.ZIndex or 12
 		local thumb = self.GuiElems.ScrollThumb

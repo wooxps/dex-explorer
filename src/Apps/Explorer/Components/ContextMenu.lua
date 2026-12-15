@@ -45,11 +45,11 @@ local function CreateModule()
 				RowHeight = 22,
 				CornerRadius = 0,
 				TextSize = 12,
-				ContentColor = Color3.fromRGB(25, 26, 31),
-				HighlightColor = Color3.fromRGB(53, 55, 65),
-				OutlineColor = Color3.fromRGB(43, 45, 54),
-				DividerColor = Color3.fromRGB(32, 34, 39),
-				TextColor = Color3.fromRGB(214, 216, 225),
+				ContentColor = Lib.Palette.Surface,
+				HighlightColor = Lib.Palette.Hover,
+				OutlineColor = Lib.Palette.Outline,
+				DividerColor = Lib.Palette.Header,
+				TextColor = Lib.Palette.MenuText,
 			},
 			Width = 248,
 			MaxHeight = 400,
@@ -237,7 +237,7 @@ local function CreateModule()
 					local label = item.Divider and (item.Text or "") or item.Name
 					local checkmark
 					if item.Checked and not item.Divider then
-						local color = item.Disabled and Settings.Theme.PlaceholderText or Color3.fromRGB(188, 190, 200)
+						local color = item.Disabled and Settings.Theme.PlaceholderText or Lib.Palette.Text
 						local pixels = {}
 						for column, row in ipairs({ 2, 3, 4, 3, 2, 1, 0 }) do
 							pixels["Column" .. column] = e("Frame", {

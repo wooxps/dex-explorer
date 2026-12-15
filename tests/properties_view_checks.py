@@ -1064,9 +1064,9 @@ do
 end
 end
 """
-program += "\ndo\nlocal Properties = {}\nlocal Colors = {Grid=Color3.fromRGB(32,34,39), Surface=Color3.fromRGB(25,26,31)}\n"
-program += props[props.index('\t\tlocal function buildPropertyRow()'):props.index('\t\tlocal add = Properties.EntryTemplate')]
-program += props[props.index('\t\tlocal enumArrow = Properties.EntryTemplate'):props.index('\t\tlocal rightButton = Properties.EntryTemplate')]
+program += "\ndo\nlocal Properties = {}\n"
+program += mount("PropertyTemplates", "PropertyTemplates", target="Apps")
+program += props[props.index('\t\tProperties.EntryTemplate = Apps.PropertyTemplates.Row()'):props.index('\t\tlocal fullNameFrame = Lib.Frame.new()')]
 program += """
 local entry = Properties.EntryTemplate
 local arrow = entry.ValueFrame.EnumArrow
@@ -1084,7 +1084,9 @@ assert(track.Travel.Slider.Size == UDim2.fromOffset(9,13) and track.Travel.Slide
 assert(track.Travel.Slider.BorderSizePixel == 1 and track.Travel.ZIndex == 2)
 assert(track.BackgroundColor3.R==40/255 and track.Groove.BackgroundColor3.R==73/255)
 local rowLine, columnLine = entry.RowDivider, entry.ValueFrame.Line
-assert(rowLine.BackgroundColor3 == Colors.Grid and columnLine.BackgroundColor3 == Colors.Grid)
+local grid = Lib.Palette.Header
+assert(grid.R==32/255 and grid.G==34/255 and grid.B==39/255)
+assert(rowLine.BackgroundColor3 == grid and columnLine.BackgroundColor3 == grid)
 assert(rowLine.Size.Y.Offset == 1 and rowLine.Position.Y.Scale == 1 and rowLine.Position.Y.Offset == -1)
 assert(columnLine.Size.X.Offset == 1 and columnLine.Position.X.Offset == 0 and columnLine.Size.Y.Scale == 1)
 do
@@ -1105,7 +1107,7 @@ local tooltips={}
 Lib.StudioTooltip=function(gui,callback) tooltips[gui]=callback end
 Lib.Checkbox={new=function() return {Gui=Instance.new("Frame"), OnInput=signal()} end}
 Main.MiscIcons.GetLabel=function() return Instance.new("ImageLabel") end
-createSimple("TextButton",{Name="TagRemove",Parent=entry})
+assert(entry.TagRemove and entry.EmptyAttributes and entry.ValueFrame.SettingsButton.Native)
 local attached=false
 Properties.FullNameFrame={TextLabel={},Visible=false}
 Properties.FullNameFrameAttach={SetData=function() end,Enable=function() attached=true end,Disable=function() attached=false end}

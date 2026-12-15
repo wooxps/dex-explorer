@@ -2,6 +2,25 @@
 
 local actualCursorUpdate = funcs.UpdateCursor
 do
+	local content = Instance.new("Frame")
+	local chrome = Apps.EditorChrome.Create(content)
+	assert(chrome.Tabs.Parent == content and chrome.Footer.Parent == content)
+	assert(chrome.Toolbar.Parent.Visible == false and chrome.FindBar.Visible == false)
+	assert(chrome.Tabs.Size.Y.Offset == Apps.StudioEditorSkin.TabHeight)
+	local clicks = 0
+	local copy = chrome.Button(chrome.Toolbar, "Copy", 4, 44, function()
+		clicks += 1
+	end)
+	chrome.Button(chrome.Tabs, "+", 0, 28, function() end)
+	assert(#chrome.Commands == 1 and chrome.Commands[1].Button == copy)
+	copy.MouseButton1Click:Fire()
+	assert(clicks == 1)
+	chrome.Message("Ready to edit")
+	assert(chrome.Footer.Status.Text == "Ready to edit")
+	content:Destroy()
+end
+
+do
 	local styled = {
 		Frame = Instance.new("Frame"),
 		Colors = {},

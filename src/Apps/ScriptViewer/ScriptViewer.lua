@@ -3,30 +3,23 @@
 ------------------------------ Variables ------------------------------
 
 local Main, Lib, Apps, Settings
-local Explorer, Properties, ScriptViewer, Notebook
-local API, RMD, env, service, plr, Create
+local Explorer
+local env, service, Create
 
 ------------------------------ Initialization ------------------------------
 
-local function InitDeps(data)
-	Main = data.Main
-	Lib = data.Lib
-	Apps = data.Apps
-	Settings = data.Settings
-
-	API = data.API
-	RMD = data.RMD
-	env = data.env
-	service = data.service
-	plr = data.plr
-	Create = data.createSimple
+local function InitDeps(deps: any): ()
+	Main = deps.Main
+	Lib = deps.Lib
+	Apps = deps.Apps
+	Settings = deps.Settings
+	env = deps.env
+	service = deps.service
+	Create = deps.createSimple
 end
 
-local function InitAfterMain()
+local function InitAfterMain(): ()
 	Explorer = Apps.Explorer
-	Properties = Apps.Properties
-	ScriptViewer = Apps.ScriptViewer
-	Notebook = Apps.Notebook
 end
 
 local executorName = "Unknown"
@@ -50,7 +43,7 @@ end
 
 ------------------------------ Module ------------------------------
 
-local function CreateModule()
+local function CreateModule(): any
 	local ScriptViewer = {}
 	local window, codeFrame
 	local ensureEditor
@@ -177,121 +170,12 @@ local function CreateModule()
 		local content = window.GuiElems.Content
 		local theme = Settings.Theme
 		local skin = Apps.StudioEditorSkin
-		local toolbarCommands = {}
-		local function frame(name, y, height)
-			return Create("Frame", {
-				Name = name,
-				Parent = content,
-				BorderSizePixel = 0,
-				BackgroundColor3 = theme.Main2,
-				Position = UDim2.fromOffset(0, y),
-				Size = UDim2.new(1, 0, 0, height),
-			})
-		end
-		local tabs = frame("Documents", 0, skin.TabHeight)
-		tabs.BackgroundColor3 = skin.Chrome
-		local toolbarHost = frame("EditorCommands", 0, 0)
-		toolbarHost.Visible = false
-		local toolbar = Create("ScrollingFrame", {
-			Name = "EditorToolbar",
-			Parent = toolbarHost,
-			Active = true,
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			Size = UDim2.fromScale(1, 1),
-			CanvasSize = UDim2.fromOffset(740, 0),
-			ScrollBarThickness = 2,
-			ScrollingDirection = Enum.ScrollingDirection.X,
-			ClipsDescendants = true,
-		})
-
-		local findBar = frame("FindReplace", skin.TabHeight, skin.FindHeight)
-		findBar.Visible = false
-		findBar.BackgroundColor3 = skin.Inactive
-		findBar.BorderSizePixel = 1
-		findBar.BorderColor3 = skin.Border
-		findBar.ZIndex = 20
+		local chrome = Apps.EditorChrome.Create(content)
+		local tabs, toolbar, toolbarCommands = chrome.Tabs, chrome.Toolbar, chrome.Commands
+		local findBar, footer, location = chrome.FindBar, chrome.Footer, chrome.Location
+		local button, box, message = chrome.Button, chrome.Box, chrome.Message
 		local replaceVisible = false
-		local footer = frame("EditorFooter", 0, skin.FooterHeight)
-		footer.Position = UDim2.new(0, 0, 1, -skin.FooterHeight)
-		footer.BackgroundColor3 = skin.Chrome
-		local function button(parent, text, x, width, callback, enabled)
-			local b = Create("TextButton", {
-				Parent = parent,
-				Text = text,
-				Position = UDim2.fromOffset(x, 2),
-				Size = UDim2.new(0, width, 1, -4),
-				BorderSizePixel = 0,
-				BackgroundColor3 = theme.ButtonHover,
-				BackgroundTransparency = 1,
-				AutoButtonColor = false,
-				Interactable = enabled ~= false,
-			})
-			Lib.StudioText(b)
-			b.TextColor3 = enabled == false and theme.PlaceholderText or theme.Text
-			b.MouseEnter:Connect(function()
-				if b.Interactable then
-					b.BackgroundTransparency = 0
-				end
-			end)
-			b.MouseLeave:Connect(function()
-				b.BackgroundTransparency = 1
-			end)
-			b.MouseButton1Click:Connect(callback)
-			if parent == toolbar then
-				toolbarCommands[#toolbarCommands + 1] = { Label = text, Button = b, Callback = callback }
-			end
-			if parent == findBar then
-				b.ZIndex = 21
-			end
-			return b
-		end
-		local function box(parent, name, placeholder, x, y, width)
-			local b = Create("TextBox", {
-				Name = name,
-				Parent = parent,
-				Text = "",
-				PlaceholderText = placeholder,
-				ClearTextOnFocus = false,
-				Position = UDim2.new(0, x, 0, y),
-				Size = width,
-				BackgroundColor3 = theme.TextBox,
-				BorderColor3 = theme.Outline2,
-				TextXAlignment = Enum.TextXAlignment.Left,
-			})
-			Lib.StudioText(b)
-			if parent == findBar then
-				b.ZIndex = 21
-				b.BackgroundColor3 = skin.Inactive
-				b.BorderColor3 = skin.Border
-			end
-			Create("UIPadding", { Parent = b, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) })
-			return b
-		end
-		local status = Create("TextLabel", {
-			Name = "Status",
-			Parent = footer,
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(8, 0),
-			Size = UDim2.new(1, -145, 1, 0),
-			Text = "Ready",
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-		})
-		Lib.StudioText(status)
-		local location = Create("TextLabel", {
-			Parent = footer,
-			BackgroundTransparency = 1,
-			Position = UDim2.new(1, -135, 0, 0),
-			Size = UDim2.new(0, 127, 1, 0),
-			Text = "Ln 1, Col 1  |  Luau",
-			TextXAlignment = Enum.TextXAlignment.Right,
-		})
-		Lib.StudioText(location)
-		local function message(text, isError)
-			status.Text = tostring(text)
-			status.TextColor3 = isError and Color3.fromRGB(255, 125, 125) or theme.PlaceholderText
-		end
+
 		codeFrame = Lib.CodeFrame.new()
 		codeFrame.TouchScrollEnabled = true
 		codeFrame.Frame.Parent = content
@@ -1611,7 +1495,7 @@ local function CreateModule()
 		menuButton.Position = UDim2.new(1, -28, 0, 0)
 		Lib.StudioTooltip(menuButton, "Editor commands")
 		if service.UserInputService.TouchEnabled then
-			local header = frame("KeyboardHeader", 0, 34)
+			local header = chrome.Frame("KeyboardHeader", 0, 34)
 			header.BackgroundColor3 = skin.Chrome
 			header.Visible = false
 			keyboardTitle = Create("TextLabel", {
@@ -1812,8 +1696,9 @@ local function CreateModule()
 	return ScriptViewer
 end
 
+local control = table.freeze({ InitDeps = InitDeps, InitAfterMain = InitAfterMain, Main = CreateModule })
 if gethsfuncs then
-	_G.moduleData = { InitDeps = InitDeps, InitAfterMain = InitAfterMain, Main = CreateModule }
+	_G.moduleData = control
 else
-	return { InitDeps = InitDeps, InitAfterMain = InitAfterMain, Main = CreateModule }
+	return control
 end

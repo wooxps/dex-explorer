@@ -10,8 +10,6 @@ end
 ------------------------------ Module ------------------------------
 
 local DropdownHover = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local DropdownSurface = Color3.fromRGB(25, 26, 31)
-local DropdownHighlight = Color3.fromRGB(32, 34, 39)
 
 local function CreateModule()
 	local Module = {}
@@ -24,7 +22,7 @@ local function CreateModule()
 			local row = { Gui = newEntry }
 			local gutter = Instance.new("Frame")
 			gutter.Name = "ReadOnlyHover"
-			gutter.BackgroundColor3 = Color3.fromRGB(53, 55, 65)
+			gutter.BackgroundColor3 = Lib.Palette.Hover
 			gutter.BorderSizePixel = 0
 			gutter.Size = UDim2.new(0, 20, 1, -1)
 			gutter.Visible = false
@@ -44,12 +42,12 @@ local function CreateModule()
 				end
 				if not outline then
 					outline = Instance.new("UIStroke")
-					outline.Color = Color3.fromRGB(40, 41, 49)
+					outline.Color = Lib.Palette.Field
 					outline.BorderStrokePosition = Enum.BorderStrokePosition.Inner
 					outline.Parent = valueFrame
 				end
 				outline.Enabled = true
-				local color = if valueHovered then DropdownHighlight else DropdownSurface
+				local color = if valueHovered then Lib.Palette.Header else Lib.Palette.Surface
 				if animate then
 					hoverTween = service.TweenService:Create(valueFrame, DropdownHover, { BackgroundColor3 = color })
 					hoverTween:Play()
@@ -72,8 +70,8 @@ local function CreateModule()
 				local readOnly = prop and prop.Tags and prop.Tags.ReadOnly
 				gutter.Visible = hovered and not row.Editing and not not readOnly
 				if base and prop and (prop.FontRoot or Apps.PropertyDropdown.Supports(prop)) and not row.Editing and not readOnly then
-					newEntry.BackgroundColor3 = if hovered then Color3.fromRGB(53, 55, 65) else base
-					valueFrame.BackgroundColor3 = Color3.fromRGB(40, 41, 49)
+					newEntry.BackgroundColor3 = if hovered then Lib.Palette.Hover else base
+					valueFrame.BackgroundColor3 = Lib.Palette.Field
 					valueFrame.BackgroundTransparency = if hovered then 0 else 1
 					return
 				end

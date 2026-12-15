@@ -10,7 +10,6 @@ end
 
 ------------------------------ Constants ------------------------------
 
-local Selected = Color3.fromRGB(19, 35, 93)
 local SlideInfo = TweenInfo.new(0.15, Enum.EasingStyle.Linear)
 local FooterHeight = 20
 local MaxRows = 21
@@ -91,7 +90,7 @@ local function CreateMenu(colors: any): any
 		local button = buttons[i]
 		if not button then return end
 		button.BackgroundColor3 = if i ~= Current() then colors.Surface
-			elseif i == selected and rowHeight == 16 then Selected
+			elseif i == selected and rowHeight == 16 then Lib.Palette.DropdownSelection
 			else colors.Outline
 	end
 

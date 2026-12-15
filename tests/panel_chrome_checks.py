@@ -4,22 +4,28 @@ ROOT=Path(__file__).resolve().parents[1]
 from ui_sources import mount, source as ui_source
 lib=ui_source('StudioWindow')
 props=(ROOT/'src/Apps/Properties/Properties.lua').read_text()
-prefix=mount('StudioControls')
+prefix=mount('StudioControls')+mount("PanelTemplates", "PanelTemplates", target="Apps")
 search=props[props.index('\tProperties.InitSearch = function()'):props.index('\n\tProperties.InitEntryStuff')]
-fixture=(ROOT/'tests/roblox_mock.luau').read_text()+"""
+fixture=(ROOT/'tests/roblox_mock.luau').read_text()+prefix+"""
 function methods:IsFocused() return service.UserInputService.Focus==self end
+local panels = Apps.PanelTemplates
+local explorer, properties = panels.Explorer(), panels.Properties()
+assert(explorer.Name=="ExplorerItems" and properties.Name=="Items")
+assert(explorer.List:IsA("ScrollingFrame") and properties.List:IsA("Frame") and properties.ScrollCorner)
+assert(explorer.ToolBar.SearchFrame.SearchBox.PlaceholderText=="Search workspace")
+assert(properties.ToolBar.SearchFrame.SearchBox.PlaceholderText=="Search properties")
+assert(explorer.ToolBar.SearchFrame.UIStroke and not properties.ToolBar.SearchFrame:FindFirstChild("UIStroke"))
+assert(explorer.ToolBar.SearchFrame.Reset~=properties.ToolBar.SearchFrame.Reset)
 local Colors={Outline=Color3.fromRGB(53,55,65),Surface=Color3.fromRGB(25,26,31)}
 local propertyFont=Enum.Font.SourceSans
 local View={ToolbarHeight=25,FilterHeight=21}
-local toolbar=Instance.new("Frame") toolbar.Size=UDim2.fromOffset(340,26)
-local field=Instance.new("Frame",toolbar) field.Name="SearchFrame"
-Instance.new("UICorner",field)
-local box=Instance.new("TextBox",field) box.Name="SearchBox" box.Text=""
-local reset=Instance.new("TextButton",field) reset.Name="Reset"
-local icon=Instance.new("ImageLabel",reset) icon.Name="ImageLabel"
+local toolbar=properties.ToolBar
+toolbar.Size=UDim2.fromOffset(340,26)
+local field=toolbar.SearchFrame
+local box, reset, icon=field.SearchBox, field.Reset, field.Reset.ImageLabel
 local window={IsVisible=function() return true end,OnDeactivate=signal()}
 local Properties={GuiElems={ToolBar=toolbar},InitObjectPicker=function() end,Update=function() end,Refresh=function() end}
-"""+prefix+search+"""
+"""+search+"""
 Properties.InitSearch()
 do
  local native=Main.GetStudioAsset

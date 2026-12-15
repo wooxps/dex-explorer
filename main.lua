@@ -170,6 +170,7 @@ Main = (function()
 		"SelectionGeometryMask",
 		"SelectionRenderer",
 		"WindowLayout",
+		"PanelTemplates",
 		"HighlightLabel",
 		"ExplorerQuickActions",
 		"ModuleReconstruction",
@@ -193,6 +194,7 @@ Main = (function()
 		"PropertyValueEditors",
 		"PropertyValueCell",
 		"PropertySoundPreview",
+		"PropertyTemplates",
 		"PropertyRow",
 		"EditorNewScript",
 		"PreviewCamera",
@@ -209,6 +211,7 @@ Main = (function()
 		"EditorContextMenu",
 		"EditorFolding",
 		"StudioEditorSkin",
+		"EditorChrome",
 		"CodeViewport",
 		"EditorUndoStack",
 		"EditorDocument",
@@ -459,7 +462,7 @@ Main = (function()
 			if EmbeddedModules then
 				control = EmbeddedModules[name]()
 
-				if gethsfuncs then
+				if control == nil and gethsfuncs then
 					control = _G.moduleData
 				end
 
