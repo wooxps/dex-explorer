@@ -1,10 +1,11 @@
 from pathlib import Path
 import subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[1]
-s=(ROOT/'main.lua').read_text();a=s.index('\tlocal function DecodeRMD(');b=s.index('\n\tMain.ShowGui',a)
-source=s[a:b]
-version=s[s.index('\tMain.LocalDepsUpToDate = function('):s.index('\n\tMain.Init = function(')]
-save=s[s.index('\t\tif Main.Elevated and env.writefile and not Main.LocalDepsUpToDate() then'):s.index('\n\t\tintro.SetProgress("Initializing src/Shared/Lib.lua"')]
+s=(ROOT/'main.lua').read_text()
+metadata=(ROOT/'src/Runtime/StudioMetadata.lua').read_text(encoding='utf-8')
+source="local Metadata, Game, RootScript = Main, game, script\n"+metadata[metadata.index('\tlocal function DecodeRMD('):metadata.index('\n\treturn table.freeze(Metadata)')]
+version=s[s.index('\tMain.LocalDepsUpToDate = function('):s.index('\n\tlocal function bindService(')]
+save=s[s.index('\t\tif Main.Elevated and env.writefile and not Main.LocalDepsUpToDate() then'):s.index('\n\t\twhile Main.IsIconAtlasPending()')]
 lib_source=(ROOT/'src/Shared/Lib.lua').read_text(encoding='utf-8')
 parser=lib_source[lib_source.index('Lib.ParseXML ='):lib_source.index('Lib.FastWait =')]
 fixture="""local shared={} local getgenv=function() return shared end

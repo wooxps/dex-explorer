@@ -17,13 +17,28 @@ service.RunService = {RenderStepped=signal()}
 local EmbeddedModules = {}
 Main.AppControls = {}
 """]
-for name in ["Lib", "StudioControls", "StudioIconMap", "StudioWindow", "StudioScrollBar",
+for name in ["SettingsStore", "StudioMetadata", "InputFocus", "StudioIcons", "Launcher", "LauncherTools",
+             "Lib", "StudioControls", "StudioIconMap", "StudioWindow", "StudioScrollBar",
              "StudioCheckbox", "CodeHighlighter", "EditorCodeFrame", "PopupMenu", "WidgetControls",
              "ColorPicker", "BrickColorPicker", "ColorSequenceEditor", "NumberSequenceEditor"]:
     parts.append(f"EmbeddedModules.{name} = function()\n{source(name)}\nend")
 parts.append(entry[entry.index("\tMain.GetInitDeps ="):entry.index("\tMain.LoadModules =")])
+parts.append(entry[entry.index("\tlocal function bindService("):entry.index("\tMain.Init =")])
 parts.append("""
+local asset, icon = Main.GetStudioAsset, Main.GetStudioIcon
+Main.GetStudioAsset, Main.GetStudioIcon, Main.ExportSettings = nil, nil, nil
+bindService("SettingsStore")
+Main.LoadSettings()
+assert(Settings.Theme.StudioSelection and Settings.Explorer and Settings.Properties)
+bindService("InputFocus")
+bindService("StudioIcons")
+assert(Main.GetStudioIcon == Apps.StudioIcons.GetStudioIcon)
+Main.GetStudioAsset, Main.GetStudioIcon = asset, icon
 local api = Main.LoadModule("Lib")
+bindService("StudioMetadata")
+Main.LoadModule("LauncherTools")
+bindService("Launcher")
+assert(Main.CreateApp == Apps.Launcher.CreateApp and type(Main.FetchAPI) == "function")
 assert(api == Lib and Apps.Lib == Lib)
 assert(Lib.Window == Apps.StudioWindow and Lib.Checkbox == Apps.StudioCheckbox)
 assert(Lib.StudioButton == Apps.StudioControls.StudioButton)

@@ -3,7 +3,7 @@ import subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[1]
 from ui_sources import mount, source as ui_source
 lib=ui_source('StudioWindow')
-loader=(ROOT/'main.lua').read_text(encoding='utf-8')
+loader=(ROOT/'src/Runtime/StudioMetadata.lua').read_text(encoding='utf-8')
 visibility=(ROOT/'src/Apps/Properties/Util/PropertyVisibility.lua').read_text(encoding='utf-8')
 schema=(ROOT/'src/Apps/Properties/Util/PropertySchema.lua').read_text(encoding='utf-8')
 props=(ROOT/'src/Apps/Properties/Properties.lua').read_text()
@@ -432,7 +432,7 @@ local inputSelection, inputProp
 local Explorer = {Selection={List={}}}
 local viewList = {}
 local props, indexableProps, autoUpdateObjs = {}, {}, {}
-""" + loader[loader.index('\t\tlocal categoryOrderMap = {'):loader.index('\n\t\tfor _, class in pairs(api.Classes)',loader.index('\t\tlocal categoryOrderMap = {'))] + r"""
+""" + loader[loader.index('\t\tlocal categoryOrderMap = {'):loader.index('\n\t\tfor _, class in api.Classes',loader.index('\t\tlocal categoryOrderMap = {'))] + r"""
 local categoryOrder=categoryOrderMap
 local API = {Classes={}}
 for _, entry in {{"Instance"}, {"BasePart","Instance"}, {"Part","BasePart"}, {"MeshPart","BasePart"}, {"Folder","Instance"}} do

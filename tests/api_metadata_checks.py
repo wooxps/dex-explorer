@@ -6,8 +6,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--luau', required=True)
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
-source = (root / 'main.lua').read_text(encoding='utf-8')
-start = source.index('\tMain.FetchAPI = function(')
+source = (root / 'src/Runtime/StudioMetadata.lua').read_text(encoding='utf-8')
+start = source.index('\tMetadata.FetchAPI = function(')
 end = source.index('\n\t\tlocal classes, enums = {}, {}', start)
 driver = '''
 local Main, Lib, service, game, script, task, require
@@ -33,6 +33,7 @@ local function run(cached, responses, elevated, upToDate)
     script = {FindFirstChild=function() return true end, API={}}
     require = function() return cached end
     task = {spawn=function() end}
+    local Metadata, Game, RootScript = Main, game, script
     INSTALL
     local ok, result = pcall(Main.FetchAPI, nil, nil, nil, function(message) progress[#progress+1] = message end)
     return ok, result, calls, Main, progress

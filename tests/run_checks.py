@@ -462,7 +462,11 @@ parts += ['do\n', (root / 'tests/main_menu.spec.luau').read_text(),
           'local pluginManagerControl=(function()\n'+module_file('PluginManager').read_text(encoding='utf-8')+'\nend)()\n',
           'local pluginUIControl=(function()\n'+module_file('BridgeUI').read_text(encoding='utf-8')+'\nend)()\n',
           (root / 'tests/plugins.spec.luau').read_text(encoding='utf-8'),
-          main_source[main_source.index('\tlocal menuTools ='):main_source.index('\tMain.StudioAssets =')], """
+          "local launcherApps = setmetatable({Explorer=Explorer,Properties=Properties,ScriptViewer=ScriptViewer,Console=Console,SaveInstance=SaveInstance,ModelViewer=ModelViewer},{__index=Apps})\n",
+          "local launcherDeps={Main=Main,Apps=launcherApps,Lib=Lib,service=service,Settings=Settings,createSimple=Create,env={},OldGame=game}\n",
+          "local tools=(function()\n", ui_source("LauncherTools"), "end)() tools.InitDeps(launcherDeps) launcherApps.LauncherTools=tools.Main()\n",
+          "local launcher=(function()\n", ui_source("Launcher"), "end)() launcher.InitDeps(launcherDeps) for name,fn in launcher.Main() do Main[name]=fn end\n",
+          """
 Main.Version="2.2 · Studio UI"
 Settings.Explorer.HighlightFields={Name=true,Class=true,Position=false,Size=false,Material=false}
 Main.CreateMainGui()
@@ -608,10 +612,13 @@ do
  assert(launcher.Text=="Dex" and launcher.DexIcon.Image=="")
  local buttons=launcher.MainFrame.BottomFrame
  assert(buttons.Undo.Icon.Image=="legacy://Undo" and buttons.Redo.Icon.Image=="legacy://Redo")
- for name in menuTools do
+ local toolCount=0
+ for name in Main.MenuApps do
+  toolCount+=1
   local button=Main.AppsContainer[name].Main
   assert(button.Icon.Image:match("^legacy://") or #button.Text>0,"missing fallback for "..name)
  end
+ assert(toolCount==15, "all built-in tools must remain available without image APIs")
  Main.GetStudioAsset,Main.LargeIcons,Main.MiscIcons=native,large,misc
 end
 instMT.__index=originalIndex
@@ -620,25 +627,24 @@ end
 """]
 main_source=(root / 'main.lua').read_text(encoding='utf-8')
 parts += ['do\nlocal writes,handles=0,0\nlocal disk={}\nlocal env={makefolder=function() end,isfile=function(p) return disk[p]~=nil end,writefile=function(p,d) disk[p]=d writes+=1 end,getcustomasset=function(p) handles+=1 return "asset://"..p end}\nlocal StudioAssetData={version="fixture",files={used="png",other="png2",unused="png3"}}\nlocal securedGui,cleanup\nlocal ColorSequence={new=function(a,b) return {a,b} end}\nlocal ColorSequenceKeypoint={new=function(a,b) return {a,b} end}\nlocal NumberSequence={new=function(a) return a end}\nlocal NumberSequenceKeypoint={new=function(a,b) return {a,b} end}\nlocal Main={DisplayOrders={Menu=10},SecureGui=function(gui) securedGui=gui end,AddCleanup=function(fn) cleanup=fn end}\n',
- main_source[main_source.index('\tMain.StudioAssets = {}'):main_source.index('\n\tMain.SetupFilesystem')],
+ 'local icons=(function()\n'+ui_source('StudioIcons')+'\nend)()\nicons.InitDeps({Main=Main,service=service,env=env,StudioAssetData=StudioAssetData}) for k,v in icons.Main() do Main[k]=v end\n',
  'local splashControl=(function()\n'+module_file('LoadingSplash').read_text(encoding='utf-8')+'\nend)()\nsplashControl.InitDeps({Main=Main,Settings=Settings,service={},createSimple=createSimple})\nlocal splash=splashControl.Main()\nMain.LoadModule=function(name) assert(name=="LoadingSplash") return splash end\n',
- main_source[main_source.index('\tMain.CreateIntro = function'):main_source.index('\n\tMain.CreateApp')],
+ main_source[main_source.index('\tMain.CreateIntro = function'):main_source.index('\n\tMain.SetupFilesystem')],
  'Main.SetupStudioAssets()\nassert(writes==0 and handles==0,"asset setup does no eager file or handle work")\nassert(Main.GetStudioAsset("used"))\nassert(Main.GetStudioAsset("used"))\nassert(writes==1 and handles==1,"requested asset materializes once")\nMain.GetStudioAsset("other")\nassert(writes==2 and handles==2,"unused assets remain untouched")\nlocal status=Main.CreateIntro("Loading")\nlocal card=securedGui.Status\nassert(card.AnchorPoint.X==.5 and card.AnchorPoint.Y==.5 and card.Position==UDim2.fromScale(.5,.5),"splash is centered")\nlocal constraint=card:FindFirstChildOfClass("UISizeConstraint")\nassert(constraint.MaxSize.X==488 and constraint.MaxSize.Y==280 and card.Size.X.Scale==1 and card.Size.X.Offset==-32,"compact card fits narrow screens")\nassert(card.Brand.Reveal.LogoFallback and card.Message.Text=="Loading","branding fallback works without asset APIs")\nstatus.SetProgress("Loading tools",.75)\nassert(card.Message.Text=="Loading tools" and card.Percent.Text=="75%" and card.Progress.Fill.Size.X.Scale==.75,"real stages update progress")\nstatus.SetProgress(nil,.2) status.SetProgress(nil,0/0) status.SetProgress(nil,math.huge)\nassert(card.Percent.Text=="75%","invalid or older values cannot reverse progress")\nstatus.SetProgress("Ready",2)\nassert(card.Percent.Text=="100%" and card.Progress.Fill.Size.X.Scale==1,"progress is clamped")\nstatus.Close() status.Close() status.SetProgress("Late",0)\nassert(securedGui.Destroyed and card.Message.Text=="Ready","close is idempotent and late updates are ignored")\nStudioAssetData.files["branding/dex/toolbar-white-v1"]="logo"\nlocal again=Main.CreateIntro("Loading")\nassert(securedGui.Status.Brand.Reveal.Logo and not securedGui.Status.Brand.Reveal:FindFirstChild("LogoFallback"),"existing Dex mark is used when available")\ncleanup() again.Close()\nassert(securedGui.Destroyed,"shutdown owns splash cleanup")\nprint("PASS: lazy assets, centered compact splash, branding fallback, real bounded progress and close/shutdown cleanup")\nend']
 parts += ['do\nlocal function CreateAssetLoader(env, StudioAssetData, warn)\nlocal Main = {}\n',
-          main_source[main_source.index('\tMain.StudioAssets = {}'):main_source.index('\n\tMain.SetupFilesystem')],
+          'local icons=(function()\n'+ui_source('StudioIcons')+'\nend)()\nicons.InitDeps({Main=Main,service=service,env=env,StudioAssetData=StudioAssetData}) for k,v in icons.Main() do Main[k]=v end\n',
           'Main.SetupStudioAssets()\nreturn Main.GetStudioAsset\nend\n',
           (root/'tests/studio_assets.spec.luau').read_text(encoding='utf-8'), 'end']
 parts += ['do\n(function()\nlocal Vector2 = {new=function(x,y) return vector.create(x,y,0) end, zero=vector.zero}\n',
-          main_source[main_source.index('type StudioIcon ='):main_source.index('Main = (function()')],
+          main_source[main_source.index('local function IconProps('):main_source.index('Main = (function()')],
           'local sheet = (function()\n', module_file('StudioIconAtlas').read_text(encoding='utf-8'), 'end)().Main()\n',
           'local function LoadIcons(provider)\nlocal task={spawn=function(fn) fn() end}\nlocal service={ContentProvider=provider}\nlocal Main={LoadModule=function() return sheet end, GetStudioAsset=function(key) return "local://"..key end}\n',
-          main_source[main_source.index('\tlocal iconAtlas'):main_source.index('\n\tMain.SetupFilesystem')],
-          'StartIconAtlas()\nassert(not loadingAtlas)\nreturn Main.GetStudioIcon\nend\n',
+          'local icons=(function()\n'+ui_source('StudioIcons')+'\nend)() icons.InitDeps({Main=Main, service=service}) local api=icons.Main()',
+          'api.StartIconAtlas()\nassert(not api.IsIconAtlasPending())\nreturn api.GetStudioIcon\nend\n',
           (root/'tests/studio_icon_atlas.spec.luau').read_text(encoding='utf-8'), 'end)()\nend']
 parts += [r'''
 do
 local Main = {}
-local DefaultSettings = { StudioThemeVersion = 4, Properties = { _Recurse = true, ShowAttributes = true } }
 local Settings = { StudioThemeVersion = 4, Properties = { ShowAttributes = true } }
 local legacy = "DexSettings.json"
 local current = "dex-explorer/settings.json"
@@ -651,11 +657,9 @@ local env = {
     readfile = function(path) assert(path == current) return files[path] end,
     writefile = function(path, value) assert(path == current) files[path] = value end,
 }
-local function deserialize(value) return value end
-local function copySettings(value) return table.clone(value) end
 Main.ExportSettings = function() return "new settings" end
 ''',
- main_source[main_source.index('\tlocal settingsPath = '):main_source.index('\n\tMain.FetchAPI = function')],
+ 'local store=(function()\n'+ui_source('SettingsStore')+'\nend)() store.InitDeps({Main=Main,Settings=Settings,service=service,env=env}) for key,fn in store.Main() do if key~="ExportSettings" then Main[key]=fn end end',
  r'''
 Main.LoadSettings()
 assert(Settings.Properties.ShowAttributes and files[legacy] == "legacy settings")

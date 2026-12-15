@@ -2,6 +2,7 @@ from pathlib import Path
 import subprocess,tempfile
 root=Path(__file__).resolve().parents[1]
 source=(root/'main.lua').read_text()
+focus=(root/'src/Runtime/InputFocus.lua').read_text(encoding='utf-8')
 code=(root/'tests/roblox_mock.luau').read_text()+r'''
 Main.InternalGuis={} Main.FocusIgnoredGuis={}
 local cleanups={}
@@ -16,7 +17,8 @@ local hidden=Instance.new("Frame",gui) hidden.Visible=false
 local child=Instance.new("TextButton",hidden) child.Size=UDim2.fromOffset(100,100)
 local calls=0 local getDescendants=methods.GetDescendants
 methods.GetDescendants=function(self) calls+=1 return getDescendants(self) end
-'''+source[source.index('\tMain.IsDexGuiObject ='):source.index('\n\tlocal function unbindGameInputLock')]+r'''
+local Input = Main
+'''+focus[focus.index('\tInput.IsDexGuiObject ='):focus.index('\n\tlocal function unbindGameInputLock')]+r'''
 assert(Main.IsPointInDexUI(110,110))
 local baseline=calls
 for i=1,1000 do assert(not Main.IsPointInDexUI(500,500)) end

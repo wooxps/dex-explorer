@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "6cfe6e6f57f2ad8a7830",
+  "release": "35bb0d6fecd15c0611e8",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -94,6 +94,8 @@
     "InputMacros": "src/Apps/InputMacros/InputMacros.lua",
     "MacroEngine": "src/Apps/InputMacros/MacroEngine.lua",
     "MacroStore": "src/Apps/InputMacros/MacroStore.lua",
+    "Launcher": "src/Apps/Launcher/Launcher.lua",
+    "LauncherTools": "src/Apps/Launcher/LauncherTools.lua",
     "PreviewCamera": "src/Apps/ModelViewer/Components/PreviewCamera.lua",
     "PreviewScene": "src/Apps/ModelViewer/Components/PreviewScene.lua",
     "ModelViewer": "src/Apps/ModelViewer/ModelViewer.lua",
@@ -174,6 +176,10 @@
     "TransformTools": "src/Apps/TransformTools/TransformTools.lua",
     "EditorParserCore": "src/Packages/LuauParser/EditorParserCore.lua",
     "EditorRegex": "src/Packages/Regex/EditorRegex.lua",
+    "InputFocus": "src/Runtime/InputFocus.lua",
+    "SettingsStore": "src/Runtime/SettingsStore.lua",
+    "StudioIcons": "src/Runtime/StudioIcons.lua",
+    "StudioMetadata": "src/Runtime/StudioMetadata.lua",
     "AntiAFK": "src/Shared/AntiAFK.lua",
     "CodeHighlighter": "src/Shared/CodeHighlighter.lua",
     "EditorBuffer": "src/Shared/EditorBuffer.lua",
@@ -648,6 +654,16 @@
       "checksum": 1232623081,
       "sha256": "dd2c7ad6027a2793f7af8e7b1de47cc50966d1b5ee27bfc5120fa045458f23da"
     },
+    "src/Apps/Launcher/Launcher.lua": {
+      "bytes": 35607,
+      "checksum": 1290632587,
+      "sha256": "f645da3821aace835fc70b8786b4d5840b4c3c3cb42cbbdf3a8973808d638494"
+    },
+    "src/Apps/Launcher/LauncherTools.lua": {
+      "bytes": 12275,
+      "checksum": 988070531,
+      "sha256": "12d5c3ea01687eb2cbfcf7163ce27267f0549cb1584802f0f7bea0a312de0208"
+    },
     "src/Apps/ModelViewer/Components/PreviewCamera.lua": {
       "bytes": 3024,
       "checksum": 1422354042,
@@ -1048,6 +1064,26 @@
       "checksum": 3216430028,
       "sha256": "e070cfe3aaf4f958d63947564dce912863985f00b0c7ee6578ec3ed7bf5ded02"
     },
+    "src/Runtime/InputFocus.lua": {
+      "bytes": 11544,
+      "checksum": 3646246434,
+      "sha256": "31eb6085ffecec5a3271dc836425124af2818cfabd6a4581d8a406d7c328e8f2"
+    },
+    "src/Runtime/SettingsStore.lua": {
+      "bytes": 7673,
+      "checksum": 2613037750,
+      "sha256": "23c8f0aafcf51f7645843fff8be4faf9712b5c3ab9edc23cfa9234fbce731b7a"
+    },
+    "src/Runtime/StudioIcons.lua": {
+      "bytes": 5786,
+      "checksum": 1011442852,
+      "sha256": "edb30bdf24f0b881a0ecf60b5dbfa476fe96fcafbbb9f5588b979f8d2274c2c5"
+    },
+    "src/Runtime/StudioMetadata.lua": {
+      "bytes": 10909,
+      "checksum": 850387163,
+      "sha256": "1b052dbf25c9b9ef6cc4dcb250611a73e324d3ab44a359a33afa5cc9153715c6"
+    },
     "src/Shared/AntiAFK.lua": {
       "bytes": 1989,
       "checksum": 3743901383,
@@ -1274,9 +1310,9 @@
       "sha256": "403ef993a4be8ed8c91cb5e06c8ede1aa38fceb9f6532a3c830abf086b0961a0"
     },
     "main.lua": {
-      "bytes": 107197,
-      "checksum": 1836085167,
-      "sha256": "bb6bf6dc75d7f844729c3964feea6fd00e5a5dd4bdbd0c9b99e28fae543e05de"
+      "bytes": 27616,
+      "checksum": 1873461614,
+      "sha256": "ff613aefdd54a3ad17f7c52aa1a2ff2f4685d81b8549d1d9fba9ba0119a77165"
     },
     "studio_assets.lua": {
       "bytes": 1162246,
