@@ -1,10 +1,12 @@
 --!strict
 
 local Apps, Main, Lib, Settings, service
+local Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
+	Create = d.createSimple
 	Apps, Main, Lib, Settings, service = d.Apps, d.Main, d.Lib, d.Settings, d.service
 end
 ------------------------------ Module ------------------------------
@@ -14,14 +16,7 @@ local function CreateModule()
 	function Tabs.Create(host, window, callbacks)
 		local skin = Apps.StudioEditorSkin
 		local hit = Apps.EditorHitTest
-		local function node(class, props)
-			local obj = Instance.new(class)
-			for k, v in pairs(props) do
-				obj[k] = v
-			end
-			return obj
-		end
-		local scroll = node("ScrollingFrame", {
+		local scroll = Create("ScrollingFrame", {
 			Name = "DocumentTabs",
 			Parent = host,
 			Active = true,
@@ -146,8 +141,8 @@ local function CreateModule()
 		end
 		local function make(doc)
 			local root =
-				node("Frame", { Name = "DocumentTab", Parent = scroll, BorderSizePixel = 0, ClipsDescendants = true })
-			local select = node("TextButton", {
+				Create("Frame", { Name = "DocumentTab", Parent = scroll, BorderSizePixel = 0, ClipsDescendants = true })
+			local select = Create("TextButton", {
 				Name = "Select",
 				Parent = root,
 				Text = "",
@@ -156,7 +151,7 @@ local function CreateModule()
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, -22, 1, 0),
 			})
-			local icon = node("ImageLabel", {
+			local icon = Create("ImageLabel", {
 				Name = "ScriptIcon",
 				Parent = select,
 				BackgroundTransparency = 1,
@@ -164,7 +159,7 @@ local function CreateModule()
 				Size = UDim2.fromOffset(16, 16),
 				ScaleType = Enum.ScaleType.Fit,
 			})
-			local label = node("TextLabel", {
+			local label = Create("TextLabel", {
 				Name = "Title",
 				Parent = select,
 				BackgroundTransparency = 1,
@@ -176,7 +171,7 @@ local function CreateModule()
 				TextWrapped = false,
 			})
 			Lib.StudioText(label)
-			local dirty = node("Frame", {
+			local dirty = Create("Frame", {
 				Name = "Modified",
 				Parent = root,
 				BorderSizePixel = 0,
@@ -184,8 +179,8 @@ local function CreateModule()
 				Size = UDim2.fromOffset(metrics.Modified, metrics.Modified),
 				Visible = false,
 			})
-			node("UICorner", { Parent = dirty, CornerRadius = UDim.new(0.5, 0) })
-			local close = node("TextButton", {
+			Create("UICorner", { Parent = dirty, CornerRadius = UDim.new(0.5, 0) })
+			local close = Create("TextButton", {
 				Name = "Close",
 				Parent = root,
 				Text = "×",
@@ -197,7 +192,7 @@ local function CreateModule()
 			})
 			Lib.StudioText(close)
 			Lib.SetNativeIcon(close, "nav/close", 14)
-			node("Frame", {
+			Create("Frame", {
 				Name = "Divider",
 				Parent = root,
 				BorderSizePixel = 0,

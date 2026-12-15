@@ -1,11 +1,13 @@
 --!strict
 
-local Main, Lib, Apps, Settings, service, createSimple
+local Main, Lib, Apps, Settings, service
+local Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
-	Main, Lib, Apps, Settings, service, createSimple = d.Main, d.Lib, d.Apps, d.Settings, d.service, d.createSimple
+	Create = d.createSimple
+	Main, Lib, Apps, Settings, service = d.Main, d.Lib, d.Apps, d.Settings, d.service
 end
 ------------------------------ Module ------------------------------
 
@@ -62,10 +64,7 @@ local function CreateModule()
 		end
 		local state = { Groups = {}, MatchCount = 0 }
 		local paint, layout, search, list
-		local function make(class, props)
-			return createSimple(class, props)
-		end
-		local root = make("Frame", {
+		local root = Create("Frame", {
 			Name = "FindAll",
 			Parent = parent,
 			Visible = false,
@@ -75,7 +74,7 @@ local function CreateModule()
 		})
 		view.Frame = root
 		local function label(p, text, x, y, w, h)
-			local item = make("TextLabel", {
+			local item = Create("TextLabel", {
 				Parent = p,
 				Text = text,
 				Position = UDim2.fromOffset(x, y),
@@ -90,7 +89,7 @@ local function CreateModule()
 			return item
 		end
 		local function button(p, text, tip, icon, fn)
-			local b = make("TextButton", {
+			local b = Create("TextButton", {
 				Parent = p,
 				Text = text,
 				Size = UDim2.fromOffset(28, 28),
@@ -107,7 +106,7 @@ local function CreateModule()
 					or Main.GetStudioIcon and Main.GetStudioIcon(icon)
 				if image then
 					b.Text = ""
-					make("ImageLabel", {
+					Create("ImageLabel", {
 						Parent = b,
 						BackgroundTransparency = 1,
 						Image = image,
@@ -132,7 +131,7 @@ local function CreateModule()
 			return b
 		end
 		local function input(placeholder)
-			local field = make("TextBox", {
+			local field = Create("TextBox", {
 				Parent = root,
 				Text = "",
 				PlaceholderText = placeholder,
@@ -148,9 +147,9 @@ local function CreateModule()
 			field.PlaceholderColor3 = muted
 			field.BackgroundColor3 = inputFill
 			field.BackgroundTransparency = inputAlpha
-			make("UICorner", { Parent = field, CornerRadius = UDim.new(0, 6) })
-			make("UIPadding", { Parent = field, PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) })
-			local stroke = make("UIStroke", {
+			Create("UICorner", { Parent = field, CornerRadius = UDim.new(0, 6) })
+			Create("UIPadding", { Parent = field, PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) })
+			local stroke = Create("UIStroke", {
 				Parent = field,
 				Color = outline,
 				Transparency = outlineAlpha,
@@ -180,7 +179,7 @@ local function CreateModule()
 		view.Find = find
 		view.Replace = replacement
 		view.Filter = filter
-		make("ImageLabel", {
+		Create("ImageLabel", {
 			Parent = root,
 			BackgroundTransparency = 1,
 			Image = asset("FindBarSearchIcon") or "",
@@ -292,7 +291,7 @@ local function CreateModule()
 		end)
 		settingsButton:SetAttribute("RestTransparency", inputAlpha)
 		settingsButton.BackgroundTransparency = inputAlpha
-		make("UICorner", { Parent = settingsButton, CornerRadius = UDim.new(0, 6) })
+		Create("UICorner", { Parent = settingsButton, CornerRadius = UDim.new(0, 6) })
 		local options = {}
 		for i, data in ipairs({
 			{ "MatchCase", "Aa", "Match case", "MatchCase" },
@@ -459,7 +458,7 @@ local function CreateModule()
 			end
 		end)
 		replaceAll.Size = UDim2.fromOffset(86, 28)
-		confirmation = make("Frame", {
+		confirmation = Create("Frame", {
 			Name = "ReplaceAllConfirmation",
 			Parent = root,
 			Visible = false,
@@ -489,7 +488,7 @@ local function CreateModule()
 		end)
 		no.Size = UDim2.fromOffset(42, 28)
 		no.Position = UDim2.new(1, -46, 0, 0)
-		list = make("ScrollingFrame", {
+		list = Create("ScrollingFrame", {
 			Parent = root,
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
@@ -550,19 +549,19 @@ local function CreateModule()
 					b.TextXAlignment = Enum.TextXAlignment.Left
 					b.RichText = true
 					b.TextTruncate = Enum.TextTruncate.AtEnd
-					local arrow = make("ImageLabel", {
+					local arrow = Create("ImageLabel", {
 						Parent = b,
 						BackgroundTransparency = 1,
 						Position = UDim2.fromOffset(4, 6),
 						Size = UDim2.fromOffset(12, 12),
 					})
-					local icon = make("ImageLabel", {
+					local icon = Create("ImageLabel", {
 						Parent = b,
 						BackgroundTransparency = 1,
 						Position = UDim2.fromOffset(20, 4),
 						Size = UDim2.fromOffset(16, 16),
 					})
-					local pill = make("TextLabel", {
+					local pill = Create("TextLabel", {
 						Parent = b,
 						BackgroundColor3 = shift300,
 						BackgroundTransparency = 0.88,
@@ -573,7 +572,7 @@ local function CreateModule()
 						TextSize = 12,
 						Font = Enum.Font.BuilderSans,
 					})
-					make("UICorner", { Parent = pill, CornerRadius = UDim.new(0, 9) })
+					Create("UICorner", { Parent = pill, CornerRadius = UDim.new(0, 9) })
 					local rowText = label(b, "", 0, 0, 0, 24)
 					rowText.RichText = true
 					rowText.TextSize = 14

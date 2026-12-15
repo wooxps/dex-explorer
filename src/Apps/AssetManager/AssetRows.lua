@@ -1,10 +1,12 @@
 --!strict
 
 local Main, Lib, Settings
+local Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
+	Create = d.createSimple
 	Main, Lib, Settings = d.Main, d.Lib, d.Settings
 end
 ------------------------------ Types ------------------------------
@@ -28,13 +30,6 @@ local function CreateModule()
 		local items, pool, bindings = {}, {}, setmetatable({}, { __mode = "k" })
 		local grid = false
 		local tileSize = 96
-		local function node(class, props)
-			local item = Instance.new(class)
-			for key, value in pairs(props) do
-				item[key] = value
-			end
-			return item
-		end
 		local lastWidth, lastHeight, lastFirst, lastCount, lastCanvasHeight
 		local function Dimensions(width: number): (number, number)
 			if not grid then return 1, 30 end
@@ -71,18 +66,18 @@ local function CreateModule()
 			for slot = 1, count do
 				local button = pool[slot]
 				if not button then
-					button = node("TextButton", {
+					button = Create("TextButton", {
 						Parent = list,
 						Text = "",
 						BackgroundTransparency = 1,
 						BorderSizePixel = 0,
 						AutoButtonColor = false,
 					})
-					node(
+					Create(
 						"ImageLabel",
 						{ Name = "Icon", Parent = button, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit }
 					)
-					node("TextLabel", {
+					Create("TextLabel", {
 						Name = "Caption",
 						Parent = button,
 						Text = "",
@@ -93,7 +88,7 @@ local function CreateModule()
 						TextColor3 = Settings.Theme.Text,
 						BackgroundTransparency = 1,
 					})
-					node("TextLabel", {
+					Create("TextLabel", {
 						Name = "Meta",
 						Parent = button,
 						Text = "",

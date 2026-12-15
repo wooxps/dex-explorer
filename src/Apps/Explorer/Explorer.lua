@@ -4,7 +4,7 @@
 
 local Main, Lib, Apps, Settings
 local Explorer, Properties, ScriptViewer, ModelViewer, Notebook
-local API, RMD, env, service, plr, create, createSimple
+local API, RMD, env, service, plr, Create
 
 ------------------------------ Initialization ------------------------------
 
@@ -19,8 +19,7 @@ local function InitDeps(data)
 	env = data.env
 	service = data.service
 	plr = data.plr
-	create = data.create
-	createSimple = data.createSimple
+	Create = data.createSimple
 end
 
 local function InitAfterMain()
@@ -666,7 +665,7 @@ local function CreateModule()
 
 		local native = container:FindFirstChild("StudioClassIcon")
 		if not native then
-			native = createSimple("ImageLabel", {
+			native = Create("ImageLabel", {
 				Name = "StudioClassIcon",
 				Parent = container,
 				BackgroundTransparency = 1,
@@ -6568,135 +6567,114 @@ return search]==]
 		nilNode.Obj.Name = "Nil Instances"
 		nilNode.Locked = true
 
-		local explorerItems = create({
-			{ 1, "Folder", { Name = "ExplorerItems" } },
-			{
-				2,
-				"Frame",
-				{
-					BackgroundColor3 = Color3.new(0.20392157137394, 0.20392157137394, 0.20392157137394),
-					BorderSizePixel = 0,
-					Name = "ToolBar",
-					Parent = { 1 },
-					Size = UDim2.new(1, 0, 0, 22),
-				},
-			},
-			{
-				3,
-				"Frame",
-				{
-					BackgroundColor3 = Color3.new(0.14901961386204, 0.14901961386204, 0.14901961386204),
-					BorderColor3 = Color3.new(0.1176470592618, 0.1176470592618, 0.1176470592618),
-					BorderSizePixel = 0,
-					Name = "SearchFrame",
-					Parent = { 2 },
-					Position = UDim2.new(0, 3, 0, 1),
-					Size = UDim2.new(1, -6, 0, 18),
-				},
-			},
-			{
-				4,
-				"TextBox",
-				{
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 1,
-					ClearTextOnFocus = false,
-					Font = 3,
-					Name = "SearchBox",
-					Parent = { 3 },
-					PlaceholderColor3 = Color3.new(0.39215689897537, 0.39215689897537, 0.39215689897537),
-					PlaceholderText = "Search workspace",
-					Position = UDim2.new(0, 4, 0, 0),
-					Size = UDim2.new(1, -24, 0, 18),
-					Text = "",
-					TextColor3 = Color3.new(1, 1, 1),
-					TextSize = 14,
-					TextXAlignment = 0,
-				},
-			},
-			{ 5, "UICorner", { CornerRadius = UDim.new(0, 2), Parent = { 3 } } },
-			{ 6, "UIStroke", { Thickness = 1.4, Parent = { 3 }, Color = Color3.fromRGB(42, 42, 42) } },
-			{
-				7,
-				"TextButton",
-				{
-					AutoButtonColor = false,
-					BackgroundColor3 = Color3.new(0.12549020349979, 0.12549020349979, 0.12549020349979),
-					BackgroundTransparency = 1,
-					BorderSizePixel = 0,
-					Font = 3,
-					Name = "Reset",
-					Parent = { 3 },
-					Position = UDim2.new(1, -17, 0, 1),
-					Size = UDim2.new(0, 16, 0, 16),
-					Text = "",
-					TextColor3 = Color3.new(1, 1, 1),
-					TextSize = 14,
-				},
-			},
-			{
-				8,
-				"ImageLabel",
-				{
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 1,
-					Image = "rbxassetid://5034718129",
-					ImageColor3 = Color3.new(0.39215686917305, 0.39215686917305, 0.39215686917305),
-					Parent = { 7 },
-					Size = UDim2.new(0, 16, 0, 16),
-				},
-			},
-			{
-				9,
-				"TextButton",
-				{
-					AutoButtonColor = false,
-					BackgroundColor3 = Color3.new(0.12549020349979, 0.12549020349979, 0.12549020349979),
-					BackgroundTransparency = 1,
-					BorderSizePixel = 0,
-					Font = 3,
-					Name = "Refresh",
-					Parent = { 2 },
-					Position = UDim2.new(1, -20, 0, 1),
-					Size = UDim2.new(0, 18, 0, 18),
-					Text = "",
-					TextColor3 = Color3.new(1, 1, 1),
-					TextSize = 14,
-					Visible = false,
-				},
-			},
-			{
-				10,
-				"ImageLabel",
-				{
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 1,
-					Image = "rbxassetid://5642310344",
-					Parent = { 9 },
-					Position = UDim2.new(0, 3, 0, 3),
-					Size = UDim2.new(0, 12, 0, 12),
-				},
-			},
-			{
-				12,
-				"ScrollingFrame",
-				{
-					CanvasPosition = Vector2.new(0, 0),
-					CanvasSize = UDim2.fromOffset(0, 0),
-					BorderSizePixel = 0,
-					ScrollBarThickness = 6,
-					VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
-					ScrollBarImageColor3 = Settings.Theme.ExplorerScrollBar or Color3.fromRGB(116, 116, 118),
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 1,
-					ClipsDescendants = true,
-					Name = "List",
-					Parent = { 1 },
-					Position = UDim2.new(0, 0, 0, 23),
-					Size = UDim2.new(1, 0, 1, -23),
-				},
-			},
-		})
+		local function buildExplorerPanel(): Folder
+			local explorerItems = Create("Folder", {
+				Name = "ExplorerItems",
+			})
+			local toolBar = Create("Frame", {
+				Name = "ToolBar",
+				Parent = explorerItems,
+				BackgroundColor3 = Color3.fromRGB(52, 52, 52),
+				BorderSizePixel = 0,
+				Size = UDim2.new(1, 0, 0, 22),
+			})
+			local searchFrame = Create("Frame", {
+				Name = "SearchFrame",
+				Parent = toolBar,
+				BackgroundColor3 = Color3.fromRGB(38, 38, 38),
+				BorderColor3 = Color3.fromRGB(30, 30, 30),
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(3, 1),
+				Size = UDim2.new(1, -6, 0, 18),
+			})
+			Create("TextBox", {
+				Name = "SearchBox",
+				Parent = searchFrame,
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				ClearTextOnFocus = false,
+				Font = Enum.Font.BuilderSans,
+				PlaceholderColor3 = Color3.fromRGB(100, 100, 100),
+				PlaceholderText = "Search workspace",
+				Position = UDim2.fromOffset(4, 0),
+				Size = UDim2.new(1, -24, 0, 18),
+				Text = "",
+				TextColor3 = Color3.fromRGB(255, 255, 255),
+				TextSize = 14,
+				TextXAlignment = Enum.TextXAlignment.Left,
+			})
+			Create("UICorner", {
+				Parent = searchFrame,
+				CornerRadius = UDim.new(0, 2),
+			})
+			Create("UIStroke", {
+				Parent = searchFrame,
+				Thickness = 1.4,
+				Color = Color3.fromRGB(42, 42, 42),
+			})
+			local reset = Create("TextButton", {
+				Name = "Reset",
+				Parent = searchFrame,
+				AutoButtonColor = false,
+				BackgroundColor3 = Color3.fromRGB(32, 32, 32),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Font = Enum.Font.BuilderSans,
+				Position = UDim2.new(1, -17, 0, 1),
+				Size = UDim2.fromOffset(16, 16),
+				Text = "",
+				TextColor3 = Color3.fromRGB(255, 255, 255),
+				TextSize = 14,
+			})
+			Create("ImageLabel", {
+				Parent = reset,
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				Image = "rbxassetid://5034718129",
+				ImageColor3 = Color3.fromRGB(100, 100, 100),
+				Size = UDim2.fromOffset(16, 16),
+			})
+			local refresh = Create("TextButton", {
+				Name = "Refresh",
+				Parent = toolBar,
+				AutoButtonColor = false,
+				BackgroundColor3 = Color3.fromRGB(32, 32, 32),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Font = Enum.Font.BuilderSans,
+				Position = UDim2.new(1, -20, 0, 1),
+				Size = UDim2.fromOffset(18, 18),
+				Text = "",
+				TextColor3 = Color3.fromRGB(255, 255, 255),
+				TextSize = 14,
+				Visible = false,
+			})
+			Create("ImageLabel", {
+				Parent = refresh,
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				Image = "rbxassetid://5642310344",
+				Position = UDim2.fromOffset(3, 3),
+				Size = UDim2.fromOffset(12, 12),
+			})
+			Create("ScrollingFrame", {
+				Name = "List",
+				Parent = explorerItems,
+				CanvasPosition = Vector2.new(0, 0),
+				CanvasSize = UDim2.fromOffset(0, 0),
+				BorderSizePixel = 0,
+				ScrollBarThickness = 6,
+				VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+				ScrollBarImageColor3 = Settings.Theme.ExplorerScrollBar or Color3.fromRGB(116, 116, 118),
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				ClipsDescendants = true,
+				Position = UDim2.fromOffset(0, 23),
+				Size = UDim2.new(1, 0, 1, -23),
+			})
+			return explorerItems
+		end
+		local explorerItems = buildExplorerPanel()
 
 		toolBar = explorerItems.ToolBar
 		treeFrame = explorerItems.List

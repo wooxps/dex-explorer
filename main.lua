@@ -205,7 +205,6 @@ local function IconProps(props: any): any
 	local icon = props.Image
 	if type(icon) == "table" and icon.ImageRectSize then
 		props.Image = icon.Image
-		-- Dialog controls already specify a smaller region inside their source image.
 		props.ImageRectOffset = if props.ImageRectOffset then icon.ImageRectOffset + props.ImageRectOffset
 			else icon.ImageRectOffset
 		props.ImageRectSize = props.ImageRectSize or icon.ImageRectSize
@@ -219,48 +218,21 @@ local function SetIcon(target: ImageLabel | ImageButton, icon: StudioIcon | stri
 		target.ImageRectSize = icon.ImageRectSize
 		target.Image = icon.Image
 	else
-		-- Recycled rows can switch between sprites and full-size thumbnails.
 		target.ImageRectOffset = Vector2.zero
 		target.ImageRectSize = Vector2.zero
 		target.Image = icon
 	end
 end
 
-local create = function(data)
-	local insts = {}
-	for i, v in pairs(data) do
-		insts[v[1]] = Instance.new(v[2])
-	end
-
-	for _, v in pairs(data) do
-		for prop, val in pairs(IconProps(v[3])) do
-			if type(val) == "table" then
-				insts[v[1]][prop] = insts[val[1]]
-			else
-				insts[v[1]][prop] = val
-			end
+local function Create(className: string, props: { [string]: any }): any
+	local instance = Instance.new(className)
+	for key, value in IconProps(props) do
+		if key ~= "Parent" then
+			instance[key] = value
 		end
 	end
-
-	for _, inst in pairs(insts) do
-		if inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
-			if inst.Font == Enum.Font.SourceSans then
-				inst.Font = Enum.Font.BuilderSans
-			end
-			if inst.Font == Enum.Font.SourceSansBold then
-				inst.Font = Enum.Font.BuilderSansBold
-			end
-		end
-	end
-	return insts[1]
-end
-
-local createSimple = function(class, props)
-	local inst = Instance.new(class)
-	for i, v in next, IconProps(props) do
-		inst[i] = v
-	end
-	return inst
+	if props.Parent then instance.Parent = props.Parent end
+	return instance
 end
 
 Main = (function()
@@ -1003,8 +975,7 @@ Main = (function()
 			env = env,
 			service = service,
 			plr = plr,
-			create = create,
-			createSimple = createSimple,
+			createSimple = Create,
 		}
 	end
 
@@ -2121,224 +2092,182 @@ Main = (function()
 	end
 
 	Main.CreateMainGui = function()
-		local gui = create({
-			{ 1, "ScreenGui", { IgnoreGuiInset = true, Name = "MainMenu" } },
-			{
-				2,
-				"TextButton",
-				{
-					AnchorPoint = Vector2.new(0.5, 0),
-					AutoButtonColor = false,
-					BackgroundColor3 = Color3.new(0.17647059261799, 0.17647059261799, 0.17647059261799),
-					BorderSizePixel = 0,
-					Font = 4,
-					Name = "OpenButton",
-					Parent = { 1 },
-					Position = UDim2.new(0.5, 0, 0, 2),
-					Size = UDim2.new(0, 55, 0, 32),
-					Text = "DeX",
-					TextColor3 = Color3.new(1, 1, 1),
-					TextSize = 16,
-					TextTransparency = 0.20000000298023,
-				},
-			},
-			{ 3, "UICorner", { CornerRadius = UDim.new(0, 4), Parent = { 2 } } },
-			{
-				4,
-				"Frame",
-				{
-					AnchorPoint = Vector2.new(0.5, 0),
-					BackgroundColor3 = Color3.new(0.17647059261799, 0.17647059261799, 0.17647059261799),
-					ClipsDescendants = true,
-					Name = "MainFrame",
-					Parent = { 2 },
-					Position = UDim2.new(0.5, 0, 1, -4),
-					Size = UDim2.new(0, 224, 0, 200),
-				},
-			},
-			{ 5, "UICorner", { CornerRadius = UDim.new(0, 4), Parent = { 4 } } },
-			{
-				6,
-				"Frame",
-				{
-					BackgroundColor3 = Color3.new(0.20392157137394, 0.20392157137394, 0.20392157137394),
-					Name = "BottomFrame",
-					Parent = { 4 },
-					Position = UDim2.new(0, 0, 1, -24),
-					Size = UDim2.new(1, 0, 0, 24),
-				},
-			},
-			{ 7, "UICorner", { CornerRadius = UDim.new(0, 4), Parent = { 6 } } },
-			{
-				8,
-				"Frame",
-				{
-					BackgroundColor3 = Color3.new(0.20392157137394, 0.20392157137394, 0.20392157137394),
-					BorderSizePixel = 0,
-					Name = "CoverFrame",
-					Parent = { 6 },
-					Size = UDim2.new(1, 0, 0, 4),
-				},
-			},
-			{
-				9,
-				"Frame",
-				{
-					BackgroundColor3 = Color3.new(0.1294117718935, 0.1294117718935, 0.1294117718935),
-					BorderSizePixel = 0,
-					Name = "Line",
-					Parent = { 8 },
-					Position = UDim2.new(0, 0, 0, -1),
-					Size = UDim2.new(1, 0, 0, 1),
-				},
-			},
-			{
-				10,
-				"TextButton",
-				{
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 1,
-					Font = 3,
-					Name = "Settings",
-					Parent = { 6 },
-					Position = UDim2.new(1, -48, 0, 0),
-					Size = UDim2.new(0, 24, 1, 0),
-					Text = "",
-					TextColor3 = Color3.new(1, 1, 1),
-					TextSize = 14,
-				},
-			},
-			{
-				11,
-				"ImageLabel",
-				{
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 1,
-					Image = "rbxassetid://6578871732",
-					ImageTransparency = 0.20000000298023,
-					Name = "Icon",
-					Parent = { 10 },
-					Position = UDim2.new(0, 4, 0, 4),
-					Size = UDim2.new(0, 16, 0, 16),
-				},
-			},
-			{
-				12,
-				"TextButton",
-				{
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 1,
-					Font = 3,
-					Name = "Information",
-					Parent = { 6 },
-					Position = UDim2.new(1, -24, 0, 0),
-					Size = UDim2.new(0, 24, 1, 0),
-					Text = "",
-					TextColor3 = Color3.new(1, 1, 1),
-					TextSize = 14,
-				},
-			},
-			{
-				13,
-				"ImageLabel",
-				{
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 1,
-					Image = "rbxassetid://6578933307",
-					ImageTransparency = 0.20000000298023,
-					Name = "Icon",
-					Parent = { 12 },
-					Position = UDim2.new(0, 4, 0, 4),
-					Size = UDim2.new(0, 16, 0, 16),
-				},
-			},
-			{
-				14,
-				"ScrollingFrame",
-				{
-					Active = true,
-					AnchorPoint = Vector2.new(0.5, 0),
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 1,
-					BorderColor3 = Color3.new(0.1294117718935, 0.1294117718935, 0.1294117718935),
-					BorderSizePixel = 0,
-					Name = "AppsFrame",
-					Parent = { 4 },
-					Position = UDim2.new(0.5, 0, 0, 0),
-					ScrollBarImageColor3 = Color3.new(0, 0, 0),
-					ScrollBarThickness = 4,
-					Size = UDim2.new(0, 222, 1, -25),
-				},
-			},
-			{
-				15,
-				"Frame",
-				{
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 1,
-					Name = "Container",
-					Parent = { 14 },
-					Position = UDim2.new(0, 7, 0, 8),
-					Size = UDim2.new(1, -14, 0, 2),
-				},
-			},
-			{ 16, "UIGridLayout", { CellSize = UDim2.new(0, 66, 0, 74), Parent = { 15 }, SortOrder = 2 } },
-			{
-				17,
-				"Frame",
-				{
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 1,
-					Name = "App",
-					Parent = { 1 },
-					Size = UDim2.new(0, 100, 0, 100),
-					Visible = false,
-				},
-			},
-			{
-				18,
-				"TextButton",
-				{
-					AutoButtonColor = false,
-					BackgroundColor3 = Color3.new(0.2352941185236, 0.2352941185236, 0.2352941185236),
-					BorderSizePixel = 0,
-					Font = 3,
-					Name = "Main",
-					Parent = { 17 },
-					Size = UDim2.new(1, 0, 0, 60),
-					Text = "",
-					TextColor3 = Color3.new(0, 0, 0),
-					TextSize = 14,
-				},
-			},
-			{
-				19,
-				"ImageLabel",
-				{
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 1,
-					Image = "rbxassetid://6579106223",
-					ImageRectSize = Vector2.new(32, 32),
-					Name = "Icon",
-					Parent = { 18 },
-					Position = UDim2.new(0.5, -16, 0, 4),
-					ScaleType = 4,
-					Size = UDim2.new(0, 32, 0, 32),
-				},
-			},
-			{
-				21,
-				"Frame",
-				{
-					BackgroundColor3 = Color3.new(0, 0.66666668653488, 1),
-					BorderSizePixel = 0,
-					Name = "Highlight",
-					Parent = { 18 },
-					Position = UDim2.new(0, 0, 1, -2),
-					Size = UDim2.new(1, 0, 0, 2),
-				},
-			},
-		})
+		local function buildLauncher(): ScreenGui
+			local mainMenu = Create("ScreenGui", {
+				Name = "MainMenu",
+				IgnoreGuiInset = true,
+			})
+			local openButton = Create("TextButton", {
+				Name = "OpenButton",
+				Parent = mainMenu,
+				AnchorPoint = Vector2.new(0.5, 0),
+				AutoButtonColor = false,
+				BackgroundColor3 = Color3.fromRGB(45, 45, 45),
+				BorderSizePixel = 0,
+				Font = Enum.Font.BuilderSansBold,
+				Position = UDim2.new(0.5, 0, 0, 2),
+				Size = UDim2.fromOffset(55, 32),
+				Text = "DeX",
+				TextColor3 = Color3.fromRGB(255, 255, 255),
+				TextSize = 16,
+				TextTransparency = 0.20000000298023,
+			})
+			Create("UICorner", {
+				Parent = openButton,
+				CornerRadius = UDim.new(0, 4),
+			})
+			local mainFrame = Create("Frame", {
+				Name = "MainFrame",
+				Parent = openButton,
+				AnchorPoint = Vector2.new(0.5, 0),
+				BackgroundColor3 = Color3.fromRGB(45, 45, 45),
+				ClipsDescendants = true,
+				Position = UDim2.new(0.5, 0, 1, -4),
+				Size = UDim2.fromOffset(224, 200),
+			})
+			Create("UICorner", {
+				Parent = mainFrame,
+				CornerRadius = UDim.new(0, 4),
+			})
+			local bottomFrame = Create("Frame", {
+				Name = "BottomFrame",
+				Parent = mainFrame,
+				BackgroundColor3 = Color3.fromRGB(52, 52, 52),
+				Position = UDim2.new(0, 0, 1, -24),
+				Size = UDim2.new(1, 0, 0, 24),
+			})
+			Create("UICorner", {
+				Parent = bottomFrame,
+				CornerRadius = UDim.new(0, 4),
+			})
+			local coverFrame = Create("Frame", {
+				Name = "CoverFrame",
+				Parent = bottomFrame,
+				BackgroundColor3 = Color3.fromRGB(52, 52, 52),
+				BorderSizePixel = 0,
+				Size = UDim2.new(1, 0, 0, 4),
+			})
+			Create("Frame", {
+				Name = "Line",
+				Parent = coverFrame,
+				BackgroundColor3 = Color3.fromRGB(33, 33, 33),
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(0, -1),
+				Size = UDim2.new(1, 0, 0, 1),
+			})
+			local settingsButton = Create("TextButton", {
+				Name = "Settings",
+				Parent = bottomFrame,
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				Font = Enum.Font.BuilderSans,
+				Position = UDim2.new(1, -48, 0, 0),
+				Size = UDim2.new(0, 24, 1, 0),
+				Text = "",
+				TextColor3 = Color3.fromRGB(255, 255, 255),
+				TextSize = 14,
+			})
+			Create("ImageLabel", {
+				Name = "Icon",
+				Parent = settingsButton,
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				Image = "rbxassetid://6578871732",
+				ImageTransparency = 0.20000000298023,
+				Position = UDim2.fromOffset(4, 4),
+				Size = UDim2.fromOffset(16, 16),
+			})
+			local information = Create("TextButton", {
+				Name = "Information",
+				Parent = bottomFrame,
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				Font = Enum.Font.BuilderSans,
+				Position = UDim2.new(1, -24, 0, 0),
+				Size = UDim2.new(0, 24, 1, 0),
+				Text = "",
+				TextColor3 = Color3.fromRGB(255, 255, 255),
+				TextSize = 14,
+			})
+			Create("ImageLabel", {
+				Name = "Icon",
+				Parent = information,
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				Image = "rbxassetid://6578933307",
+				ImageTransparency = 0.20000000298023,
+				Position = UDim2.fromOffset(4, 4),
+				Size = UDim2.fromOffset(16, 16),
+			})
+			local appsFrame = Create("ScrollingFrame", {
+				Name = "AppsFrame",
+				Parent = mainFrame,
+				Active = true,
+				AnchorPoint = Vector2.new(0.5, 0),
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				BorderColor3 = Color3.fromRGB(33, 33, 33),
+				BorderSizePixel = 0,
+				Position = UDim2.fromScale(0.5, 0),
+				ScrollBarImageColor3 = Color3.fromRGB(0, 0, 0),
+				ScrollBarThickness = 4,
+				Size = UDim2.new(0, 222, 1, -25),
+			})
+			local container = Create("Frame", {
+				Name = "Container",
+				Parent = appsFrame,
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(7, 8),
+				Size = UDim2.new(1, -14, 0, 2),
+			})
+			Create("UIGridLayout", {
+				Parent = container,
+				CellSize = UDim2.fromOffset(66, 74),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			})
+			local app = Create("Frame", {
+				Name = "App",
+				Parent = mainMenu,
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				Size = UDim2.fromOffset(100, 100),
+				Visible = false,
+			})
+			local main = Create("TextButton", {
+				Name = "Main",
+				Parent = app,
+				AutoButtonColor = false,
+				BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+				BorderSizePixel = 0,
+				Font = Enum.Font.BuilderSans,
+				Size = UDim2.new(1, 0, 0, 60),
+				Text = "",
+				TextColor3 = Color3.fromRGB(0, 0, 0),
+				TextSize = 14,
+			})
+			Create("ImageLabel", {
+				Name = "Icon",
+				Parent = main,
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				Image = "rbxassetid://6579106223",
+				ImageRectSize = Vector2.new(32, 32),
+				Position = UDim2.new(0.5, -16, 0, 4),
+				ScaleType = Enum.ScaleType.Crop,
+				Size = UDim2.fromOffset(32, 32),
+			})
+			Create("Frame", {
+				Name = "Highlight",
+				Parent = main,
+				BackgroundColor3 = Color3.fromRGB(0, 170, 255),
+				BorderSizePixel = 0,
+				Position = UDim2.new(0, 0, 1, -2),
+				Size = UDim2.new(1, 0, 0, 2),
+			})
+			return mainMenu
+		end
+		local gui = buildLauncher()
 		Main.MainGui = gui
 		gui.DisplayOrder = Main.DisplayOrders.Menu
 		Main.AppsFrame = gui.OpenButton.MainFrame.AppsFrame
@@ -2352,7 +2281,7 @@ Main = (function()
 		panel.BorderSizePixel = 0
 		panel.BackgroundColor3 = Settings.Theme.Menu
 		Lib.StudioCorner(panel, 6)
-		local panelStroke = createSimple(
+		local panelStroke = Create(
 			"UIStroke",
 			{ Name = "PanelOutline", Parent = panel, Color = Settings.Theme.Outline2, Thickness = 1 }
 		)
@@ -2394,7 +2323,7 @@ Main = (function()
 		row.Highlight.Position = UDim2.new(0.5, -8, 1, -3)
 		row.Highlight.Size = UDim2.fromOffset(16, 2)
 		row.Highlight.BackgroundColor3 = Settings.Theme.Focus
-		local state = createSimple("TextLabel", {
+		local state = Create("TextLabel", {
 			Name = "State",
 			Parent = row,
 			BackgroundTransparency = 1,
@@ -2429,7 +2358,7 @@ Main = (function()
 			about.BackgroundTransparency = 1
 		end)
 		local function historyButton(text, x, callback)
-			local b = createSimple("TextButton", {
+			local b = Create("TextButton", {
 				Name = text,
 				Parent = bottom,
 				Text = "",
@@ -2443,7 +2372,7 @@ Main = (function()
 			Lib.StudioText(b)
 			Lib.StudioCorner(b, 4)
 			local asset = Main.GetStudioIcon("menu/" .. text:lower())
-			createSimple("ImageLabel", {
+			Create("ImageLabel", {
 				Name = "Icon",
 				Parent = b,
 				BackgroundTransparency = 1,
@@ -2497,7 +2426,7 @@ Main = (function()
 		openButton.Position = UDim2.new(0.5, 0, 0, 8)
 		local launcherIcon = Main.GetStudioIcon("branding/dex/toolbar-white-v1")
 		openButton.Text = launcherIcon and "" or "Dex"
-		createSimple("ImageLabel", {
+		Create("ImageLabel", {
 			Name = "DexIcon",
 			Parent = openButton,
 			BackgroundTransparency = 1,
@@ -2512,7 +2441,7 @@ Main = (function()
 		openButton.BackgroundColor3 = Settings.Theme.Main2
 		Lib.StudioCorner(openButton, 4)
 		openButton.BackgroundTransparency = 0
-		local launcherStroke = createSimple("UIStroke", {
+		local launcherStroke = Create("UIStroke", {
 			Name = "LauncherOutline",
 			Parent = openButton,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -2582,7 +2511,7 @@ Main = (function()
 		end)
 
 		local shutdownAsset = Lib.PanelAsset("close-launcher")
-		local shutdownButton = createSimple("TextButton", {
+		local shutdownButton = Create("TextButton", {
 			Name = "Shutdown",
 			Parent = bottom,
 			Text = shutdownAsset and "" or "×",
@@ -2596,7 +2525,7 @@ Main = (function()
 		Lib.StudioText(shutdownButton)
 		shutdownButton.TextSize = 18
 		Lib.StudioCorner(shutdownButton, 4)
-		createSimple("ImageLabel", {
+		Create("ImageLabel", {
 			Name = "Icon",
 			Parent = shutdownButton,
 			BackgroundTransparency = 1,
@@ -2614,7 +2543,7 @@ Main = (function()
 		shutdownButton.MouseLeave:Connect(function()
 			shutdownButton.BackgroundTransparency = 1
 		end)
-		local closePrompt = createSimple("TextButton", {
+		local closePrompt = Create("TextButton", {
 			Name = "ClosePrompt",
 			Parent = gui,
 			Visible = false,
@@ -2629,7 +2558,7 @@ Main = (function()
 			ZIndex = 200,
 		})
 		Main.ClosePrompt = closePrompt
-		local promptCard = createSimple("Frame", {
+		local promptCard = Create("Frame", {
 			Name = "Card",
 			Parent = closePrompt,
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -2640,8 +2569,8 @@ Main = (function()
 			ZIndex = 201,
 		})
 		Lib.StudioCorner(promptCard, 6)
-		createSimple("UIStroke", { Parent = promptCard, Color = Settings.Theme.Outline2, Thickness = 1 })
-		local promptTitle = createSimple("TextLabel", {
+		Create("UIStroke", { Parent = promptCard, Color = Settings.Theme.Outline2, Thickness = 1 })
+		local promptTitle = Create("TextLabel", {
 			Name = "Title",
 			Parent = promptCard,
 			BackgroundTransparency = 1,
@@ -2653,7 +2582,7 @@ Main = (function()
 		})
 		Lib.StudioText(promptTitle)
 		promptTitle.TextSize = 16
-		local promptText = createSimple("TextLabel", {
+		local promptText = Create("TextLabel", {
 			Name = "Message",
 			Parent = promptCard,
 			BackgroundTransparency = 1,
@@ -2668,7 +2597,7 @@ Main = (function()
 		Lib.StudioText(promptText)
 		promptText.TextSize = 14
 		promptText.TextColor3 = Settings.Theme.PlaceholderText
-		local cancelClose = createSimple("TextButton", {
+		local cancelClose = Create("TextButton", {
 			Name = "Cancel",
 			Parent = promptCard,
 			AutoButtonColor = false,
@@ -2681,7 +2610,7 @@ Main = (function()
 		})
 		Lib.StudioText(cancelClose)
 		Lib.StudioCorner(cancelClose, 4)
-		local confirmClose = createSimple("TextButton", {
+		local confirmClose = Create("TextButton", {
 			Name = "Confirm",
 			Parent = promptCard,
 			AutoButtonColor = false,
@@ -2721,7 +2650,7 @@ Main = (function()
 			closePrompt.Visible = true
 		end)
 
-		local credits = createSimple("ScrollingFrame", {
+		local credits = Create("ScrollingFrame", {
 			Name = "Credits",
 			Parent = panel,
 			Visible = false,
@@ -2736,7 +2665,7 @@ Main = (function()
 			ScrollBarImageColor3 = Settings.Theme.PlaceholderText,
 		})
 		local function creditText(parent, name, text, x, y, height, fontSize, bold, muted)
-			local label = createSimple("TextLabel", {
+			local label = Create("TextLabel", {
 				Name = name,
 				Parent = parent,
 				BackgroundTransparency = 1,
@@ -2759,7 +2688,7 @@ Main = (function()
 
 		local logo = Main.GetStudioIcon("branding/dex/toolbar-white-v1")
 		if logo then
-			createSimple("ImageLabel", {
+			Create("ImageLabel", {
 				Name = "Logo",
 				Parent = credits,
 				BackgroundTransparency = 1,
@@ -2775,7 +2704,7 @@ Main = (function()
 		local version = string.split(Main.Version or "", " · ")[1]
 		creditText(credits, "Version", version, titleX, 30, 17, 12, false, true)
 
-		local contributionList = createSimple("Frame", {
+		local contributionList = Create("Frame", {
 			Name = "Contributors",
 			Parent = credits,
 			Position = UDim2.fromOffset(1, 63),
@@ -2783,13 +2712,13 @@ Main = (function()
 			BackgroundColor3 = Settings.Theme.Menu,
 			BorderSizePixel = 0,
 		})
-		createSimple("UIStroke", {
+		Create("UIStroke", {
 			Parent = contributionList,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			Color = Settings.Theme.Outline2,
 			Thickness = 1,
 		})
-		local section = createSimple("Frame", {
+		local section = Create("Frame", {
 			Name = "SectionHeader",
 			Parent = contributionList,
 			Size = UDim2.new(1, 0, 0, 24),
@@ -2798,14 +2727,14 @@ Main = (function()
 		})
 		creditText(section, "Heading", "Contributors", 10, 0, 24, 12, true)
 		for i, person in ipairs(contributors) do
-			local row = createSimple("Frame", {
+			local row = Create("Frame", {
 				Name = person[1],
 				Parent = contributionList,
 				Position = UDim2.fromOffset(0, 24 + (i - 1) * 42),
 				Size = UDim2.new(1, 0, 0, 42),
 				BackgroundTransparency = 1,
 			})
-			createSimple("Frame", {
+			Create("Frame", {
 				Name = "Divider",
 				Parent = row,
 				Size = UDim2.new(1, 0, 0, 1),
@@ -2816,7 +2745,7 @@ Main = (function()
 			creditText(row, "Contribution", person[2], 10, 22, 16, 12, false, true)
 		end
 
-		local settingsPage = createSimple("ScrollingFrame", {
+		local settingsPage = Create("ScrollingFrame", {
 			Name = "SettingsPage",
 			Parent = panel,
 			Visible = false,
@@ -2829,7 +2758,7 @@ Main = (function()
 			ScrollBarThickness = 3,
 			ScrollBarImageColor3 = Settings.Theme.PlaceholderText,
 		})
-		local settingsTitle = createSimple("TextLabel", {
+		local settingsTitle = Create("TextLabel", {
 			Parent = settingsPage,
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(2, 0),
@@ -2840,7 +2769,7 @@ Main = (function()
 		Lib.StudioText(settingsTitle)
 		settingsTitle.TextSize = 16
 		local function settingsSection(text, y)
-			local label = createSimple("TextLabel", {
+			local label = Create("TextLabel", {
 				Parent = settingsPage,
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(2, y),
@@ -2856,13 +2785,13 @@ Main = (function()
 		Settings.Interface = Settings.Interface or {}
 		Settings.Explorer = Settings.Explorer or {}
 		local function makeToggleRow(titleText, detailText, y, getValue, onChange)
-			local row = createSimple("Frame", {
+			local row = Create("Frame", {
 				Parent = settingsPage,
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(0, y),
 				Size = UDim2.new(1, -6, 0, detailText and 48 or 30),
 			})
-			local titleLabel = createSimple("TextLabel", {
+			local titleLabel = Create("TextLabel", {
 				Parent = row,
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(2, detailText and 1 or 5),
@@ -2873,7 +2802,7 @@ Main = (function()
 			Lib.StudioText(titleLabel)
 			titleLabel.TextSize = 13
 			if detailText then
-				local detail = createSimple("TextLabel", {
+				local detail = Create("TextLabel", {
 					Parent = row,
 					BackgroundTransparency = 1,
 					Position = UDim2.fromOffset(2, 21),
@@ -2888,7 +2817,7 @@ Main = (function()
 				detail.TextColor3 = Settings.Theme.PlaceholderText
 			end
 
-			local toggle = createSimple("TextButton", {
+			local toggle = Create("TextButton", {
 				Name = "Toggle",
 				Parent = row,
 				AutoButtonColor = false,
@@ -2899,7 +2828,7 @@ Main = (function()
 				BorderSizePixel = 0,
 			})
 			Lib.StudioCorner(toggle, 8)
-			local knob = createSimple("Frame", {
+			local knob = Create("Frame", {
 				Name = "Knob",
 				Parent = toggle,
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -3242,14 +3171,14 @@ Main = (function()
 		local function createUiCapture()
 			destroyUiCapture()
 
-			local captureGui = createSimple("ScreenGui", {
+			local captureGui = Create("ScreenGui", {
 				Name = "DeXUiPickerCapture",
 				IgnoreGuiInset = true,
 				ResetOnSpawn = false,
 				DisplayOrder = Main.DisplayOrders.Menu - 1,
 				ZIndexBehavior = Enum.ZIndexBehavior.Global,
 			})
-			local captureButton = createSimple("TextButton", {
+			local captureButton = Create("TextButton", {
 				Name = "Capture",
 				Parent = captureGui,
 				Active = true,
@@ -3537,7 +3466,7 @@ Main = (function()
 			end
 		end
 		for attempt = 1, 2 do
-			-- If only the file's existence was checked, refresh it before retrying.
+
 			if attempt == 2 and cached and not env.readfile and env.writefile then
 				pcall(env.writefile, path, data)
 			end
@@ -3595,7 +3524,7 @@ Main = (function()
 		if not ok then return end
 		loadingAtlas = true
 		task.spawn(function()
-			-- Preload as an image. A bare content ID can report a different fetch status.
+			-- Preloading the bare ID reports failure in Studio even when the texture loads.
 			local probe = Instance.new("ImageLabel")
 			probe.Image = atlas.Image
 			local loaded = false
@@ -3610,7 +3539,6 @@ Main = (function()
 		end)
 	end
 
-	-- Keep GetStudioAsset available for cursor and scrollbar properties that require a whole texture.
 	Main.GetStudioIcon = function(key: string): (StudioIcon | string)?
 		local cached = sprites[key]
 		if cached then return cached end
@@ -3821,7 +3749,6 @@ Main = (function()
 			if not ok then warn("[Dex Explorer] Could not cache metadata: " .. tostring(problem)) end
 		end
 
-		-- Give the sheet a chance to load alongside metadata without blocking startup on a slow CDN.
 		while loadingAtlas and os.clock() - Main.StartupBegan < 2 do
 			task.wait()
 		end

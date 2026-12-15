@@ -1,6 +1,7 @@
 --!strict
+
 local Popup = {}
-local Main, Lib, Apps, service
+local Main, Lib, Apps, service, Create
 local current
 local function close(): ()
 	local dialog = current
@@ -23,10 +24,8 @@ function Popup.Open(title, height, compact)
 	function d.isOpen(): boolean return current == d end
 	function d.close(): () if current == d then close() end end
 	local function make(class, parent, props)
-		local obj = Instance.new(class)
-		for key, value in pairs(Main.IconProps(props)) do obj[key] = value end
-		obj.Parent = parent
-		return obj
+		props.Parent = parent
+		return Create(class, props)
 	end
 	local function round(obj, radius)
 		return make("UICorner", obj, {CornerRadius=UDim.new(0,radius)})
@@ -291,6 +290,7 @@ end
 return {
 	InitDeps = function(d)
 		Main, Lib, Apps, service = d.Main, d.Lib, d.Apps, d.service
+		Create = d.createSimple
 		Main.AddCleanup(close)
 	end,
 

@@ -1,11 +1,11 @@
 --!strict
 
-local Main, Lib, Apps, Settings, API, env, service, createSimple
+local Main, Lib, Apps, Settings, API, env, service, Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
-	Main, Lib, Apps, Settings, API, env, service, createSimple =
+	Main, Lib, Apps, Settings, API, env, service, Create =
 		d.Main, d.Lib, d.Apps, d.Settings, d.API, d.env, d.service, d.createSimple
 end
 ------------------------------ Module ------------------------------
@@ -32,7 +32,7 @@ local function CreateModule()
 		Muted = Color3.fromRGB(155, 157, 165),
 	}
 	local function label(parent, text, position, size)
-		local gui = createSimple("TextLabel", {
+		local gui = Create("TextLabel", {
 			Parent = parent,
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
@@ -48,7 +48,7 @@ local function CreateModule()
 		return gui
 	end
 	local function button(parent, text, x, y, width, action)
-		local gui = createSimple("TextButton", {
+		local gui = Create("TextButton", {
 			Parent = parent,
 			Name = text,
 			AutoButtonColor = false,
@@ -71,7 +71,7 @@ local function CreateModule()
 		return gui
 	end
 	local function textbox(parent, text, position, size, multi)
-		local gui = createSimple("TextBox", {
+		local gui = Create("TextBox", {
 			Parent = parent,
 			BorderSizePixel = 0,
 			BackgroundColor3 = colors.Surface,
@@ -87,7 +87,7 @@ local function CreateModule()
 		})
 		Lib.StudioText(gui)
 		gui.TextSize = 12
-		createSimple("UIPadding", {
+		Create("UIPadding", {
 			Parent = gui,
 			PaddingLeft = UDim.new(0, 6),
 			PaddingRight = UDim.new(0, 6),
@@ -376,7 +376,7 @@ local function CreateModule()
 		for _, root in ipairs(session.Tree.Roots) do
 			expanded[root.Id] = true
 		end
-		local bar = createSimple("Frame", {
+		local bar = Create("Frame", {
 			Name = "Toolbar",
 			Parent = content,
 			Size = UDim2.new(1, 0, 0, 32),
@@ -462,7 +462,7 @@ local function CreateModule()
 		end)
 		more.Name = "More"
 		more.Position = UDim2.new(1, -32, 0, 4)
-		treeFrame = createSimple("ScrollingFrame", {
+		treeFrame = Create("ScrollingFrame", {
 			Parent = content,
 			Name = "InferredTree",
 			BackgroundColor3 = colors.Surface,
@@ -481,7 +481,7 @@ local function CreateModule()
 		empty.Name = "Empty"
 		empty.TextColor3 = colors.Muted
 		empty.Visible = false
-		detailsFrame = createSimple("Frame", {
+		detailsFrame = Create("Frame", {
 			Name = "Details",
 			Parent = content,
 			Visible = false,
@@ -495,7 +495,7 @@ local function CreateModule()
 		classLabel = label(detailsFrame, "", UDim2.fromOffset(8, 27), UDim2.new(1, -16, 0, 18))
 		classLabel.TextColor3 = colors.Muted
 		classLabel.Name = "Type"
-		local sources = createSimple("ScrollingFrame", {
+		local sources = Create("ScrollingFrame", {
 			Name = "Sources",
 			Parent = detailsFrame,
 			BackgroundTransparency = 1,
@@ -515,7 +515,7 @@ local function CreateModule()
 		detail.TextYAlignment = Enum.TextYAlignment.Top
 		detail.AutomaticSize = Enum.AutomaticSize.Y
 		detail.TextSize = 11
-		importFrame = createSimple("Frame", {
+		importFrame = Create("Frame", {
 			Name = "TextImport",
 			Parent = content,
 			Visible = false,
@@ -556,7 +556,7 @@ local function CreateModule()
 			refresh()
 		end)
 		back.Position = UDim2.new(0, 8, 1, -32)
-		local footer = createSimple("Frame", {
+		local footer = Create("Frame", {
 			Name = "Footer",
 			Parent = content,
 			BackgroundColor3 = colors.Chrome,

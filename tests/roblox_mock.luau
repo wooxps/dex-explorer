@@ -309,22 +309,6 @@ Instance = {
 		return t
 	end,
 }
-function create(data)
-	local insts = {}
-	for _, v in ipairs(data) do
-		insts[v[1]] = Instance.new(v[2])
-	end
-	for _, v in ipairs(data) do
-		for k, val in pairs(v[3]) do
-			if k == "Parent" then
-				insts[v[1]][k] = insts[val[1]]
-			else
-				insts[v[1]][k] = val
-			end
-		end
-	end
-	return insts[1]
-end
 function createSimple(c, props)
 	local n = Instance.new(c)
 	for k, v in pairs(props) do
@@ -332,6 +316,7 @@ function createSimple(c, props)
 	end
 	return n
 end
+Create = createSimple
 function tick()
 	return 0
 end

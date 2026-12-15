@@ -1,10 +1,12 @@
 --!strict
 
 local Main, Lib, Apps, Settings, env, service
+local Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
+	Create = d.createSimple
 	Main, Lib, Apps, Settings, env, service = d.Main, d.Lib, d.Apps, d.Settings, d.env, d.service
 end
 ------------------------------ Module ------------------------------
@@ -17,13 +19,6 @@ local function CreateModule()
 	local status, saveButton, filename, scopeButton, provider
 	local providerMenu, scopeMenu
 	local preferences = "dex-explorer/save-instance.json"
-	local function node(class, props)
-		local item = Instance.new(class)
-		for key, value in pairs(Main.IconProps(props)) do
-			item[key] = value
-		end
-		return item
-	end
 	local function persist()
 		if not env.writefile then
 			return
@@ -138,7 +133,7 @@ local function CreateModule()
 		end)
 
 		local function label(parent, text, x, y, width, height)
-			return node("TextLabel", {
+			return Create("TextLabel", {
 				Parent = parent,
 				Text = text,
 				BackgroundTransparency = 1,
@@ -152,7 +147,7 @@ local function CreateModule()
 			})
 		end
 		local function button(parent, text, pos, size, callback)
-			local b = node("TextButton", {
+			local b = Create("TextButton", {
 				Parent = parent,
 				Text = text,
 				Position = pos,
@@ -164,7 +159,7 @@ local function CreateModule()
 				BorderSizePixel = 0,
 				AutoButtonColor = false,
 			})
-			node("UICorner", { Parent = b, CornerRadius = UDim.new(0, 3) })
+			Create("UICorner", { Parent = b, CornerRadius = UDim.new(0, 3) })
 			local function paint(hovered)
 				b.BackgroundTransparency = 0
 				local base = b.Name == "SaveAction" and accent
@@ -187,8 +182,8 @@ local function CreateModule()
 		end
 		local function dropdownArrow(control)
 			control.TextXAlignment = Enum.TextXAlignment.Left
-			node("UIPadding", { Parent = control, PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 28) })
-			node("ImageLabel", {
+			Create("UIPadding", { Parent = control, PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 28) })
+			Create("ImageLabel", {
 				Name = "DropdownArrow",
 				Parent = control,
 				Image = Main.GetStudioIcon("native/editor/submenu") or "",
@@ -210,7 +205,7 @@ local function CreateModule()
 			menu:Show(control.AbsolutePosition.X, control.AbsolutePosition.Y + control.AbsoluteSize.Y + 2)
 		end
 		local function textbox(parent, placeholder, pos, size)
-			local b = node("TextBox", {
+			local b = Create("TextBox", {
 				Parent = parent,
 				Text = "",
 				PlaceholderText = placeholder,
@@ -226,8 +221,8 @@ local function CreateModule()
 				ClearTextOnFocus = false,
 				MultiLine = false,
 			})
-			node("UICorner", { Parent = b, CornerRadius = UDim.new(0, 3) })
-			local focus = node("UIStroke", {
+			Create("UICorner", { Parent = b, CornerRadius = UDim.new(0, 3) })
+			local focus = Create("UIStroke", {
 				Parent = b,
 				Color = accent,
 				Thickness = 1,
@@ -240,7 +235,7 @@ local function CreateModule()
 			b.FocusLost:Connect(function()
 				animate(focus, { Transparency = 1 })
 			end)
-			node("UIPadding", { Parent = b, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) })
+			Create("UIPadding", { Parent = b, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) })
 			return b
 		end
 		label(content, "Provider", 12, 10, 1, 20)
@@ -306,7 +301,7 @@ local function CreateModule()
 			persist()
 			message("Defaults restored.")
 		end)
-		local list = node("ScrollingFrame", {
+		local list = Create("ScrollingFrame", {
 			Name = "Options",
 			Parent = content,
 			Position = UDim2.fromOffset(0, 156),
@@ -321,8 +316,8 @@ local function CreateModule()
 			BottomImage = "",
 			ClipsDescendants = true,
 		})
-		node("UIListLayout", { Parent = list, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) })
-		node("UIPadding", {
+		Create("UIListLayout", { Parent = list, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) })
+		Create("UIPadding", {
 			Parent = list,
 			PaddingLeft = UDim.new(0, 12),
 			PaddingRight = UDim.new(0, 12),
@@ -342,7 +337,7 @@ local function CreateModule()
 					continue
 				end
 				order += 1
-				local frame = node("Frame", {
+				local frame = Create("Frame", {
 					Name = field.Key,
 					Parent = list,
 					LayoutOrder = order,
@@ -413,7 +408,7 @@ local function CreateModule()
 						row.Paint()
 					end)
 					b.BackgroundTransparency = 0
-					icon = node("ImageLabel", {
+					icon = Create("ImageLabel", {
 						Parent = b,
 						BackgroundTransparency = 1,
 						Position = UDim2.fromOffset(6, 6),
@@ -436,7 +431,7 @@ local function CreateModule()
 				end
 				frame.ClipsDescendants = true
 				local expanded = false
-				local details = node("Frame", {
+				local details = Create("Frame", {
 					Name = "Details",
 					Parent = frame,
 					Visible = false,
@@ -471,7 +466,7 @@ local function CreateModule()
 					persist()
 				end)
 				reset.Name = "ResetOption"
-				node("ImageLabel", {
+				Create("ImageLabel", {
 					Parent = reset,
 					BackgroundTransparency = 1,
 					Position = UDim2.fromOffset(4, 4),
@@ -489,7 +484,7 @@ local function CreateModule()
 				end)
 				more.Name = "OptionDetails"
 				more.BackgroundTransparency = 0
-				node("ImageLabel", {
+				Create("ImageLabel", {
 					Parent = more,
 					BackgroundTransparency = 1,
 					Position = UDim2.fromOffset(5, 6),

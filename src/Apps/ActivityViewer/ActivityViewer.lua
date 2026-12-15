@@ -1,10 +1,12 @@
 --!strict
 
 local Main, Lib, Apps, service, env
+local Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
+	Create = d.createSimple
 	Main, Lib, Apps, service, env = d.Main, d.Lib, d.Apps, d.service, d.env or {}
 end
 ------------------------------ Module ------------------------------
@@ -28,13 +30,6 @@ local function CreateModule()
 		Muted = Color3.fromRGB(155, 157, 165),
 		Selected = Color3.fromRGB(9, 71, 113),
 	}
-	local function node(class, props)
-		local object = Instance.new(class)
-		for key, value in pairs(props) do
-			object[key] = value
-		end
-		return object
-	end
 	local function escaped(text)
 		return text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
 	end
@@ -44,7 +39,7 @@ local function CreateModule()
 		end
 	end
 	local function label(parent, name, size)
-		return node("TextLabel", {
+		return Create("TextLabel", {
 			Name = name,
 			Parent = parent,
 			Text = "",
@@ -239,7 +234,7 @@ local function CreateModule()
 		for slot = 1, count do
 			local record = rows[slot]
 			if not record then
-				local gui = node("TextButton", {
+				local gui = Create("TextButton", {
 					Name = "ActivityRow",
 					Parent = list,
 					Text = "",
@@ -464,7 +459,7 @@ local function CreateModule()
 		Viewer.Session = session
 		local content = window.GuiElems.Content
 		content.BackgroundColor3 = colors.Surface
-		local bar = node("Frame", {
+		local bar = Create("Frame", {
 			Name = "Toolbar",
 			Parent = content,
 			Size = UDim2.new(1, 0, 0, 30),
@@ -472,7 +467,7 @@ local function CreateModule()
 			BorderSizePixel = 0,
 		})
 		local function button(name, text, x, width, callback)
-			local object = node("TextButton", {
+			local object = Create("TextButton", {
 				Name = name,
 				Parent = bar,
 				Text = text,
@@ -533,7 +528,7 @@ local function CreateModule()
 			end
 			context:Show(typeButton.AbsolutePosition.X, typeButton.AbsolutePosition.Y + 24)
 		end)
-		filter = node("TextBox", {
+		filter = Create("TextBox", {
 			Name = "Filter",
 			Parent = bar,
 			Text = "",
@@ -551,8 +546,8 @@ local function CreateModule()
 			Size = UDim2.new(1, -249, 0, 22),
 		})
 		filter.Size = UDim2.new(1, -214, 0, 22)
-		node("UIPadding", { Parent = filter, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) })
-		local headings = node("Frame", {
+		Create("UIPadding", { Parent = filter, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) })
+		local headings = Create("Frame", {
 			Name = "Columns",
 			Parent = content,
 			Position = UDim2.fromOffset(0, 30),
@@ -572,7 +567,7 @@ local function CreateModule()
 			heading.Position = column[2]
 			heading.Size = column[3]
 		end
-		list = node("ScrollingFrame", {
+		list = Create("ScrollingFrame", {
 			Name = "Timeline",
 			Parent = content,
 			Position = UDim2.fromOffset(0, 54),
@@ -588,7 +583,7 @@ local function CreateModule()
 		empty.Position = UDim2.fromOffset(12, 10)
 		empty.Size = UDim2.new(1, -24, 0, 24)
 		empty.TextColor3 = colors.Muted
-		details = node("Frame", {
+		details = Create("Frame", {
 			Name = "EventDetails",
 			Parent = content,
 			Position = UDim2.new(0, 0, 1, -116),
@@ -618,7 +613,7 @@ local function CreateModule()
 			details,
 			"Right-click an event to copy values, watch its object, or restore a property or attribute. Restoring refuses to overwrite a value that changed again."
 		)
-		local footer = node("Frame", {
+		local footer = Create("Frame", {
 			Name = "Footer",
 			Parent = content,
 			Position = UDim2.new(0, 0, 1, -22),

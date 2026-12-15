@@ -1,11 +1,11 @@
 --!strict
 
-local Main, Settings, createSimple
+local Main, Settings, Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
-	Main, Settings, createSimple = d.Main, d.Settings, d.createSimple
+	Main, Settings, Create = d.Main, d.Settings, d.createSimple
 end
 ------------------------------ Module ------------------------------
 
@@ -34,7 +34,7 @@ local function CreateModule()
 			local name = tostring(level)
 			local guide = folder:FindFirstChild(name)
 			if not guide then
-				guide = createSimple("ImageLabel", { Name = name, Parent = folder, BorderSizePixel = 0 })
+				guide = Create("ImageLabel", { Name = name, Parent = folder, BorderSizePixel = 0 })
 			end
 			guide.BackgroundTransparency = 1
 			Main.SetIcon(guide, Main.GetStudioIcon("native/explorer/indent_guide") or "")

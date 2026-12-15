@@ -1,11 +1,11 @@
 --!strict
 
-local Main, Lib, Settings, createSimple
+local Main, Lib, Settings
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
-	Main, Lib, Settings, createSimple = d.Main, d.Lib, d.Settings, d.createSimple
+	Main, Lib, Settings = d.Main, d.Lib, d.Settings
 end
 ------------------------------ Module ------------------------------
 

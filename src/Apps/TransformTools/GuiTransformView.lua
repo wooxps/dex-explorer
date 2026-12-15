@@ -1,10 +1,12 @@
 --!strict
 
 local Main, service
+local Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
+	Create = d.createSimple
 	Main, service = d.Main, d.service
 end
 ------------------------------ Module ------------------------------
@@ -12,20 +14,13 @@ end
 local function CreateModule()
 	local V = { HandleSize = 8, RotateHitSize = 20 }
 	local directions = { { 1, 0 }, { 1, 1 }, { 0, 1 }, { -1, 1 }, { -1, 0 }, { -1, -1 }, { 0, -1 }, { 1, -1 } }
-	local function node(class, p)
-		local o = Instance.new(class)
-		for k, v in pairs(p) do
-			o[k] = v
-		end
-		return o
-	end
 	local function LocalPoint(p: Vector2, center: Vector2, c: number, s: number): (number, number)
 		local x, y = p.X - center.X, p.Y - center.Y
 		return x * c + y * s, y * c - x * s
 	end
 	function V.Create(gui, onPress)
 		local view = { Handles = {}, Visible = false, Instances = {} }
-		local root = node("Frame", {
+		local root = Create("Frame", {
 			Name = "GuiSelection",
 			Parent = gui,
 			BackgroundTransparency = 1,
@@ -34,7 +29,7 @@ local function CreateModule()
 			Visible = false,
 			Active = false,
 		})
-		local body = node("TextButton", {
+		local body = Create("TextButton", {
 			Name = "MoveSurface",
 			Parent = root,
 			Size = UDim2.fromScale(1, 1),
@@ -48,7 +43,7 @@ local function CreateModule()
 		})
 		view.Body = body
 		view.Root = root
-		local outline = node("Frame", {
+		local outline = Create("Frame", {
 			Name = "Outline",
 			Parent = root,
 			Position = UDim2.fromOffset(-2, -2),
@@ -64,7 +59,7 @@ local function CreateModule()
 			{ "Left", UDim2.fromOffset(0, 0), UDim2.new(0, 1, 1, 0) },
 			{ "Right", UDim2.new(1, -1, 0, 0), UDim2.new(0, 1, 1, 0) },
 		}) do
-			node("Frame", {
+			Create("Frame", {
 				Name = edge[1],
 				Parent = outline,
 				Position = edge[2],
@@ -85,7 +80,7 @@ local function CreateModule()
 		end
 		for i, d in ipairs(directions) do
 			local h = { Kind = "Resize", X = d[1], Y = d[2], Index = i }
-			local f = node("TextButton", {
+			local f = Create("TextButton", {
 				Name = "Resize" .. i,
 				Parent = gui,
 				Size = UDim2.fromOffset(8, 8),
@@ -100,7 +95,7 @@ local function CreateModule()
 				Visible = false,
 				ZIndex = 4,
 			})
-			node("ImageLabel", {
+			Create("ImageLabel", {
 				Name = "Shadow",
 				Parent = f,
 				Size = UDim2.fromOffset(16, 16),
@@ -122,7 +117,7 @@ local function CreateModule()
 				end)
 			end
 			local t = { Kind = "Rotate", X = d[1], Y = d[2], Index = i }
-			t.Frame = node("TextButton", {
+			t.Frame = Create("TextButton", {
 				Name = "Rotate" .. i,
 				Parent = gui,
 				Size = UDim2.fromOffset(20, 20),
@@ -148,7 +143,7 @@ local function CreateModule()
 		local function guideFrame(index)
 			local f = guides[index]
 			if not f then
-				f = node("Frame", {
+				f = Create("Frame", {
 					Name = "AlignmentGuide" .. index,
 					Parent = gui,
 					Visible = false,
@@ -164,7 +159,7 @@ local function CreateModule()
 		guideFrame(1)
 		guideFrame(2)
 		view.Guides = guides
-		local label = node("TextLabel", {
+		local label = Create("TextLabel", {
 			Name = "Measurement",
 			Parent = gui,
 			BackgroundColor3 = Color3.fromRGB(35, 35, 35),

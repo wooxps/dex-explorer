@@ -1,11 +1,11 @@
 --!strict
 
-local Main, Settings, service, createSimple
+local Main, Settings, service, Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
-	Main, Settings, service, createSimple = d.Main, d.Settings, d.service, d.createSimple
+	Main, Settings, service, Create = d.Main, d.Settings, d.service, d.createSimple
 end
 ------------------------------ Module ------------------------------
 
@@ -19,13 +19,13 @@ local function CreateModule()
 		local theme = Settings.Theme
 		local brand = theme.Brand or theme.Focus
 		local text = Color3.fromRGB(246, 247, 249)
-		local gui = createSimple("ScreenGui", {
+		local gui = Create("ScreenGui", {
 			Name = "DexExplorerLoading",
 			ResetOnSpawn = false,
 			IgnoreGuiInset = true,
 			DisplayOrder = Main.DisplayOrders.Menu,
 		})
-		local panel = createSimple("Frame", {
+		local panel = Create("Frame", {
 			Name = "Status",
 			Parent = gui,
 			BorderSizePixel = 0,
@@ -36,21 +36,21 @@ local function CreateModule()
 			Size = UDim2.new(1, -32, 0, 280),
 			ClipsDescendants = true,
 		})
-		createSimple("UISizeConstraint", { Parent = panel, MaxSize = Vector2.new(488, 280) })
-		createSimple("UIAspectRatioConstraint", {
+		Create("UISizeConstraint", { Parent = panel, MaxSize = Vector2.new(488, 280) })
+		Create("UIAspectRatioConstraint", {
 			Parent = panel,
 			AspectRatio = 488 / 280,
 			AspectType = Enum.AspectType.FitWithinMaxSize,
 			DominantAxis = Enum.DominantAxis.Width,
 		})
-		createSimple("UICorner", { Parent = panel, CornerRadius = UDim.new(0, 4) })
-		local outline = createSimple("UIStroke", {
+		Create("UICorner", { Parent = panel, CornerRadius = UDim.new(0, 4) })
+		local outline = Create("UIStroke", {
 			Parent = panel,
 			Color = Color3.fromRGB(91, 93, 100),
 			Transparency = 1,
 			Thickness = 1,
 		})
-		local slab = createSimple("Frame", {
+		local slab = Create("Frame", {
 			Name = "Slab",
 			Parent = panel,
 			BorderSizePixel = 0,
@@ -58,7 +58,7 @@ local function CreateModule()
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
 		})
-		createSimple("UIGradient", {
+		Create("UIGradient", {
 			Parent = slab,
 			Rotation = 35,
 			Transparency = NumberSequence.new({
@@ -68,9 +68,9 @@ local function CreateModule()
 				NumberSequenceKeypoint.new(1, 0),
 			}),
 		})
-		createSimple("UICorner", { Parent = slab, CornerRadius = UDim.new(0, 4) })
+		Create("UICorner", { Parent = slab, CornerRadius = UDim.new(0, 4) })
 
-		local titleMask = createSimple("Frame", {
+		local titleMask = Create("Frame", {
 			Name = "TitleMask",
 			Parent = panel,
 			BackgroundTransparency = 1,
@@ -78,7 +78,7 @@ local function CreateModule()
 			Position = UDim2.fromScale(0.096, 0.2),
 			Size = UDim2.fromScale(0.43, 0.28),
 		})
-		local title = createSimple("TextLabel", {
+		local title = Create("TextLabel", {
 			Name = "Title",
 			Parent = titleMask,
 			BackgroundTransparency = 1,
@@ -91,8 +91,8 @@ local function CreateModule()
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.fromScale(1, 1),
 		})
-		createSimple("UITextSizeConstraint", { Parent = title, MinTextSize = 24, MaxTextSize = 76 })
-		local subtitleMask = createSimple("Frame", {
+		Create("UITextSizeConstraint", { Parent = title, MinTextSize = 24, MaxTextSize = 76 })
+		local subtitleMask = Create("Frame", {
 			Name = "SubtitleMask",
 			Parent = panel,
 			BackgroundTransparency = 1,
@@ -100,7 +100,7 @@ local function CreateModule()
 			Position = UDim2.fromScale(0.096, 0.43),
 			Size = UDim2.fromScale(0.44, 0.125),
 		})
-		local subtitle = createSimple("TextLabel", {
+		local subtitle = Create("TextLabel", {
 			Name = "Subtitle",
 			Parent = subtitleMask,
 			BackgroundTransparency = 1,
@@ -113,9 +113,9 @@ local function CreateModule()
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.fromScale(1, 1),
 		})
-		createSimple("UITextSizeConstraint", { Parent = subtitle, MinTextSize = 12, MaxTextSize = 28 })
+		Create("UITextSizeConstraint", { Parent = subtitle, MinTextSize = 12, MaxTextSize = 28 })
 
-		local mark = createSimple("Frame", {
+		local mark = Create("Frame", {
 			Name = "Brand",
 			Parent = panel,
 			BackgroundTransparency = 1,
@@ -123,7 +123,7 @@ local function CreateModule()
 			Position = UDim2.fromScale(0.77, 0.405),
 			Size = UDim2.fromScale(0.28, 0.49),
 		})
-		local reveal = createSimple("Frame", {
+		local reveal = Create("Frame", {
 			Name = "Reveal",
 			Parent = mark,
 			BackgroundTransparency = 1,
@@ -133,7 +133,7 @@ local function CreateModule()
 		local image = Main.GetStudioAsset("branding/dex/toolbar-white-v1")
 		local logo
 		if image then
-			logo = createSimple("ImageLabel", {
+			logo = Create("ImageLabel", {
 				Name = "Logo",
 				Parent = reveal,
 				BackgroundTransparency = 1,
@@ -144,7 +144,7 @@ local function CreateModule()
 				Size = UDim2.fromScale(1, 1),
 			})
 		else
-			logo = createSimple("TextLabel", {
+			logo = Create("TextLabel", {
 				Name = "LogoFallback",
 				Parent = reveal,
 				BackgroundTransparency = 1,
@@ -158,7 +158,7 @@ local function CreateModule()
 			})
 		end
 
-		local message = createSimple("TextLabel", {
+		local message = Create("TextLabel", {
 			Name = "Message",
 			Parent = panel,
 			BackgroundTransparency = 1,
@@ -172,7 +172,7 @@ local function CreateModule()
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = initStatus or "Loading Dex Explorer",
 		})
-		local percent = createSimple("TextLabel", {
+		local percent = Create("TextLabel", {
 			Name = "Percent",
 			Parent = panel,
 			BackgroundTransparency = 1,
@@ -185,7 +185,7 @@ local function CreateModule()
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Text = "0%",
 		})
-		local track = createSimple("Frame", {
+		local track = Create("Frame", {
 			Name = "Progress",
 			Parent = panel,
 			BorderSizePixel = 0,
@@ -195,8 +195,8 @@ local function CreateModule()
 			Size = UDim2.new(0.9, 0, 0, 3),
 			ClipsDescendants = true,
 		})
-		createSimple("UICorner", { Parent = track, CornerRadius = UDim.new(0, 2) })
-		local fill = createSimple("Frame", {
+		Create("UICorner", { Parent = track, CornerRadius = UDim.new(0, 2) })
+		local fill = Create("Frame", {
 			Name = "Fill",
 			Parent = track,
 			BorderSizePixel = 0,
@@ -205,7 +205,7 @@ local function CreateModule()
 			Size = UDim2.fromScale(0, 1),
 			ClipsDescendants = true,
 		})
-		createSimple("UICorner", { Parent = fill, CornerRadius = UDim.new(0, 2) })
+		Create("UICorner", { Parent = fill, CornerRadius = UDim.new(0, 2) })
 
 		local elapsed, exitTime, progress, shown = 0, 0, 0, 0
 		local closing, destroyed, connection = false, false, nil

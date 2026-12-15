@@ -43,7 +43,7 @@ local function CreateModule()
 			end
 		end
 		local tokens = Apps.ExplorerPolicy.Tokens
-		local function createSimple(class, props)
+		local function createPortal(class, props)
 			return Apps.Dropdown.Create(Explorer.TreeRenderer, class, Main.IconProps(props))
 		end
 		local function corner(object, radius)
@@ -57,7 +57,7 @@ local function CreateModule()
 		Explorer.GuiElems.SearchBar = searchBox
 		toolBar.SearchFrame.Reset.Activated:Connect(Explorer.ClearSearch)
 
-		local status = createSimple("Frame", {
+		local status = createPortal("Frame", {
 			Name = "SearchStatus",
 			Parent = Explorer.Window.GuiElems.Content,
 			BackgroundTransparency = 1,
@@ -66,7 +66,7 @@ local function CreateModule()
 			Visible = false,
 		})
 		Explorer.GuiElems.SearchStatus = status
-		local count = createSimple("TextLabel", {
+		local count = createPortal("TextLabel", {
 			Name = "Count",
 			Parent = status,
 			BackgroundTransparency = 1,
@@ -77,7 +77,7 @@ local function CreateModule()
 			Text = "",
 		})
 		Apps.Dropdown.StyleText(count)
-		local spinner = createSimple("ImageLabel", {
+		local spinner = createPortal("ImageLabel", {
 			Name = "LoadingSpinner",
 			Parent = status,
 			BackgroundTransparency = 1,
@@ -138,7 +138,7 @@ local function CreateModule()
 		refresh.Activated:Connect(function()
 			Explorer.DoSearch(searchBox.Text)
 		end)
-		local empty = createSimple("TextLabel", {
+		local empty = createPortal("TextLabel", {
 			Name = "Empty",
 			Parent = treeFrame,
 			BackgroundTransparency = 1,
@@ -151,12 +151,12 @@ local function CreateModule()
 		Apps.Dropdown.StyleText(empty)
 		empty.TextColor3 = Settings.Theme.PlaceholderText
 		Explorer.GuiElems.Empty = empty
-		local popupGui = createSimple("ScreenGui", {
+		local popupGui = createPortal("ScreenGui", {
 			Name = "ExplorerHeaderPopup",
 			DisplayOrder = Main.DisplayOrders.Menu,
 			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		})
-		local popup = createSimple("Frame", {
+		local popup = createPortal("Frame", {
 			Name = "Panel",
 			Parent = popupGui,
 			Visible = false,
@@ -166,8 +166,8 @@ local function CreateModule()
 			ClipsDescendants = true,
 		})
 		corner(popup, 6)
-		local border = createSimple("UIStroke", { Parent = popup, Thickness = 1.5, Color = Settings.Theme.Outline2 })
-		local list = createSimple("ScrollingFrame", {
+		local border = createPortal("UIStroke", { Parent = popup, Thickness = 1.5, Color = Settings.Theme.Outline2 })
+		local list = createPortal("ScrollingFrame", {
 			Name = "Items",
 			Parent = popup,
 			BackgroundTransparency = 1,
@@ -239,7 +239,7 @@ local function CreateModule()
 			popup.Size = UDim2.fromOffset(width, height)
 		end
 		local function label(text, y, muted)
-			local row = createSimple("TextLabel", {
+			local row = createPortal("TextLabel", {
 				Parent = list,
 				Name = "Label",
 				BackgroundTransparency = 1,
@@ -256,7 +256,7 @@ local function CreateModule()
 			return row
 		end
 		local function button(text, y, inset)
-			local row = createSimple("TextButton", {
+			local row = createPortal("TextButton", {
 				Parent = list,
 				Name = "Item",
 				BackgroundTransparency = 1,
@@ -268,7 +268,7 @@ local function CreateModule()
 				Text = "",
 			})
 			corner(row, 6)
-			local title = createSimple("TextLabel", {
+			local title = createPortal("TextLabel", {
 				Parent = row,
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(inset or 8, 0),
@@ -366,7 +366,7 @@ local function CreateModule()
 				historyRows, historyActions, historyIndex = {}, {}, 0
 				local function checkbox(text, key, y, default)
 					local row = button(text, y, 34)
-					local check = createSimple("ImageLabel", {
+					local check = createPortal("ImageLabel", {
 						Name = "Check",
 						Parent = row,
 						BorderSizePixel = 0,
@@ -565,7 +565,7 @@ local function CreateModule()
 				if filters then
 					local keys = { "anchor", "lock", "transparency", "material", "mesh", "texture", "tag" }
 					local asset = Main.GetStudioIcon and Main.GetStudioIcon("native/filter/" .. keys[i])
-					local icon = createSimple("Frame", {
+					local icon = createPortal("Frame", {
 						Name = "FilterIcon",
 						Parent = row,
 						BackgroundTransparency = 1,
@@ -573,7 +573,7 @@ local function CreateModule()
 						Size = UDim2.fromOffset(16, 16),
 					})
 					if asset then
-						createSimple("ImageLabel", {
+						createPortal("ImageLabel", {
 							Name = "Native",
 							Parent = icon,
 							BackgroundTransparency = 1,
@@ -602,7 +602,7 @@ local function CreateModule()
 			end
 			if filters then
 				label("Suggested Filters", 4, true).TextSize = 13
-				local help = createSimple("ImageButton", {
+				local help = createPortal("ImageButton", {
 					Name = "FilterHelp",
 					Parent = list,
 					BackgroundTransparency = 1,
@@ -636,7 +636,7 @@ local function CreateModule()
 					closePopup()
 					Apps.Dropdown.Clear(renderer, list)
 					label("Explorer syntax guide", 0, false)
-					local link = createSimple("TextBox", {
+					local link = createPortal("TextBox", {
 						Name = "SyntaxGuideUrl",
 						Parent = list,
 						BackgroundTransparency = 1,

@@ -2,7 +2,10 @@
 
 local Apps, Main, Lib, Settings, service
 
+local Create
+
 local function InitDeps(deps)
+	Create = deps.createSimple
 	Apps, Main, Lib, Settings, service = deps.Apps, deps.Main, deps.Lib, deps.Settings, deps.service
 end
 
@@ -31,16 +34,12 @@ local function CreateModule()
 		local hover = theme.ExplorerHover or theme.ButtonHover
 		local userInput = service.UserInputService
 		local function gui(class, parent, name, props)
-			local object = Instance.new(class)
-			object.Name = name
-			object.BorderSizePixel = 0
-			object.BackgroundTransparency = 1
-			object.ZIndex = 42
-			for key, value in pairs(Main.IconProps(props)) do
-				object[key] = value
-			end
-			object.Parent = parent
-			return object
+			props.Name = name
+			props.Parent = parent
+			props.BorderSizePixel = props.BorderSizePixel or 0
+			props.BackgroundTransparency = props.BackgroundTransparency or 1
+			props.ZIndex = props.ZIndex or 42
+			return Create(class, props)
 		end
 		local function text(class, parent, name, caption, position, size)
 			return gui(class, parent, name, {

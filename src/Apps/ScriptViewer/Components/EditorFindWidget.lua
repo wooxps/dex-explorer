@@ -1,10 +1,12 @@
 --!strict
 
 local Apps, Lib, service
+local Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(deps)
+	Create = deps.createSimple
 	Apps, Lib, service = deps.Apps, deps.Lib, deps.service
 end
 ------------------------------ Module ------------------------------
@@ -15,18 +17,11 @@ local function Main()
 		local skin = Apps.StudioEditorSkin
 		local state = { MatchCase = false, WholeWord = false, Regex = false }
 		local view = { Gui = panel, Options = state, Expanded = false, Buttons = {} }
-		local function node(class, props)
-			local object = Instance.new(class)
-			for key, value in pairs(props) do
-				object[key] = value
-			end
-			return object
-		end
 		panel.ClipsDescendants = true
 		panel.BackgroundColor3 = skin.Inactive
 		panel.BorderSizePixel = 0
 		local function field(name, placeholder, y)
-			local input = node("TextBox", {
+			local input = Create("TextBox", {
 				Name = name,
 				Parent = panel,
 				Text = "",
@@ -46,7 +41,7 @@ local function Main()
 				ZIndex = 22,
 			})
 			input:SetAttribute("NativeObjectName", "EmbeddedFindReplace_" .. name .. "LineEdit")
-			node("UIPadding", { Parent = input, PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3) })
+			Create("UIPadding", { Parent = input, PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3) })
 			input:GetPropertyChangedSignal("Text"):Connect(function()
 				local cleaned = input.Text:gsub("[\r\n]", "")
 				if cleaned ~= input.Text then
@@ -65,7 +60,7 @@ local function Main()
 		view.Replace = field("Replace", "Replace...", 26)
 		view.Replace.Visible = false
 		local function control(name, icon, x, y, callback, description, right)
-			local button = node("TextButton", {
+			local button = Create("TextButton", {
 				Name = name,
 				Parent = panel,
 				Text = "",
@@ -132,7 +127,7 @@ local function Main()
 		toggle("MatchCase", "MatchCase", "native/editor/match_case", 24, "Match case")
 		toggle("MatchWholeWord", "WholeWord", "native/editor/whole_word", 44, "Match whole word")
 		toggle("MatchRegularExpression", "Regex", "native/editor/regex", 64, "Use regular expressions")
-		view.Results = node("TextLabel", {
+		view.Results = Create("TextLabel", {
 			Name = "NumResults",
 			Parent = panel,
 			Text = "",
@@ -147,7 +142,7 @@ local function Main()
 			ZIndex = 22,
 		})
 		view.Results:SetAttribute("NativeObjectName", "EmbeddedFindReplace_NumResults")
-		node("Frame", {
+		Create("Frame", {
 			Name = "BottomBorder",
 			Parent = panel,
 			BackgroundColor3 = skin.Border,

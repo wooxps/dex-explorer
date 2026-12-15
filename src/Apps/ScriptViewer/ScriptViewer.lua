@@ -4,7 +4,7 @@
 
 local Main, Lib, Apps, Settings
 local Explorer, Properties, ScriptViewer, Notebook
-local API, RMD, env, service, plr, create, createSimple
+local API, RMD, env, service, plr, Create
 
 ------------------------------ Initialization ------------------------------
 
@@ -19,8 +19,7 @@ local function InitDeps(data)
 	env = data.env
 	service = data.service
 	plr = data.plr
-	create = data.create
-	createSimple = data.createSimple
+	Create = data.createSimple
 end
 
 local function InitAfterMain()
@@ -180,7 +179,7 @@ local function CreateModule()
 		local skin = Apps.StudioEditorSkin
 		local toolbarCommands = {}
 		local function frame(name, y, height)
-			return createSimple("Frame", {
+			return Create("Frame", {
 				Name = name,
 				Parent = content,
 				BorderSizePixel = 0,
@@ -193,7 +192,7 @@ local function CreateModule()
 		tabs.BackgroundColor3 = skin.Chrome
 		local toolbarHost = frame("EditorCommands", 0, 0)
 		toolbarHost.Visible = false
-		local toolbar = createSimple("ScrollingFrame", {
+		local toolbar = Create("ScrollingFrame", {
 			Name = "EditorToolbar",
 			Parent = toolbarHost,
 			Active = true,
@@ -217,7 +216,7 @@ local function CreateModule()
 		footer.Position = UDim2.new(0, 0, 1, -skin.FooterHeight)
 		footer.BackgroundColor3 = skin.Chrome
 		local function button(parent, text, x, width, callback, enabled)
-			local b = createSimple("TextButton", {
+			local b = Create("TextButton", {
 				Parent = parent,
 				Text = text,
 				Position = UDim2.fromOffset(x, 2),
@@ -248,7 +247,7 @@ local function CreateModule()
 			return b
 		end
 		local function box(parent, name, placeholder, x, y, width)
-			local b = createSimple("TextBox", {
+			local b = Create("TextBox", {
 				Name = name,
 				Parent = parent,
 				Text = "",
@@ -266,10 +265,10 @@ local function CreateModule()
 				b.BackgroundColor3 = skin.Inactive
 				b.BorderColor3 = skin.Border
 			end
-			createSimple("UIPadding", { Parent = b, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) })
+			Create("UIPadding", { Parent = b, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) })
 			return b
 		end
-		local status = createSimple("TextLabel", {
+		local status = Create("TextLabel", {
 			Name = "Status",
 			Parent = footer,
 			BackgroundTransparency = 1,
@@ -280,7 +279,7 @@ local function CreateModule()
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
 		Lib.StudioText(status)
-		local location = createSimple("TextLabel", {
+		local location = Create("TextLabel", {
 			Parent = footer,
 			BackgroundTransparency = 1,
 			Position = UDim2.new(1, -135, 0, 0),
@@ -1615,7 +1614,7 @@ local function CreateModule()
 			local header = frame("KeyboardHeader", 0, 34)
 			header.BackgroundColor3 = skin.Chrome
 			header.Visible = false
-			keyboardTitle = createSimple("TextLabel", {
+			keyboardTitle = Create("TextLabel", {
 				Name = "KeyboardDocument",
 				Parent = header,
 				Position = UDim2.fromOffset(10, 0),
@@ -1627,7 +1626,7 @@ local function CreateModule()
 				Text = "",
 			})
 			Lib.StudioText(keyboardTitle)
-			local dismiss = createSimple("TextButton", {
+			local dismiss = Create("TextButton", {
 				Name = "HideKeyboard",
 				Parent = header,
 				Position = UDim2.new(1, -126, 0, 2),

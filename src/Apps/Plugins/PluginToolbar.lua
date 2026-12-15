@@ -1,9 +1,9 @@
 --!strict
 
-local Apps, Lib, Main, Settings, createSimple, userInput
+local Apps, Lib, Main, Settings, Create, userInput
 
 local function InitDeps(deps)
-	Apps, Lib, Main, Settings, createSimple = deps.Apps, deps.Lib, deps.Main, deps.Settings, deps.createSimple
+	Apps, Lib, Main, Settings, Create = deps.Apps, deps.Lib, deps.Main, deps.Settings, deps.createSimple
 	userInput = deps.service.UserInputService
 end
 
@@ -28,20 +28,20 @@ local function CreateModule()
 	function toolbar.Create(parent)
 		local runtime = Apps.PluginRuntime
 		local theme = Settings.Theme
-		local section = createSimple("Frame", {
+		local section = Create("Frame", {
 			Name = "Plugins",
 			Parent = parent,
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, -16, 0, 34),
 		})
-		createSimple("Frame", {
+		Create("Frame", {
 			Name = "Divider",
 			Parent = section,
 			BackgroundColor3 = theme.Outline2,
 			BorderSizePixel = 0,
 			Size = UDim2.new(1, 0, 0, 1),
 		})
-		local title = createSimple("TextLabel", {
+		local title = Create("TextLabel", {
 			Name = "Title",
 			Parent = section,
 			BackgroundTransparency = 1,
@@ -62,14 +62,14 @@ local function CreateModule()
 		end)
 		local unbindAdd = Lib.StudioTooltip(add, "Add Plugin")
 
-		local grid = createSimple("Frame", {
+		local grid = Create("Frame", {
 			Name = "Buttons",
 			Parent = section,
 			Position = UDim2.fromOffset(0, 34),
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, 0),
 		})
-		local layout = createSimple("UIGridLayout", {
+		local layout = Create("UIGridLayout", {
 			Parent = grid,
 			CellSize = UDim2.fromOffset(56, 56),
 			CellPadding = UDim2.fromOffset(6, 4),
@@ -157,7 +157,7 @@ local function CreateModule()
 		end
 
 		local function makeButton(key, data)
-			local button = createSimple("TextButton", {
+			local button = Create("TextButton", {
 				Name = key,
 				Parent = grid,
 				Text = "",
@@ -167,7 +167,7 @@ local function CreateModule()
 				BackgroundTransparency = 1,
 			})
 			Lib.StudioCorner(button, 4)
-			local icon = createSimple("ImageLabel", {
+			local icon = Create("ImageLabel", {
 				Name = "Icon",
 				Parent = button,
 				BackgroundTransparency = 1,
@@ -175,7 +175,7 @@ local function CreateModule()
 				Size = UDim2.fromOffset(24, 24),
 				ScaleType = Enum.ScaleType.Fit,
 			})
-			local caption = createSimple("TextLabel", {
+			local caption = Create("TextLabel", {
 				Parent = button,
 				Name = "Caption",
 				BackgroundTransparency = 1,
@@ -185,7 +185,7 @@ local function CreateModule()
 			})
 			Lib.StudioText(caption)
 			caption.TextSize = 11
-			local initial = createSimple("TextLabel", {
+			local initial = Create("TextLabel", {
 				Parent = icon,
 				Name = "Initial",
 				BackgroundTransparency = 1,

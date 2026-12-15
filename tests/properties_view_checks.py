@@ -1064,7 +1064,7 @@ end
 end
 """
 program += "\ndo\nlocal Properties = {}\nlocal Colors = {Grid=Color3.fromRGB(32,34,39), Surface=Color3.fromRGB(25,26,31)}\n"
-program += props[props.index('\t\tProperties.EntryTemplate = create({'):props.index('\t\tlocal add = Properties.EntryTemplate')]
+program += props[props.index('\t\tlocal function buildPropertyRow()'):props.index('\t\tlocal add = Properties.EntryTemplate')]
 program += props[props.index('\t\tlocal enumArrow = Properties.EntryTemplate'):props.index('\t\tlocal rightButton = Properties.EntryTemplate')]
 program += """
 local entry = Properties.EntryTemplate

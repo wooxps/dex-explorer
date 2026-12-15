@@ -1,18 +1,18 @@
 --!strict
 
-local Main, Lib, service, createSimple
+local Main, Lib, service, Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
-	Main, Lib, service, createSimple = d.Main, d.Lib, d.service, d.createSimple
+	Main, Lib, service, Create = d.Main, d.Lib, d.service, d.createSimple
 end
 ------------------------------ Module ------------------------------
 
 local function CreateModule()
 	local Module = {}
 	function Module.Create(options)
-		local gui = createSimple("Frame", {
+		local gui = Create("Frame", {
 			Name = "ColumnSplitter",
 			Parent = options.Parent,
 			Active = true,

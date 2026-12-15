@@ -1,10 +1,12 @@
 --!strict
 
 local Apps, Main, env, service, Lib
+local Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
+	Create = d.createSimple
 	Apps, Main, env, service, Lib = d.Apps, d.Main, d.env, d.service, d.Lib
 end
 ------------------------------ Module ------------------------------
@@ -30,14 +32,7 @@ local function CreateModule()
 		local exampleToggleHeight = 20
 		local examplePadding = 4
 		local exampleLineHeight = 17
-		local function node(class, props)
-			local obj = Instance.new(class)
-			for k, v in pairs(props) do
-				obj[k] = v
-			end
-			return obj
-		end
-		local popup = node("Frame", {
+		local popup = Create("Frame", {
 			Name = "Autocomplete",
 			Parent = content,
 			Visible = false,
@@ -46,7 +41,7 @@ local function CreateModule()
 			ClipsDescendants = false,
 			ZIndex = 20,
 		})
-		local list = node("ScrollingFrame", {
+		local list = Create("ScrollingFrame", {
 			Name = "Suggestions",
 			Parent = popup,
 			BackgroundColor3 = surface,
@@ -60,7 +55,7 @@ local function CreateModule()
 			CanvasPosition = Vector2.new(),
 			ZIndex = 21,
 		})
-		local docs = node("ScrollingFrame", {
+		local docs = Create("ScrollingFrame", {
 			Name = "Documentation",
 			Parent = popup,
 			BackgroundColor3 = surface,
@@ -75,7 +70,7 @@ local function CreateModule()
 			ZIndex = 21,
 		})
 		local function outline(panel)
-			local shadow = node("Frame", {
+			local shadow = Create("Frame", {
 				Name = panel.Name .. "Shadow",
 				Parent = popup,
 				BackgroundTransparency = 1,
@@ -83,7 +78,7 @@ local function CreateModule()
 				ZIndex = 20,
 			})
 			for offset, opacity in ipairs({ 0.18, 0.12, 0.07, 0.03 }) do
-				node("Frame", {
+				Create("Frame", {
 					Parent = shadow,
 					BackgroundColor3 = Color3.new(),
 					BackgroundTransparency = 1 - opacity,
@@ -92,7 +87,7 @@ local function CreateModule()
 					Size = UDim2.new(1, -2, 0, 1),
 					ZIndex = 20,
 				})
-				node("Frame", {
+				Create("Frame", {
 					Parent = shadow,
 					BackgroundColor3 = Color3.new(),
 					BackgroundTransparency = 1 - opacity,
@@ -102,7 +97,7 @@ local function CreateModule()
 					ZIndex = 20,
 				})
 			end
-			local overlay = node("Frame", {
+			local overlay = Create("Frame", {
 				Name = panel.Name .. "Outline",
 				Parent = popup,
 				BackgroundTransparency = 1,
@@ -115,7 +110,7 @@ local function CreateModule()
 				{ UDim2.new(), UDim2.new(0, 1, 1, 0) },
 				{ UDim2.new(1, -1, 0, 0), UDim2.new(0, 1, 1, 0) },
 			}) do
-				node("Frame", {
+				Create("Frame", {
 					Parent = overlay,
 					BackgroundColor3 = Color3.new(),
 					BorderSizePixel = 0,
@@ -130,7 +125,7 @@ local function CreateModule()
 			end
 		end
 		local listOutline, docsOutline = outline(list), outline(docs)
-		local divider = node("Frame", {
+		local divider = Create("Frame", {
 			Name = "HeaderDivider",
 			Parent = docs,
 			BackgroundColor3 = Color3.new(),
@@ -138,7 +133,7 @@ local function CreateModule()
 			Size = UDim2.new(1, 0, 0, 1),
 			ZIndex = 22,
 		})
-		local signature = node("TextLabel", {
+		local signature = Create("TextLabel", {
 			Name = "Signature",
 			Parent = docs,
 			BackgroundTransparency = 1,
@@ -150,7 +145,7 @@ local function CreateModule()
 			LineHeight = 1.2,
 			ZIndex = 22,
 		})
-		local description = node("TextLabel", {
+		local description = Create("TextLabel", {
 			Name = "Description",
 			Parent = docs,
 			BackgroundTransparency = 1,
@@ -165,7 +160,7 @@ local function CreateModule()
 			AutomaticSize = Enum.AutomaticSize.Y,
 			ZIndex = 22,
 		})
-		local link = node("TextButton", {
+		local link = Create("TextButton", {
 			Name = "DocumentationLink",
 			Parent = docs,
 			BackgroundTransparency = 1,
@@ -191,7 +186,7 @@ local function CreateModule()
 		end
 		local sampleExpanded = true
 		local lastClicked, lastClickTime
-		local sampleButton = node("TextButton", {
+		local sampleButton = Create("TextButton", {
 			Name = "CodeExampleToggle",
 			Parent = docs,
 			Visible = false,
@@ -200,7 +195,7 @@ local function CreateModule()
 			Text = "",
 			ZIndex = 22,
 		})
-		local sampleChevron = node("ImageLabel", {
+		local sampleChevron = Create("ImageLabel", {
 			Name = "Chevron",
 			Parent = sampleButton,
 			BackgroundTransparency = 1,
@@ -208,7 +203,7 @@ local function CreateModule()
 			Position = UDim2.fromOffset(1, 2),
 			ZIndex = 23,
 		})
-		local sampleCaption = node("TextLabel", {
+		local sampleCaption = Create("TextLabel", {
 			Name = "Caption",
 			Parent = sampleButton,
 			BackgroundTransparency = 1,
@@ -338,7 +333,7 @@ local function CreateModule()
 			Main.SetIcon(sampleChevron, Main.GetStudioIcon and Main.GetStudioIcon("native/find-all/" .. arrow) or "")
 			if layout.Sample and sampleExpanded then
 				if not samplePreview then
-					samplePanel = node("Frame", {
+					samplePanel = Create("Frame", {
 						Name = "CodeExample",
 						Parent = docs,
 						BackgroundColor3 = Color3.fromRGB(37, 37, 37),
@@ -455,7 +450,7 @@ local function CreateModule()
 			for row = 1, count do
 				local button = self.Rows[row]
 				if not button then
-					button = node("TextButton", {
+					button = Create("TextButton", {
 						Name = "Suggestion" .. row,
 						Parent = list,
 						AutoButtonColor = false,
@@ -482,13 +477,13 @@ local function CreateModule()
 							cf.GuiElems.EditBox:CaptureFocus()
 						end
 					end)
-					node("ImageLabel", {
+					Create("ImageLabel", {
 						Name = "Kind",
 						Parent = button,
 						BackgroundTransparency = 1,
 						ZIndex = 23,
 					})
-					node("TextLabel", {
+					Create("TextLabel", {
 						Name = "Label",
 						Parent = button,
 						BackgroundTransparency = 1,

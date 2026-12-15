@@ -1,10 +1,12 @@
 --!strict
 
 local Main, Lib, Apps, Settings, service
+local Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
+	Create = d.createSimple
 	Main, Lib, Apps, Settings, service = d.Main, d.Lib, d.Apps, d.Settings, d.service
 end
 ------------------------------ Module ------------------------------
@@ -51,13 +53,6 @@ local function CreateModule()
 		if not ok then
 			error(problem or "Transform failed", 0)
 		end
-	end
-	local function node(class, props)
-		local object = Instance.new(class)
-		for key, value in pairs(Main.IconProps(props)) do
-			object[key] = value
-		end
-		return object
 	end
 	local function report(problem)
 		Tools.LastError = tostring(problem)
@@ -484,7 +479,7 @@ local function CreateModule()
 		end
 		local box, size = Apps.TransformSession.PivotBox(roots[1])
 		if box == hotspotBox and size == hotspotSize then return end
-		if not hotspotFolder then hotspotFolder = node("Folder", {Name="PivotHotspots",Parent=gui}) end
+		if not hotspotFolder then hotspotFolder = Create("Folder", {Name="PivotHotspots",Parent=gui}) end
 		local parts = hotspotFolder:GetChildren()
 		local localBox = workspace.Terrain.CFrame:ToObjectSpace(box)
 		local i = 0
@@ -492,7 +487,7 @@ local function CreateModule()
 			for y=-1,1 do
 				for z=-1,1 do
 					i += 1
-					local dot = parts[i] or node("SphereHandleAdornment",{Parent=hotspotFolder,Adornee=workspace.Terrain,
+					local dot = parts[i] or Create("SphereHandleAdornment",{Parent=hotspotFolder,Adornee=workspace.Terrain,
 						Color3=Color3.fromRGB(230,52,175),AlwaysOnTop=true,ZIndex=2})
 					dot.CFrame = localBox * CFrame.new(Vector3.new(x,y,z)*size*0.5)
 					dot.Radius = math.clamp(size.Magnitude*0.013,0.03,0.16)
@@ -796,7 +791,7 @@ local function CreateModule()
 		finish(true)
 	end
 	local function makeButton(parent, key, text, x, width, callback)
-		local b = node("TextButton", {
+		local b = Create("TextButton", {
 			Name = key,
 			Parent = parent,
 			Position = UDim2.fromOffset(x + 20, 4),
@@ -810,7 +805,7 @@ local function CreateModule()
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
 		})
-		node("UICorner", { Parent = b, CornerRadius = UDim.new(0, 3) })
+		Create("UICorner", { Parent = b, CornerRadius = UDim.new(0, 3) })
 		b.MouseButton1Click:Connect(callback)
 		b.MouseEnter:Connect(function()
 			buttonHovers[b] = true
@@ -864,7 +859,7 @@ local function CreateModule()
 		local config = { Mode = "Center", Space = "World", Relative = "Selection Bounds" }
 		local axesOn = { X=true, Y=false, Z=false }
 		local colors, planes = {}, {}
-		local activeBox = node("SelectionBox",{ Parent=d.gui, Color3=Color3.fromRGB(255,165,38), LineThickness=0.035 })
+		local activeBox = Create("SelectionBox",{ Parent=d.gui, Color3=Color3.fromRGB(255,165,38), LineThickness=0.035 })
 		local update
 		local function choices(key, caption, y, values)
 			d.label(d.panel,caption,20,y,120,28,14,true)
@@ -886,7 +881,7 @@ local function CreateModule()
 		choices("Axes","Axes",130,{"X","Y","Z"})
 		choices("Relative","Relative To",171,{"Selection Bounds","Active Object"})
 		for _, axis in {"X","Y","Z"} do
-			planes[axis] = node("BoxHandleAdornment",{Parent=d.gui, Adornee=workspace.Terrain,
+			planes[axis] = Create("BoxHandleAdornment",{Parent=d.gui, Adornee=workspace.Terrain,
 				Color3=Color3.fromRGB(255,153,48),Transparency=0.68,AlwaysOnTop=true,ZIndex=1,Visible=false})
 		end
 		local anchor: Instance?
@@ -991,7 +986,7 @@ local function CreateModule()
 		if gui then
 			return
 		end
-		gui = node("ScreenGui", {
+		gui = Create("ScreenGui", {
 			Name = "DexTransformTools",
 			IgnoreGuiInset = true,
 			ResetOnSpawn = false,
@@ -999,7 +994,7 @@ local function CreateModule()
 			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		})
 		Lib.ShowGui(gui)
-		bar = node("Frame", {
+		bar = Create("Frame", {
 			Name = "Toolbar",
 			Parent = gui,
 			AnchorPoint = Vector2.new(0.5, 1),
@@ -1010,9 +1005,9 @@ local function CreateModule()
 			Active = true,
 			Visible = false,
 		})
-		node("UICorner", { Parent = bar, CornerRadius = UDim.new(0, 4) })
-		node("UIStroke", { Parent = bar, Color = Settings.Theme.Outline2, Thickness = 1 })
-		local grip = node("Frame", {
+		Create("UICorner", { Parent = bar, CornerRadius = UDim.new(0, 4) })
+		Create("UIStroke", { Parent = bar, Color = Settings.Theme.Outline2, Thickness = 1 })
+		local grip = Create("Frame", {
 			Name = "DragHandle",
 			Parent = bar,
 			Position = UDim2.fromOffset(2, 4),
@@ -1022,7 +1017,7 @@ local function CreateModule()
 		})
 		for x = 0, 1 do
 			for y = 0, 2 do
-				node("Frame", {
+				Create("Frame", {
 					Parent = grip,
 					Position = UDim2.fromOffset(6 + x * 5, 7 + y * 5),
 					Size = UDim2.fromOffset(2, 2),
@@ -1055,7 +1050,7 @@ local function CreateModule()
 				Tools.SetTool(selected)
 			end)
 			buttons[tool] = b
-			node("ImageLabel", {
+			Create("ImageLabel", {
 				Parent = b,
 				Name = "Icon",
 				BackgroundTransparency = 1,
@@ -1065,7 +1060,7 @@ local function CreateModule()
 			})
 			Lib.StudioTooltip(b, tool .. " (" .. index .. ")")
 		end
-		node("Frame", {
+		Create("Frame", {
 			Parent = bar,
 			Position = UDim2.fromOffset(156, 8),
 			Size = UDim2.fromOffset(1, 20),
@@ -1106,7 +1101,7 @@ local function CreateModule()
 		end)
 		buttons.Options.TextSize = 24
 		buttons.Close.TextSize = 24
-		options = node("Frame", {
+		options = Create("Frame", {
 			Name = "Snapping",
 			Parent = bar,
 			Position = UDim2.fromOffset(132, -120),
@@ -1116,15 +1111,15 @@ local function CreateModule()
 			Active = true,
 			Visible = false,
 		})
-		node("UICorner", { Parent = options, CornerRadius = UDim.new(0, 4) })
-		node("UIStroke", { Parent = options, Color = Settings.Theme.Outline2, Thickness = 1 })
+		Create("UICorner", { Parent = options, CornerRadius = UDim.new(0, 4) })
+		Create("UIStroke", { Parent = options, Color = Settings.Theme.Outline2, Thickness = 1 })
 		for index, setting in ipairs({
 			{ "MoveSnap", "Move", "studs" },
 			{ "RotateSnap", "Rotate", "°" },
 			{ "ScaleSnap", "Scale", "studs" },
 		}) do
 			local key = setting[1]
-			node("TextLabel", {
+			Create("TextLabel", {
 				Parent = options,
 				Position = UDim2.fromOffset(12, 8 + (index - 1) * 32),
 				Size = UDim2.fromOffset(62, 28),
@@ -1135,7 +1130,7 @@ local function CreateModule()
 				TextColor3 = Settings.Theme.Text,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			})
-			local box = node("TextBox", {
+			local box = Create("TextBox", {
 				Name = key,
 				Parent = options,
 				Position = UDim2.fromOffset(76, 8 + (index - 1) * 32),
@@ -1157,7 +1152,7 @@ local function CreateModule()
 				end
 				box.Text = tostring(target[key])
 			end)
-			node("TextLabel", {
+			Create("TextLabel", {
 				Name = key .. "Unit",
 				Parent = options,
 				Position = UDim2.fromOffset(142, 8 + (index - 1) * 32),
@@ -1193,7 +1188,7 @@ local function CreateModule()
 				Tools.OpenAlign()
 			end
 		end)
-		readout = node("TextLabel", {
+		readout = Create("TextLabel", {
 			Name = "Delta",
 			Parent = gui,
 			AnchorPoint = Vector2.new(0.5, 0.5),

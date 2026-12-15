@@ -1,10 +1,12 @@
 --!strict
 
 local Apps, Main, Lib, service, Settings
+local Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
+	Create = d.createSimple
 	Apps, Main, Lib, service, Settings = d.Apps, d.Main, d.Lib, d.service, d.Settings
 end
 ------------------------------ Module ------------------------------
@@ -19,14 +21,7 @@ local function CreateModule()
 		local activeRowColor = Color3.fromRGB(2, 77, 158)
 		local rowHeight, queryHeight = 52, 24
 		local escape = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;" }
-		local function node(class, props)
-			local obj = Instance.new(class)
-			for k, v in pairs(props) do
-				obj[k] = v
-			end
-			return obj
-		end
-		local panel = node("Frame", {
+		local panel = Create("Frame", {
 			Name = "FunctionFilter",
 			Parent = content,
 			Visible = false,
@@ -37,7 +32,7 @@ local function CreateModule()
 			ClipsDescendants = true,
 			ZIndex = 30,
 		})
-		node("Frame", {
+		Create("Frame", {
 			Name = "FilterBorder",
 			Parent = panel,
 			BackgroundColor3 = panelBorder,
@@ -45,7 +40,7 @@ local function CreateModule()
 			Size = UDim2.new(1, 0, 0, queryHeight),
 			ZIndex = 31,
 		})
-		local query = node("TextBox", {
+		local query = Create("TextBox", {
 			Name = "Filter",
 			Parent = panel,
 			ClearTextOnFocus = false,
@@ -61,8 +56,8 @@ local function CreateModule()
 			TextXAlignment = Enum.TextXAlignment.Left,
 			ZIndex = 32,
 		})
-		node("UIPadding", { Parent = query, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) })
-		node("Frame", {
+		Create("UIPadding", { Parent = query, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) })
+		Create("Frame", {
 			Name = "ListBorder",
 			Parent = panel,
 			BackgroundColor3 = panelBorder,
@@ -71,7 +66,7 @@ local function CreateModule()
 			Size = UDim2.new(1, 0, 1, -queryHeight),
 			ZIndex = 31,
 		})
-		local list = node("ScrollingFrame", {
+		local list = Create("ScrollingFrame", {
 			Name = "Functions",
 			Parent = panel,
 			BackgroundColor3 = panelColor,
@@ -469,7 +464,7 @@ local function CreateModule()
 				local at = first + row - 1
 				local item = row <= visibleRows and filtered[at]
 				if not b and item then
-					b = node("TextButton", {
+					b = Create("TextButton", {
 						Name = "Function" .. row,
 						Parent = list,
 						BorderSizePixel = 0,
@@ -483,7 +478,7 @@ local function CreateModule()
 						TextColor3 = Color3.new(1, 1, 1),
 						ZIndex = 33,
 					})
-					node("UIPadding", { Parent = b, PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 6) })
+					Create("UIPadding", { Parent = b, PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 6) })
 					rows[row] = b
 					b.MouseButton1Click:Connect(function()
 						local n = b:GetAttribute("ItemIndex")

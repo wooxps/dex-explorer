@@ -1,10 +1,12 @@
 --!strict
 
 local Main, Lib, Apps, service
+local Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
+	Create = d.createSimple
 	Main, Lib, Apps, service = d.Main, d.Lib, d.Apps, d.service
 end
 ------------------------------ Module ------------------------------
@@ -29,13 +31,6 @@ local function CreateModule()
 		Muted = Color3.fromRGB(155, 157, 165),
 		Selected = Color3.fromRGB(9, 71, 113),
 	}
-	local function node(class, props)
-		local value = Instance.new(class)
-		for key, item in pairs(Main.IconProps(props)) do
-			value[key] = item
-		end
-		return value
-	end
 	local function escaped(text)
 		return text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
 	end
@@ -48,7 +43,7 @@ local function CreateModule()
 		return Main.GetStudioIcon and Main.GetStudioIcon(key) or ""
 	end
 	local function label(parent, name, size)
-		return node("TextLabel", {
+		return Create("TextLabel", {
 			Parent = parent,
 			Name = name,
 			Text = "",
@@ -118,7 +113,7 @@ local function CreateModule()
 		for slot = 1, count do
 			local record = rows[slot]
 			if not record then
-				local gui = node("TextButton", {
+				local gui = Create("TextButton", {
 					Name = "ReferenceRow",
 					Parent = list,
 					Text = "",
@@ -128,7 +123,7 @@ local function CreateModule()
 					AutoButtonColor = false,
 					Size = UDim2.new(1, -6, 0, 22),
 				})
-				local arrow = node("ImageLabel", {
+				local arrow = Create("ImageLabel", {
 					Name = "Arrow",
 					Parent = gui,
 					Image = asset("native/editor/submenu"),
@@ -402,14 +397,14 @@ local function CreateModule()
 		end
 		local content = window.GuiElems.Content
 		content.BackgroundColor3 = colors.Surface
-		local bar = node("Frame", {
+		local bar = Create("Frame", {
 			Name = "Toolbar",
 			Parent = content,
 			Size = UDim2.new(1, 0, 0, 30),
 			BackgroundColor3 = colors.Chrome,
 			BorderSizePixel = 0,
 		})
-		filter = node("TextBox", {
+		filter = Create("TextBox", {
 			Name = "Filter",
 			Parent = bar,
 			Text = "",
@@ -426,9 +421,9 @@ local function CreateModule()
 			Position = UDim2.fromOffset(5, 4),
 			Size = UDim2.new(1, -69, 0, 22),
 		})
-		node("UIPadding", { Parent = filter, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) })
+		Create("UIPadding", { Parent = filter, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) })
 		local function action(name, key, x, callback, description)
-			local button = node("TextButton", {
+			local button = Create("TextButton", {
 				Name = name,
 				Parent = bar,
 				Text = "",
@@ -439,7 +434,7 @@ local function CreateModule()
 				BorderSizePixel = 0,
 				AutoButtonColor = false,
 			})
-			node("ImageLabel", {
+			Create("ImageLabel", {
 				Name = "Icon",
 				Parent = button,
 				Image = asset(key),
@@ -464,7 +459,7 @@ local function CreateModule()
 			Finder.Cancel()
 			update()
 		end, "Stop search")
-		list = node("ScrollingFrame", {
+		list = Create("ScrollingFrame", {
 			Name = "Results",
 			Parent = content,
 			Position = UDim2.fromOffset(0, 30),
@@ -481,7 +476,7 @@ local function CreateModule()
 		empty.Size = UDim2.new(1, -24, 0, 46)
 		empty.TextColor3 = colors.Muted
 		empty.TextWrapped = true
-		local footer = node("Frame", {
+		local footer = Create("Frame", {
 			Name = "Footer",
 			Parent = content,
 			Position = UDim2.new(0, 0, 1, -22),

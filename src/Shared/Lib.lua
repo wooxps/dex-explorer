@@ -5,7 +5,7 @@
 
 local Main, Lib, Apps, Settings
 local Explorer, Properties, ScriptViewer, Notebook
-local API, RMD, env, service, plr, create, createSimple
+local API, RMD, env, service, plr, Create
 
 ------------------------------ Initialization ------------------------------
 
@@ -20,8 +20,7 @@ local function InitDeps(data)
 	env = data.env
 	service = data.service
 	plr = data.plr
-	create = data.create
-	createSimple = data.createSimple
+	Create = data.createSimple
 end
 
 local function InitAfterMain()
@@ -127,7 +126,7 @@ local function CreateModule()
 		return Apps.TooltipActions.Bind(button, text)
 	end
 	Lib.StudioButton = function(parent, name, text, position, size)
-		local button = createSimple("TextButton", {
+		local button = Create("TextButton", {
 			Name = name,
 			Parent = parent,
 			Text = text,
@@ -200,7 +199,7 @@ local function CreateModule()
 		button.Text = ""
 		local layer = (button.ZIndex or 1) + 1
 		local size = kind == "Insert" and 14 or 16
-		local icon = createSimple("Frame", {
+		local icon = Create("Frame", {
 			Name = "StudioIcon",
 			Parent = button,
 			ZIndex = layer,
@@ -209,7 +208,7 @@ local function CreateModule()
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromOffset(size, size),
 		})
-		createSimple("ImageLabel", {
+		Create("ImageLabel", {
 			Name = "Native",
 			Parent = icon,
 			ZIndex = layer,
@@ -228,7 +227,7 @@ local function CreateModule()
 		end
 		local icon = button:FindFirstChild("NativeIcon")
 		if not icon then
-			icon = createSimple("ImageLabel", {
+			icon = Create("ImageLabel", {
 				Name = "NativeIcon",
 				Parent = button,
 				BackgroundTransparency = 1,
@@ -260,7 +259,7 @@ local function CreateModule()
 			return
 		end
 		if not icon then
-			icon = createSimple("ImageLabel", {
+			icon = Create("ImageLabel", {
 				Name = "DockChevron",
 				Parent = button,
 				BackgroundTransparency = 1,
@@ -296,7 +295,7 @@ local function CreateModule()
 			legacy.Visible = false
 		end
 		if not icon then
-			icon = createSimple("ImageLabel", {
+			icon = Create("ImageLabel", {
 				Name = "StudioChevron",
 				Parent = target,
 				BackgroundTransparency = 1,
@@ -550,14 +549,14 @@ local function CreateModule()
 
 	Lib.CreateArrow = function(size, num, dir)
 		local max = num
-		local arrowFrame = createSimple("Frame", {
+		local arrowFrame = Create("Frame", {
 			BackgroundTransparency = 1,
 			Name = "Arrow",
 			Size = UDim2.new(0, size, 0, size),
 		})
 		if dir == "up" then
 			for i = 1, num do
-				local newLine = createSimple("Frame", {
+				local newLine = Create("Frame", {
 					BackgroundColor3 = Color3.new(220 / 255, 220 / 255, 220 / 255),
 					BorderSizePixel = 0,
 					Position = UDim2.new(
@@ -573,7 +572,7 @@ local function CreateModule()
 			return arrowFrame
 		elseif dir == "down" then
 			for i = 1, num do
-				local newLine = createSimple("Frame", {
+				local newLine = Create("Frame", {
 					BackgroundColor3 = Color3.new(220 / 255, 220 / 255, 220 / 255),
 					BorderSizePixel = 0,
 					Position = UDim2.new(
@@ -589,7 +588,7 @@ local function CreateModule()
 			return arrowFrame
 		elseif dir == "left" then
 			for i = 1, num do
-				local newLine = createSimple("Frame", {
+				local newLine = Create("Frame", {
 					BackgroundColor3 = Color3.new(220 / 255, 220 / 255, 220 / 255),
 					BorderSizePixel = 0,
 					Position = UDim2.new(
@@ -605,7 +604,7 @@ local function CreateModule()
 			return arrowFrame
 		elseif dir == "right" then
 			for i = 1, num do
-				local newLine = createSimple("Frame", {
+				local newLine = Create("Frame", {
 					BackgroundColor3 = Color3.new(220 / 255, 220 / 255, 220 / 255),
 					BorderSizePixel = 0,
 					Position = UDim2.new(
@@ -2525,7 +2524,7 @@ local function CreateModule()
 		end
 
 		local function createFrame(self)
-			local newFrame = createSimple("Frame", {
+			local newFrame = Create("Frame", {
 				Style = 0,
 				Active = true,
 				AnchorPoint = Vector2.new(0, 0),
@@ -2547,7 +2546,7 @@ local function CreateModule()
 
 			if self.Horizontal then
 				newFrame.Size = UDim2.new(1, 0, 0, 10)
-				button1 = createSimple("ImageButton", {
+				button1 = Create("ImageButton", {
 					Parent = newFrame,
 					Name = "Left",
 					Size = UDim2.new(0, 16, 0, 16),
@@ -2556,7 +2555,7 @@ local function CreateModule()
 					AutoButtonColor = false,
 				})
 				createArrow(16, 4, "left").Parent = button1
-				button2 = createSimple("ImageButton", {
+				button2 = Create("ImageButton", {
 					Parent = newFrame,
 					Name = "Right",
 					Position = UDim2.new(1, -16, 0, 0),
@@ -2568,7 +2567,7 @@ local function CreateModule()
 				createArrow(16, 4, "right").Parent = button2
 			else
 				newFrame.Size = UDim2.new(0, 10, 1, 0)
-				button1 = createSimple("ImageButton", {
+				button1 = Create("ImageButton", {
 					Parent = newFrame,
 					Name = "Up",
 					Size = UDim2.new(0, 16, 0, 16),
@@ -2577,7 +2576,7 @@ local function CreateModule()
 					AutoButtonColor = false,
 				})
 				createArrow(16, 4, "up").Parent = button1
-				button2 = createSimple("ImageButton", {
+				button2 = Create("ImageButton", {
 					Parent = newFrame,
 					Name = "Down",
 					Position = UDim2.new(0, 0, 1, -16),
@@ -2589,7 +2588,7 @@ local function CreateModule()
 				createArrow(16, 4, "down").Parent = button2
 			end
 
-			local scrollThumbFrame = createSimple("ImageButton", {
+			local scrollThumbFrame = Create("ImageButton", {
 				BackgroundTransparency = 1,
 				Parent = newFrame,
 			})
@@ -2604,7 +2603,7 @@ local function CreateModule()
 			local thumbPress = false
 			local thumbFramePress = false
 
-			local scrollThumb = createSimple("Frame", {
+			local scrollThumb = Create("Frame", {
 				BackgroundColor3 = Color3.fromRGB(112, 112, 116),
 				BackgroundTransparency = 0.25,
 				BorderSizePixel = 0,
@@ -2635,7 +2634,7 @@ local function CreateModule()
 				end
 			end)
 
-			local markerFrame = createSimple("Frame", {
+			local markerFrame = Create("Frame", {
 				BackgroundTransparency = 1,
 				Name = "Markers",
 				Size = UDim2.new(1, 0, 1, 0),
@@ -2936,7 +2935,7 @@ local function CreateModule()
 
 			for i, v in pairs(self.Markers) do
 				if i < self.TotalSpace then
-					createSimple("Frame", {
+					Create("Frame", {
 						BackgroundTransparency = 0,
 						BackgroundColor3 = v,
 						BorderSizePixel = 0,
@@ -3187,14 +3186,14 @@ local function CreateModule()
 			if resizeCursorGui and resizeCursorGui.Parent and resizeCursorImage then
 				return true
 			end
-			resizeCursorGui = createSimple("ScreenGui", {
+			resizeCursorGui = Create("ScreenGui", {
 				Name = "DeXResizeCursor",
 				ResetOnSpawn = false,
 				IgnoreGuiInset = true,
 				DisplayOrder = (Main.DisplayOrders.Core or Main.DisplayOrders.Menu or 100000) + 100,
 			})
 			resizeCursorGui:SetAttribute("DexCursorOverlay", true)
-			resizeCursorImage = createSimple("ImageLabel", {
+			resizeCursorImage = Create("ImageLabel", {
 				Name = "Cursor",
 				Parent = resizeCursorGui,
 				Visible = false,
@@ -3874,280 +3873,213 @@ local function CreateModule()
 		end
 
 		local createGui = function(self)
-			local gui = create({
-				{ 1, "ScreenGui", { Name = "Window" } },
-				{
-					2,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "Main",
-						Parent = { 1 },
-						Position = UDim2.new(0.40000000596046, 0, 0.40000000596046, 0),
-						Size = UDim2.new(0, 300, 0, 300),
-					},
-				},
-				{
-					3,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.17647059261799, 0.17647059261799, 0.17647059261799),
-						BorderSizePixel = 0,
-						Name = "Content",
-						Parent = { 2 },
-						Position = UDim2.new(0, 0, 0, 20),
-						Size = UDim2.new(1, 0, 1, -20),
-						ClipsDescendants = true,
-					},
-				},
-				{
-					4,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.fromRGB(33, 33, 33),
-						BorderSizePixel = 0,
-						Name = "Line",
-						Parent = { 3 },
-						Size = UDim2.new(1, 0, 0, 1),
-					},
-				},
-				{
-					5,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(0.20392157137394, 0.20392157137394, 0.20392157137394),
-						BorderSizePixel = 0,
-						Name = "TopBar",
-						Parent = { 2 },
-						Size = UDim2.new(1, 0, 0, 20),
-						Text = "",
-					},
-				},
-				{
-					6,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "Title",
-						Parent = { 5 },
-						Position = UDim2.new(0, 5, 0, 0),
-						Size = UDim2.new(1, -10, 0, 20),
-						Text = "Window",
-						TextColor3 = Color3.new(1, 1, 1),
-						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{
-					7,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(0.12549020349979, 0.12549020349979, 0.12549020349979),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Close",
-						Parent = { 5 },
-						Position = UDim2.new(1, -18, 0, 2),
-						Size = UDim2.new(0, 16, 0, 16),
-						Text = "",
-						TextColor3 = Color3.new(1, 1, 1),
-						TextSize = 14,
-					},
-				},
-				{
-					8,
-					"ImageLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Image = Lib.PanelAsset("close") or "",
-						Parent = { 7 },
-						Position = UDim2.new(0, 3, 0, 3),
-						Size = UDim2.new(0, 10, 0, 10),
-					},
-				},
-				{ 9, "UICorner", { CornerRadius = UDim.new(0, 4), Parent = { 7 } } },
-				{ 9, "UICorner", { CornerRadius = UDim.new(0, 4), Parent = { 2 } } },
-				{
-					10,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(0.12549020349979, 0.12549020349979, 0.12549020349979),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Minimize",
-						Parent = { 5 },
-						Position = UDim2.new(1, -36, 0, 2),
-						Size = UDim2.new(0, 16, 0, 16),
-						Text = "",
-						TextColor3 = Color3.new(1, 1, 1),
-						TextSize = 14,
-					},
-				},
-				{
-					11,
-					"ImageLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Image = Lib.PanelAsset("pin") or "rbxassetid://5034768003",
-						Parent = { 10 },
-						Position = UDim2.new(0, 3, 0, 3),
-						Size = UDim2.new(0, 10, 0, 10),
-					},
-				},
-				{ 12, "UICorner", { CornerRadius = UDim.new(0, 4), Parent = { 10 } } },
-				{
-					13,
-					"ImageLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Image = "rbxassetid://1427967925",
-						Name = "Outlines",
-						Parent = { 2 },
-						Position = UDim2.new(0, -5, 0, -5),
-						ScaleType = 1,
-						Size = UDim2.new(1, 10, 1, 10),
-						SliceCenter = Rect.new(6, 6, 25, 25),
-						TileSize = UDim2.new(0, 20, 0, 20),
-					},
-				},
-				{
-					14,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Name = "ResizeControls",
-						Parent = { 2 },
-						Position = UDim2.new(0, -5, 0, -5),
-						Size = UDim2.new(1, 10, 1, 10),
-					},
-				},
-				{
-					15,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.27450981736183, 0.27450981736183, 0.27450981736183),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "North",
-						Parent = { 14 },
-						Position = UDim2.new(0, 10, 0, 0),
-						Size = UDim2.new(1, -20, 0, 10),
-					},
-				},
-				{
-					16,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.27450981736183, 0.27450981736183, 0.27450981736183),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "South",
-						Parent = { 14 },
-						Position = UDim2.new(0, 10, 1, -10),
-						Size = UDim2.new(1, -20, 0, 10),
-					},
-				},
-				{
-					17,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.27450981736183, 0.27450981736183, 0.27450981736183),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "NorthEast",
-						Parent = { 14 },
-						Position = UDim2.new(1, -10, 0, 0),
-						Size = UDim2.new(0, 10, 0, 10),
-					},
-				},
-				{
-					18,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.27450981736183, 0.27450981736183, 0.27450981736183),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "East",
-						Parent = { 14 },
-						Position = UDim2.new(1, -10, 0, 10),
-						Size = UDim2.new(0, 10, 1, -20),
-					},
-				},
-				{
-					19,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.27450981736183, 0.27450981736183, 0.27450981736183),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "West",
-						Parent = { 14 },
-						Position = UDim2.new(0, 0, 0, 10),
-						Size = UDim2.new(0, 10, 1, -20),
-					},
-				},
-				{
-					20,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.27450981736183, 0.27450981736183, 0.27450981736183),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "SouthEast",
-						Parent = { 14 },
-						Position = UDim2.new(1, -10, 1, -10),
-						Size = UDim2.new(0, 10, 0, 10),
-					},
-				},
-				{
-					21,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.27450981736183, 0.27450981736183, 0.27450981736183),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "NorthWest",
-						Parent = { 14 },
-						Size = UDim2.new(0, 10, 0, 10),
-					},
-				},
-				{
-					22,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.27450981736183, 0.27450981736183, 0.27450981736183),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "SouthWest",
-						Parent = { 14 },
-						Position = UDim2.new(0, 0, 1, -10),
-						Size = UDim2.new(0, 10, 0, 10),
-					},
-				},
-			})
+			local function buildWindow(): ScreenGui
+				local window = Create("ScreenGui", {
+					Name = "Window",
+				})
+				local main = Create("Frame", {
+					Name = "Main",
+					Parent = window,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Position = UDim2.fromScale(0.40000000596046, 0.40000000596046),
+					Size = UDim2.fromOffset(300, 300),
+				})
+				local content = Create("Frame", {
+					Name = "Content",
+					Parent = main,
+					BackgroundColor3 = Color3.fromRGB(45, 45, 45),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(0, 20),
+					Size = UDim2.new(1, 0, 1, -20),
+					ClipsDescendants = true,
+				})
+				Create("Frame", {
+					Name = "Line",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(33, 33, 33),
+					BorderSizePixel = 0,
+					Size = UDim2.new(1, 0, 0, 1),
+				})
+				local topBar = Create("TextButton", {
+					Name = "TopBar",
+					Parent = main,
+					AutoButtonColor = false,
+					BackgroundColor3 = Color3.fromRGB(52, 52, 52),
+					BorderSizePixel = 0,
+					Size = UDim2.new(1, 0, 0, 20),
+					Text = "",
+				})
+				Create("TextLabel", {
+					Name = "Title",
+					Parent = topBar,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(5, 0),
+					Size = UDim2.new(1, -10, 0, 20),
+					Text = "Window",
+					TextColor3 = Color3.fromRGB(255, 255, 255),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Left,
+				})
+				local close = Create("TextButton", {
+					Name = "Close",
+					Parent = topBar,
+					AutoButtonColor = false,
+					BackgroundColor3 = Color3.fromRGB(32, 32, 32),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.new(1, -18, 0, 2),
+					Size = UDim2.fromOffset(16, 16),
+					Text = "",
+					TextColor3 = Color3.fromRGB(255, 255, 255),
+					TextSize = 14,
+				})
+				Create("ImageLabel", {
+					Parent = close,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Image = Lib.PanelAsset("close") or "",
+					Position = UDim2.fromOffset(3, 3),
+					Size = UDim2.fromOffset(10, 10),
+				})
+				Create("UICorner", {
+					Parent = main,
+					CornerRadius = UDim.new(0, 4),
+				})
+				local minimize = Create("TextButton", {
+					Name = "Minimize",
+					Parent = topBar,
+					AutoButtonColor = false,
+					BackgroundColor3 = Color3.fromRGB(32, 32, 32),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.new(1, -36, 0, 2),
+					Size = UDim2.fromOffset(16, 16),
+					Text = "",
+					TextColor3 = Color3.fromRGB(255, 255, 255),
+					TextSize = 14,
+				})
+				Create("ImageLabel", {
+					Parent = minimize,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Image = Lib.PanelAsset("pin") or "rbxassetid://5034768003",
+					Position = UDim2.fromOffset(3, 3),
+					Size = UDim2.fromOffset(10, 10),
+				})
+				Create("UICorner", {
+					Parent = minimize,
+					CornerRadius = UDim.new(0, 4),
+				})
+				Create("ImageLabel", {
+					Name = "Outlines",
+					Parent = main,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Image = "rbxassetid://1427967925",
+					Position = UDim2.fromOffset(-5, -5),
+					ScaleType = Enum.ScaleType.Slice,
+					Size = UDim2.new(1, 10, 1, 10),
+					SliceCenter = Rect.new(6, 6, 25, 25),
+					TileSize = UDim2.fromOffset(20, 20),
+				})
+				local resizeControls = Create("Frame", {
+					Name = "ResizeControls",
+					Parent = main,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(-5, -5),
+					Size = UDim2.new(1, 10, 1, 10),
+				})
+				Create("Frame", {
+					Name = "North",
+					Parent = resizeControls,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(70, 70, 70),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(10, 0),
+					Size = UDim2.new(1, -20, 0, 10),
+				})
+				Create("Frame", {
+					Name = "South",
+					Parent = resizeControls,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(70, 70, 70),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Position = UDim2.new(0, 10, 1, -10),
+					Size = UDim2.new(1, -20, 0, 10),
+				})
+				Create("Frame", {
+					Name = "NorthEast",
+					Parent = resizeControls,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(70, 70, 70),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Position = UDim2.new(1, -10, 0, 0),
+					Size = UDim2.fromOffset(10, 10),
+				})
+				Create("Frame", {
+					Name = "East",
+					Parent = resizeControls,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(70, 70, 70),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Position = UDim2.new(1, -10, 0, 10),
+					Size = UDim2.new(0, 10, 1, -20),
+				})
+				Create("Frame", {
+					Name = "West",
+					Parent = resizeControls,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(70, 70, 70),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(0, 10),
+					Size = UDim2.new(0, 10, 1, -20),
+				})
+				Create("Frame", {
+					Name = "SouthEast",
+					Parent = resizeControls,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(70, 70, 70),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Position = UDim2.new(1, -10, 1, -10),
+					Size = UDim2.fromOffset(10, 10),
+				})
+				Create("Frame", {
+					Name = "NorthWest",
+					Parent = resizeControls,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(70, 70, 70),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Size = UDim2.fromOffset(10, 10),
+				})
+				Create("Frame", {
+					Name = "SouthWest",
+					Parent = resizeControls,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(70, 70, 70),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Position = UDim2.new(0, 0, 1, -10),
+					Size = UDim2.fromOffset(10, 10),
+				})
+				return window
+			end
+			local gui = buildWindow()
 
 			local guiMain = gui.Main
 			guiMain.Content.Position = UDim2.fromOffset(0, 28)
@@ -4175,7 +4107,7 @@ local function CreateModule()
 			guiMain.Outlines.ImageColor3 = Settings.Theme.Outline2
 			local guiTopBar = guiMain.TopBar
 			local guiResizeControls = guiMain.ResizeControls
-			local focusStroke = createSimple("UIStroke", {
+			local focusStroke = Create("UIStroke", {
 				Name = "FocusIndicator",
 				Parent = guiMain,
 				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -4581,7 +4513,7 @@ local function CreateModule()
 				count += 1
 				local frame = segments[count]
 				if not frame then
-					frame = createSimple("Frame", {
+					frame = Create("Frame", {
 						Name = "SeamLine",
 						Parent = rail,
 						Active = false,
@@ -4825,7 +4757,7 @@ local function CreateModule()
 				handle.BackgroundTransparency = 1
 				if style == "Dock" and (name == "North" or name == "South" or name == "East" or name == "West") then
 					local horizontal = name == "North" or name == "South"
-					bar = createSimple("Frame", {
+					bar = Create("Frame", {
 						Name = "ResizeBar",
 						Parent = handle,
 						Active = false,
@@ -4837,7 +4769,7 @@ local function CreateModule()
 							or UDim2.fromOffset(name == "West" and 0 or 5, -5),
 						Size = horizontal and UDim2.new(1, 20, 0, 5) or UDim2.new(0, 5, 1, 10),
 					})
-					createSimple("Frame", {
+					Create("Frame", {
 						Name = "Line",
 						Parent = bar,
 						Active = false,
@@ -4851,7 +4783,7 @@ local function CreateModule()
 					})
 					if horizontal then
 						for _, right in ipairs({ false, true }) do
-							createSimple("Frame", {
+							Create("Frame", {
 								Name = right and "RightBorder" or "LeftBorder",
 								Parent = bar,
 								Active = false,
@@ -5185,132 +5117,55 @@ local function CreateModule()
 			sideDisplayOrder = Main.DisplayOrders.SideWindow
 
 			sidesGui = Instance.new("ScreenGui")
-			local leftFrame = create({
-				{
-					1,
-					"Frame",
-					{
-						Active = true,
-						Name = "LeftSide",
-						BackgroundColor3 = Color3.new(0.17647059261799, 0.17647059261799, 0.17647059261799),
-						BorderSizePixel = 0,
-					},
-				},
-				{
-					2,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.2549019753933, 0.2549019753933, 0.2549019753933),
-						BorderSizePixel = 0,
-						Name = "Resizer",
-						Parent = { 1 },
-						Size = UDim2.new(0, 5, 1, 0),
-					},
-				},
-				{
-					3,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14117647707462, 0.14117647707462, 0.14117647707462),
-						BorderSizePixel = 0,
-						Name = "Line",
-						Parent = { 2 },
-						Position = UDim2.new(0, 0, 0, 0),
-						Size = UDim2.new(0, 1, 1, 0),
-					},
-				},
-				{
-					4,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.2549019753933, 0.2549019753933, 0.2549019753933),
-						BorderSizePixel = 0,
-						Name = "WindowResizer",
-						Parent = { 1 },
-						Position = UDim2.new(1, -300, 0, 0),
-						Size = UDim2.new(1, 0, 0, 4),
-					},
-				},
-				{
-					5,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14117647707462, 0.14117647707462, 0.14117647707462),
-						BorderSizePixel = 0,
-						Name = "Line",
-						Parent = { 4 },
-						Size = UDim2.new(1, 0, 0, 1),
-					},
-				},
-			})
+			local function buildDockSide(name: string, lineOffset: number): Frame
+				local leftSide = Create("Frame", {
+					Name = name,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(45, 45, 45),
+					BorderSizePixel = 0,
+				})
+				local resizer = Create("Frame", {
+					Name = "Resizer",
+					Parent = leftSide,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(65, 65, 65),
+					BorderSizePixel = 0,
+					Size = UDim2.new(0, 5, 1, 0),
+				})
+				Create("Frame", {
+					Name = "Line",
+					Parent = resizer,
+					BackgroundColor3 = Color3.fromRGB(36, 36, 36),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(lineOffset, 0),
+					Size = UDim2.new(0, 1, 1, 0),
+				})
+				local windowResizer = Create("Frame", {
+					Name = "WindowResizer",
+					Parent = leftSide,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(65, 65, 65),
+					BorderSizePixel = 0,
+					Position = UDim2.new(1, -300, 0, 0),
+					Size = UDim2.new(1, 0, 0, 4),
+				})
+				Create("Frame", {
+					Name = "Line",
+					Parent = windowResizer,
+					BackgroundColor3 = Color3.fromRGB(36, 36, 36),
+					BorderSizePixel = 0,
+					Size = UDim2.new(1, 0, 0, 1),
+				})
+				return leftSide
+			end
+			local leftFrame = buildDockSide("LeftSide", 0)
 			leftSide.Frame = leftFrame
 			leftFrame.Position = UDim2.new(0, -leftSide.Width - 10, 0, 0)
 			leftSide.WindowResizer = leftFrame.WindowResizer
 			leftFrame.WindowResizer.Parent = nil
 			leftFrame.Parent = sidesGui
 
-			local rightFrame = create({
-				{
-					1,
-					"Frame",
-					{
-						Active = true,
-						Name = "RightSide",
-						BackgroundColor3 = Color3.new(0.17647059261799, 0.17647059261799, 0.17647059261799),
-						BorderSizePixel = 0,
-					},
-				},
-				{
-					2,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.2549019753933, 0.2549019753933, 0.2549019753933),
-						BorderSizePixel = 0,
-						Name = "Resizer",
-						Parent = { 1 },
-						Size = UDim2.new(0, 5, 1, 0),
-					},
-				},
-				{
-					3,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14117647707462, 0.14117647707462, 0.14117647707462),
-						BorderSizePixel = 0,
-						Name = "Line",
-						Parent = { 2 },
-						Position = UDim2.new(0, 4, 0, 0),
-						Size = UDim2.new(0, 1, 1, 0),
-					},
-				},
-				{
-					4,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.2549019753933, 0.2549019753933, 0.2549019753933),
-						BorderSizePixel = 0,
-						Name = "WindowResizer",
-						Parent = { 1 },
-						Position = UDim2.new(1, -300, 0, 0),
-						Size = UDim2.new(1, 0, 0, 4),
-					},
-				},
-				{
-					5,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14117647707462, 0.14117647707462, 0.14117647707462),
-						BorderSizePixel = 0,
-						Name = "Line",
-						Parent = { 4 },
-						Size = UDim2.new(1, 0, 0, 1),
-					},
-				},
-			})
+			local rightFrame = buildDockSide("RightSide", 4)
 			rightSide.Frame = rightFrame
 			rightFrame.Position = UDim2.new(1, 10, 0, 0)
 			rightSide.WindowResizer = rightFrame.WindowResizer
@@ -5337,26 +5192,20 @@ local function CreateModule()
 			indicator.Name = "Indicator"
 			local corner = Instance.new("UICorner", indicator)
 			corner.CornerRadius = UDim.new(0, 2)
-			createSimple("UIStroke", { Parent = indicator, Color = Settings.Theme.Focus, Thickness = 1 })
+			Create("UIStroke", { Parent = indicator, Color = Settings.Theme.Focus, Thickness = 1 })
 
-			local leftToggle = create({
-				{
-					1,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(0.20392157137394, 0.20392157137394, 0.20392157137394),
-						BorderColor3 = Color3.new(0.14117647707462, 0.14117647707462, 0.14117647707462),
-						BorderMode = 2,
-						Font = 10,
-						Name = "LeftToggle",
-						Position = UDim2.new(0, 0, 0, -36),
-						Size = UDim2.new(0, 16, 0, 36),
-						Text = "<",
-						TextColor3 = Color3.new(1, 1, 1),
-						TextSize = 14,
-					},
-				},
+			local leftToggle = Create("TextButton", {
+				Name = "LeftToggle",
+				AutoButtonColor = false,
+				BackgroundColor3 = Color3.fromRGB(52, 52, 52),
+				BorderColor3 = Color3.fromRGB(36, 36, 36),
+				BorderMode = Enum.BorderMode.Inset,
+				Font = Enum.Font.Code,
+				Position = UDim2.fromOffset(0, -36),
+				Size = UDim2.fromOffset(16, 36),
+				Text = "<",
+				TextColor3 = Color3.fromRGB(255, 255, 255),
+				TextSize = 14,
 			})
 			local rightToggle = leftToggle:Clone()
 			for _, button in ipairs({ leftToggle, rightToggle }) do
@@ -5437,227 +5286,192 @@ local function CreateModule()
 		local mouse
 
 		local function createGui(self)
-			local contextGui = create({
-				{ 1, "ScreenGui", { DisplayOrder = 1000000, Name = "Context", ZIndexBehavior = 1 } },
-				{
-					2,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.14117647707462, 0.14117647707462, 0.14117647707462),
-						BorderColor3 = Color3.new(0.14117647707462, 0.14117647707462, 0.14117647707462),
-						Name = "Main",
-						Parent = { 1 },
-						Position = UDim2.new(0.5, -100, 0.5, -150),
-						Size = UDim2.new(0, 200, 0, 100),
-					},
-				},
-				{ 3, "UICorner", { CornerRadius = UDim.new(0, 4), Parent = { 2 } } },
-				{
-					4,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.17647059261799, 0.17647059261799, 0.17647059261799),
-						Name = "Container",
-						Parent = { 2 },
-						Position = UDim2.new(0, 1, 0, 1),
-						Size = UDim2.new(1, -2, 1, -2),
-					},
-				},
-				{ 5, "UICorner", { CornerRadius = UDim.new(0, 4), Parent = { 4 } } },
-				{
-					6,
-					"ScrollingFrame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.20392157137394, 0.20392157137394, 0.20392157137394),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						CanvasSize = UDim2.new(0, 0, 0, 0),
-						Name = "List",
-						Parent = { 4 },
-						Position = UDim2.new(0, 2, 0, 2),
-						ScrollBarImageColor3 = Color3.new(0, 0, 0),
-						ScrollBarThickness = 4,
-						Size = UDim2.new(1, -4, 1, -4),
-						VerticalScrollBarInset = 1,
-					},
-				},
-				{ 7, "UIListLayout", { Parent = { 6 }, SortOrder = 2 } },
-				{
-					8,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.20392157137394, 0.20392157137394, 0.20392157137394),
-						BorderSizePixel = 0,
-						Name = "SearchFrame",
-						Parent = { 4 },
-						Size = UDim2.new(1, 0, 0, 24),
-						Visible = false,
-					},
-				},
-				{
-					9,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14901961386204, 0.14901961386204, 0.14901961386204),
-						BorderColor3 = Color3.new(0.1176470592618, 0.1176470592618, 0.1176470592618),
-						BorderSizePixel = 0,
-						Name = "SearchContainer",
-						Parent = { 8 },
-						Position = UDim2.new(0, 3, 0, 3),
-						Size = UDim2.new(1, -6, 0, 18),
-					},
-				},
-				{
-					10,
-					"TextBox",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "SearchBox",
-						Parent = { 9 },
-						PlaceholderColor3 = Color3.new(0.39215689897537, 0.39215689897537, 0.39215689897537),
-						PlaceholderText = "Search",
-						Position = UDim2.new(0, 4, 0, 0),
-						Size = UDim2.new(1, -8, 0, 18),
-						Text = "",
-						TextColor3 = Color3.new(1, 1, 1),
-						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{ 11, "UICorner", { CornerRadius = UDim.new(0, 2), Parent = { 9 } } },
-				{
-					12,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14117647707462, 0.14117647707462, 0.14117647707462),
-						BorderSizePixel = 0,
-						Name = "Line",
-						Parent = { 8 },
-						Position = UDim2.new(0, 0, 1, 0),
-						Size = UDim2.new(1, 0, 0, 1),
-					},
-				},
-				{
-					13,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(0.20392157137394, 0.20392157137394, 0.20392157137394),
-						BackgroundTransparency = 1,
-						BorderColor3 = Color3.new(0.33725491166115, 0.49019610881805, 0.73725491762161),
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Entry",
-						Parent = { 1 },
-						Size = UDim2.new(1, 0, 0, 22),
-						Text = "",
-						TextSize = 14,
-						Visible = false,
-					},
-				},
-				{
-					14,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "EntryName",
-						Parent = { 13 },
-						Position = UDim2.new(0, 24, 0, 0),
-						Size = UDim2.new(1, -24, 1, 0),
-						Text = "Duplicate",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{
-					15,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "Shortcut",
-						Parent = { 13 },
-						Position = UDim2.new(0, 24, 0, 0),
-						Size = UDim2.new(1, -30, 1, 0),
-						Text = "Ctrl+D",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 1,
-					},
-				},
-				{
-					16,
-					"ImageLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						ImageRectOffset = Vector2.new(304, 0),
-						ImageRectSize = Vector2.new(16, 16),
-						Name = "Icon",
-						Parent = { 13 },
-						Position = UDim2.new(0, 2, 0, 3),
-						ScaleType = 4,
-						Size = UDim2.new(0, 16, 0, 16),
-					},
-				},
-				{ 17, "UICorner", { CornerRadius = UDim.new(0, 4), Parent = { 13 } } },
-				{
-					18,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.21568629145622, 0.21568629145622, 0.21568629145622),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "Divider",
-						Parent = { 1 },
-						Position = UDim2.new(0, 0, 0, 20),
-						Size = UDim2.new(1, 0, 0, 7),
-						Visible = false,
-					},
-				},
-				{
-					19,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.20392157137394, 0.20392157137394, 0.20392157137394),
-						BorderSizePixel = 0,
-						Name = "Line",
-						Parent = { 18 },
-						Position = UDim2.new(0, 0, 0.5, 0),
-						Size = UDim2.new(1, 0, 0, 1),
-					},
-				},
-				{
-					20,
-					"TextLabel",
-					{
-						AnchorPoint = Vector2.new(0, 0.5),
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "DividerName",
-						Parent = { 18 },
-						Position = UDim2.new(0, 2, 0.5, 0),
-						Size = UDim2.new(1, -4, 1, 0),
-						Text = "Objects",
-						TextColor3 = Color3.new(1, 1, 1),
-						TextSize = 14,
-						TextTransparency = 0.60000002384186,
-						TextXAlignment = 0,
-						Visible = false,
-					},
-				},
-			})
+			local function buildContextMenu(): ScreenGui
+				local context = Create("ScreenGui", {
+					Name = "Context",
+					DisplayOrder = 1000000,
+					ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+				})
+				local main = Create("Frame", {
+					Name = "Main",
+					Parent = context,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(36, 36, 36),
+					BorderColor3 = Color3.fromRGB(36, 36, 36),
+					Position = UDim2.new(0.5, -100, 0.5, -150),
+					Size = UDim2.fromOffset(200, 100),
+				})
+				Create("UICorner", {
+					Parent = main,
+					CornerRadius = UDim.new(0, 4),
+				})
+				local container = Create("Frame", {
+					Name = "Container",
+					Parent = main,
+					BackgroundColor3 = Color3.fromRGB(45, 45, 45),
+					Position = UDim2.fromOffset(1, 1),
+					Size = UDim2.new(1, -2, 1, -2),
+				})
+				Create("UICorner", {
+					Parent = container,
+					CornerRadius = UDim.new(0, 4),
+				})
+				local list = Create("ScrollingFrame", {
+					Name = "List",
+					Parent = container,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(52, 52, 52),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					CanvasSize = UDim2.fromOffset(0, 0),
+					Position = UDim2.fromOffset(2, 2),
+					ScrollBarImageColor3 = Color3.fromRGB(0, 0, 0),
+					ScrollBarThickness = 4,
+					Size = UDim2.new(1, -4, 1, -4),
+					VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+				})
+				Create("UIListLayout", {
+					Parent = list,
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				})
+				local searchFrame = Create("Frame", {
+					Name = "SearchFrame",
+					Parent = container,
+					BackgroundColor3 = Color3.fromRGB(52, 52, 52),
+					BorderSizePixel = 0,
+					Size = UDim2.new(1, 0, 0, 24),
+					Visible = false,
+				})
+				local searchContainer = Create("Frame", {
+					Name = "SearchContainer",
+					Parent = searchFrame,
+					BackgroundColor3 = Color3.fromRGB(38, 38, 38),
+					BorderColor3 = Color3.fromRGB(30, 30, 30),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(3, 3),
+					Size = UDim2.new(1, -6, 0, 18),
+				})
+				Create("TextBox", {
+					Name = "SearchBox",
+					Parent = searchContainer,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Font = Enum.Font.BuilderSans,
+					PlaceholderColor3 = Color3.fromRGB(100, 100, 100),
+					PlaceholderText = "Search",
+					Position = UDim2.fromOffset(4, 0),
+					Size = UDim2.new(1, -8, 0, 18),
+					Text = "",
+					TextColor3 = Color3.fromRGB(255, 255, 255),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Left,
+				})
+				Create("UICorner", {
+					Parent = searchContainer,
+					CornerRadius = UDim.new(0, 2),
+				})
+				Create("Frame", {
+					Name = "Line",
+					Parent = searchFrame,
+					BackgroundColor3 = Color3.fromRGB(36, 36, 36),
+					BorderSizePixel = 0,
+					Position = UDim2.fromScale(0, 1),
+					Size = UDim2.new(1, 0, 0, 1),
+				})
+				local entry = Create("TextButton", {
+					Name = "Entry",
+					Parent = context,
+					AutoButtonColor = false,
+					BackgroundColor3 = Color3.fromRGB(52, 52, 52),
+					BackgroundTransparency = 1,
+					BorderColor3 = Color3.fromRGB(86, 125, 188),
+					BorderSizePixel = 0,
+					Font = Enum.Font.BuilderSans,
+					Size = UDim2.new(1, 0, 0, 22),
+					Text = "",
+					TextSize = 14,
+					Visible = false,
+				})
+				Create("TextLabel", {
+					Name = "EntryName",
+					Parent = entry,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(24, 0),
+					Size = UDim2.new(1, -24, 1, 0),
+					Text = "Duplicate",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Left,
+				})
+				Create("TextLabel", {
+					Name = "Shortcut",
+					Parent = entry,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(24, 0),
+					Size = UDim2.new(1, -30, 1, 0),
+					Text = "Ctrl+D",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Right,
+				})
+				Create("ImageLabel", {
+					Name = "Icon",
+					Parent = entry,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					ImageRectOffset = Vector2.new(304, 0),
+					ImageRectSize = Vector2.new(16, 16),
+					Position = UDim2.fromOffset(2, 3),
+					ScaleType = Enum.ScaleType.Crop,
+					Size = UDim2.fromOffset(16, 16),
+				})
+				Create("UICorner", {
+					Parent = entry,
+					CornerRadius = UDim.new(0, 4),
+				})
+				local divider = Create("Frame", {
+					Name = "Divider",
+					Parent = context,
+					BackgroundColor3 = Color3.fromRGB(55, 55, 55),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(0, 20),
+					Size = UDim2.new(1, 0, 0, 7),
+					Visible = false,
+				})
+				Create("Frame", {
+					Name = "Line",
+					Parent = divider,
+					BackgroundColor3 = Color3.fromRGB(52, 52, 52),
+					BorderSizePixel = 0,
+					Position = UDim2.fromScale(0, 0.5),
+					Size = UDim2.new(1, 0, 0, 1),
+				})
+				Create("TextLabel", {
+					Name = "DividerName",
+					Parent = divider,
+					AnchorPoint = Vector2.new(0, 0.5),
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.new(0, 2, 0.5, 0),
+					Size = UDim2.new(1, -4, 1, 0),
+					Text = "Objects",
+					TextColor3 = Color3.fromRGB(255, 255, 255),
+					TextSize = 14,
+					TextTransparency = 0.60000002384186,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					Visible = false,
+				})
+				return context
+			end
+			local contextGui = buildContextMenu()
 
 			contextGui.Main.BorderSizePixel = 0
 			contextGui.Main.BackgroundColor3 = Settings.Theme.Outline1
@@ -6724,17 +6538,11 @@ local function CreateModule()
 		end
 
 		local function makeFrame(obj)
-			local frame = create({
-				{
-					1,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.15686275064945, 0.15686275064945, 0.15686275064945),
-						BorderSizePixel = 0,
-						Position = UDim2.new(0.5, -300, 0.5, -200),
-						Size = UDim2.new(0, 600, 0, 400),
-					},
-				},
+			local frame = Create("Frame", {
+				BackgroundColor3 = Color3.fromRGB(40, 40, 40),
+				BorderSizePixel = 0,
+				Position = UDim2.new(0.5, -300, 0.5, -200),
+				Size = UDim2.fromOffset(600, 400),
 			})
 
 			if Settings.Window.Transparency and Settings.Window.Transparency > 0 then
@@ -6785,19 +6593,13 @@ local function CreateModule()
 			elems.LineNumbersLabel = lineNumbersLabel
 			elems.Cursor = cursor
 			elems.EditBox = editBox
-			elems.ScrollCorner = create({
-				{
-					1,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.15686275064945, 0.15686275064945, 0.15686275064945),
-						BorderSizePixel = 0,
-						Name = "ScrollCorner",
-						Position = UDim2.new(1, -16, 1, -16),
-						Size = UDim2.new(0, 16, 0, 16),
-						Visible = false,
-					},
-				},
+			elems.ScrollCorner = Create("Frame", {
+				Name = "ScrollCorner",
+				BackgroundColor3 = Color3.fromRGB(40, 40, 40),
+				BorderSizePixel = 0,
+				Position = UDim2.new(1, -16, 1, -16),
+				Size = UDim2.fromOffset(16, 16),
+				Visible = false,
 			})
 
 			elems.ScrollCorner.Parent = frame
@@ -7700,336 +7502,233 @@ local function CreateModule()
 		end
 
 		local function buildStyle0()
-			return create({
-				{
-					1,
-					"ImageButton",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "Checkbox",
-						Position = UDim2.new(0, 3, 0, 3),
-						Size = UDim2.new(0, 16, 0, 16),
-					},
-				},
-				{
-					2,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "ripples",
-						Parent = { 1 },
-						Size = UDim2.new(1, 0, 1, 0),
-					},
-				},
-				{
-					3,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.10196078568697, 0.10196078568697, 0.10196078568697),
-						BorderSizePixel = 0,
-						Name = "outline",
-						Parent = { 1 },
-						Size = UDim2.new(0, 16, 0, 16),
-					},
-				},
-				{
-					4,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14117647707462, 0.14117647707462, 0.14117647707462),
-						BorderSizePixel = 0,
-						Name = "filler",
-						Parent = { 3 },
-						Position = UDim2.new(0, 1, 0, 1),
-						Size = UDim2.new(0, 14, 0, 14),
-					},
-				},
-				{
-					5,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.90196084976196, 0.90196084976196, 0.90196084976196),
-						BorderSizePixel = 0,
-						Name = "top",
-						Parent = { 4 },
-						Size = UDim2.new(0, 16, 0, 0),
-					},
-				},
-				{
-					6,
-					"Frame",
-					{
-						AnchorPoint = Vector2.new(0, 1),
-						BackgroundColor3 = Color3.new(0.90196084976196, 0.90196084976196, 0.90196084976196),
-						BorderSizePixel = 0,
-						Name = "bottom",
-						Parent = { 4 },
-						Position = UDim2.new(0, 0, 0, 14),
-						Size = UDim2.new(0, 16, 0, 0),
-					},
-				},
-				{
-					7,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.90196084976196, 0.90196084976196, 0.90196084976196),
-						BorderSizePixel = 0,
-						Name = "left",
-						Parent = { 4 },
-						Size = UDim2.new(0, 0, 0, 16),
-					},
-				},
-				{
-					8,
-					"Frame",
-					{
-						AnchorPoint = Vector2.new(1, 0),
-						BackgroundColor3 = Color3.new(0.90196084976196, 0.90196084976196, 0.90196084976196),
-						BorderSizePixel = 0,
-						Name = "right",
-						Parent = { 4 },
-						Position = UDim2.new(0, 14, 0, 0),
-						Size = UDim2.new(0, 0, 0, 16),
-					},
-				},
-				{
-					9,
-					"Frame",
-					{
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						ClipsDescendants = true,
-						Name = "checkmark",
-						Parent = { 4 },
-						Position = UDim2.new(0.5, 0, 0.5, 0),
-						Size = UDim2.new(0, 0, 0, 20),
-					},
-				},
-				{
-					10,
-					"ImageLabel",
-					{
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Image = "rbxassetid://6234266378",
-						Parent = { 9 },
-						Position = UDim2.new(0.5, 0, 0.5, 0),
-						ScaleType = 3,
-						Size = UDim2.new(0, 15, 0, 11),
-					},
-				},
-				{
-					11,
-					"Frame",
-					{
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "checkmark2",
-						Parent = { 4 },
-						Position = UDim2.new(0.5, 0, 0.5, 0),
-						Size = UDim2.new(0, 12, 0, 12),
-						Visible = false,
-					},
-				},
-				{
-					12,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "middle",
-						Parent = { 4 },
-						Size = UDim2.new(1, 0, 1, 0),
-						Visible = false,
-					},
-				},
-				{ 13, "UICorner", { CornerRadius = UDim.new(0, 2), Parent = { 3 } } },
+			local checkbox = Create("ImageButton", {
+				Name = "Checkbox",
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(3, 3),
+				Size = UDim2.fromOffset(16, 16),
 			})
+			Create("Frame", {
+				Name = "ripples",
+				Parent = checkbox,
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Size = UDim2.fromScale(1, 1),
+			})
+			local outline = Create("Frame", {
+				Name = "outline",
+				Parent = checkbox,
+				BackgroundColor3 = Color3.fromRGB(26, 26, 26),
+				BorderSizePixel = 0,
+				Size = UDim2.fromOffset(16, 16),
+			})
+			local filler = Create("Frame", {
+				Name = "filler",
+				Parent = outline,
+				BackgroundColor3 = Color3.fromRGB(36, 36, 36),
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(1, 1),
+				Size = UDim2.fromOffset(14, 14),
+			})
+			Create("Frame", {
+				Name = "top",
+				Parent = filler,
+				BackgroundColor3 = Color3.fromRGB(230, 230, 230),
+				BorderSizePixel = 0,
+				Size = UDim2.fromOffset(16, 0),
+			})
+			Create("Frame", {
+				Name = "bottom",
+				Parent = filler,
+				AnchorPoint = Vector2.new(0, 1),
+				BackgroundColor3 = Color3.fromRGB(230, 230, 230),
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(0, 14),
+				Size = UDim2.fromOffset(16, 0),
+			})
+			Create("Frame", {
+				Name = "left",
+				Parent = filler,
+				BackgroundColor3 = Color3.fromRGB(230, 230, 230),
+				BorderSizePixel = 0,
+				Size = UDim2.fromOffset(0, 16),
+			})
+			Create("Frame", {
+				Name = "right",
+				Parent = filler,
+				AnchorPoint = Vector2.new(1, 0),
+				BackgroundColor3 = Color3.fromRGB(230, 230, 230),
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(14, 0),
+				Size = UDim2.fromOffset(0, 16),
+			})
+			local checkmark = Create("Frame", {
+				Name = "checkmark",
+				Parent = filler,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ClipsDescendants = true,
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(0, 20),
+			})
+			Create("ImageLabel", {
+				Parent = checkmark,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Image = "rbxassetid://6234266378",
+				Position = UDim2.fromScale(0.5, 0.5),
+				ScaleType = Enum.ScaleType.Fit,
+				Size = UDim2.fromOffset(15, 11),
+			})
+			Create("Frame", {
+				Name = "checkmark2",
+				Parent = filler,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(12, 12),
+				Visible = false,
+			})
+			Create("Frame", {
+				Name = "middle",
+				Parent = filler,
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Size = UDim2.fromScale(1, 1),
+				Visible = false,
+			})
+			Create("UICorner", {
+				Parent = outline,
+				CornerRadius = UDim.new(0, 2),
+			})
+			return checkbox
 		end
 
 		local function buildStyle1()
-			return create({
-				{
-					1,
-					"ImageButton",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						AutoButtonColor = false,
-						Name = "Checkbox",
-						Position = UDim2.new(0, 3, 0, 3),
-						Size = UDim2.new(0, 16, 0, 16),
-					},
-				},
-				{
-					2,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						ClipsDescendants = true,
-						Name = "ripples",
-						Parent = { 1 },
-						Size = UDim2.new(1, 0, 1, 0),
-					},
-				},
-				{
-					3,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "outline",
-						Parent = { 1 },
-						Size = UDim2.new(0, 16, 0, 16),
-					},
-				},
-				{
-					4,
-					"Frame",
-					{
-						BackgroundColor3 = c3(0, 0, 0),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "boxOutline",
-						Parent = { 3 },
-						Size = UDim2.new(0, 16, 0, 16),
-					},
-				},
-				{
-					6,
-					"Frame",
-					{
-						BackgroundColor3 = c3(36, 39, 45),
-						BorderSizePixel = 0,
-						Name = "filler",
-						Parent = { 4 },
-						Position = UDim2.new(0, 0, 0, 0),
-						Size = UDim2.new(0, 16, 0, 16),
-					},
-				},
-				{
-					8,
-					"ImageLabel",
-					{
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "stateImage",
-						Parent = { 3 },
-						Size = UDim2.new(1, 0, 1, 0),
-						Image = (Main.GetStudioIcon and Main.GetStudioIcon("prop/checkbox_off")) or "",
-						ScaleType = Enum.ScaleType.Fit,
-						Visible = false,
-					},
-				},
-				{
-					9,
-					"Frame",
-					{
-						BackgroundColor3 = c3(118, 124, 136),
-						BorderSizePixel = 0,
-						Name = "tl_h",
-						Parent = { 6 },
-						Position = UDim2.new(0, 1, 0, 1),
-						Size = UDim2.new(0, 2, 0, 1),
-					},
-				},
-				{
-					10,
-					"Frame",
-					{
-						BackgroundColor3 = c3(118, 124, 136),
-						BorderSizePixel = 0,
-						Name = "tl_v",
-						Parent = { 6 },
-						Position = UDim2.new(0, 1, 0, 1),
-						Size = UDim2.new(0, 1, 0, 2),
-					},
-				},
-				{
-					11,
-					"Frame",
-					{
-						BackgroundColor3 = c3(118, 124, 136),
-						BorderSizePixel = 0,
-						Name = "tr_h",
-						Parent = { 6 },
-						Position = UDim2.new(1, -3, 0, 1),
-						Size = UDim2.new(0, 2, 0, 1),
-					},
-				},
-				{
-					12,
-					"Frame",
-					{
-						BackgroundColor3 = c3(118, 124, 136),
-						BorderSizePixel = 0,
-						Name = "tr_v",
-						Parent = { 6 },
-						Position = UDim2.new(1, -2, 0, 1),
-						Size = UDim2.new(0, 1, 0, 2),
-					},
-				},
-				{
-					13,
-					"Frame",
-					{
-						BackgroundColor3 = c3(118, 124, 136),
-						BorderSizePixel = 0,
-						Name = "bl_h",
-						Parent = { 6 },
-						Position = UDim2.new(0, 1, 1, -2),
-						Size = UDim2.new(0, 2, 0, 1),
-					},
-				},
-				{
-					14,
-					"Frame",
-					{
-						BackgroundColor3 = c3(118, 124, 136),
-						BorderSizePixel = 0,
-						Name = "bl_v",
-						Parent = { 6 },
-						Position = UDim2.new(0, 1, 1, -3),
-						Size = UDim2.new(0, 1, 0, 2),
-					},
-				},
-				{
-					15,
-					"Frame",
-					{
-						BackgroundColor3 = c3(118, 124, 136),
-						BorderSizePixel = 0,
-						Name = "br_h",
-						Parent = { 6 },
-						Position = UDim2.new(1, -3, 1, -2),
-						Size = UDim2.new(0, 2, 0, 1),
-					},
-				},
-				{
-					16,
-					"Frame",
-					{
-						BackgroundColor3 = c3(118, 124, 136),
-						BorderSizePixel = 0,
-						Name = "br_v",
-						Parent = { 6 },
-						Position = UDim2.new(1, -2, 1, -3),
-						Size = UDim2.new(0, 1, 0, 2),
-					},
-				},
+			local checkbox = Create("ImageButton", {
+				Name = "Checkbox",
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				AutoButtonColor = false,
+				Position = UDim2.fromOffset(3, 3),
+				Size = UDim2.fromOffset(16, 16),
 			})
+			Create("Frame", {
+				Name = "ripples",
+				Parent = checkbox,
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ClipsDescendants = true,
+				Size = UDim2.fromScale(1, 1),
+			})
+			local outline = Create("Frame", {
+				Name = "outline",
+				Parent = checkbox,
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Size = UDim2.fromOffset(16, 16),
+			})
+			local boxOutline = Create("Frame", {
+				Name = "boxOutline",
+				Parent = outline,
+				BackgroundColor3 = c3(0, 0, 0),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Size = UDim2.fromOffset(16, 16),
+			})
+			local filler = Create("Frame", {
+				Name = "filler",
+				Parent = boxOutline,
+				BackgroundColor3 = c3(36, 39, 45),
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(0, 0),
+				Size = UDim2.fromOffset(16, 16),
+			})
+			Create("ImageLabel", {
+				Name = "stateImage",
+				Parent = outline,
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Size = UDim2.fromScale(1, 1),
+				Image = (Main.GetStudioIcon and Main.GetStudioIcon("prop/checkbox_off")) or "",
+				ScaleType = Enum.ScaleType.Fit,
+				Visible = false,
+			})
+			Create("Frame", {
+				Name = "tl_h",
+				Parent = filler,
+				BackgroundColor3 = c3(118, 124, 136),
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(1, 1),
+				Size = UDim2.fromOffset(2, 1),
+			})
+			Create("Frame", {
+				Name = "tl_v",
+				Parent = filler,
+				BackgroundColor3 = c3(118, 124, 136),
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(1, 1),
+				Size = UDim2.fromOffset(1, 2),
+			})
+			Create("Frame", {
+				Name = "tr_h",
+				Parent = filler,
+				BackgroundColor3 = c3(118, 124, 136),
+				BorderSizePixel = 0,
+				Position = UDim2.new(1, -3, 0, 1),
+				Size = UDim2.fromOffset(2, 1),
+			})
+			Create("Frame", {
+				Name = "tr_v",
+				Parent = filler,
+				BackgroundColor3 = c3(118, 124, 136),
+				BorderSizePixel = 0,
+				Position = UDim2.new(1, -2, 0, 1),
+				Size = UDim2.fromOffset(1, 2),
+			})
+			Create("Frame", {
+				Name = "bl_h",
+				Parent = filler,
+				BackgroundColor3 = c3(118, 124, 136),
+				BorderSizePixel = 0,
+				Position = UDim2.new(0, 1, 1, -2),
+				Size = UDim2.fromOffset(2, 1),
+			})
+			Create("Frame", {
+				Name = "bl_v",
+				Parent = filler,
+				BackgroundColor3 = c3(118, 124, 136),
+				BorderSizePixel = 0,
+				Position = UDim2.new(0, 1, 1, -3),
+				Size = UDim2.fromOffset(1, 2),
+			})
+			Create("Frame", {
+				Name = "br_h",
+				Parent = filler,
+				BackgroundColor3 = c3(118, 124, 136),
+				BorderSizePixel = 0,
+				Position = UDim2.new(1, -3, 1, -2),
+				Size = UDim2.fromOffset(2, 1),
+			})
+			Create("Frame", {
+				Name = "br_v",
+				Parent = filler,
+				BackgroundColor3 = c3(118, 124, 136),
+				BorderSizePixel = 0,
+				Position = UDim2.new(1, -2, 1, -3),
+				Size = UDim2.fromOffset(1, 2),
+			})
+			return checkbox
 		end
 
 		local function initGui(self, frame)
@@ -8351,53 +8050,46 @@ local function CreateModule()
 		local function createGui(self)
 			local paletteCount = 0
 			self.Swatches = {}
-			local gui = create({
-				{ 1, "ScreenGui", { Name = "BrickColor", ZIndexBehavior = Enum.ZIndexBehavior.Global } },
-				{
-					2,
-					"Frame",
-					{
-						Active = true,
-						BackgroundColor3 = Color3.new(0.17647059261799, 0.17647059261799, 0.17647059261799),
-						BorderColor3 = Color3.new(0.1294117718935, 0.1294117718935, 0.1294117718935),
-						Parent = { 1 },
-						Position = UDim2.new(0.40000000596046, 0, 0.40000000596046, 0),
-						Size = UDim2.new(0, 376, 0, 400),
-					},
-				},
-				{
-					3,
-					"TextButton",
-					{
-						BackgroundColor3 = Color3.new(0.2352941185236, 0.2352941185236, 0.2352941185236),
-						BorderColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "MoreColors",
-						Parent = { 2 },
-						Position = UDim2.new(0, 10, 1, -36),
-						Size = UDim2.new(1, -20, 0, 30),
-						Text = "More Colors",
-						TextColor3 = Color3.new(1, 1, 1),
-						TextSize = 14,
-					},
-				},
-				{
-					4,
-					"ImageLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Image = "rbxassetid://1281023007",
-						ImageColor3 = Color3.new(0.33333334326744, 0.33333334326744, 0.49803924560547),
-						Name = "Hex",
-						Parent = { 2 },
-						Size = UDim2.new(0, 35, 0, 35),
-						Visible = false,
-					},
-				},
-			})
+			local function buildBrickPalette(): ScreenGui
+				local brickColor = Create("ScreenGui", {
+					Name = "BrickColor",
+					ZIndexBehavior = Enum.ZIndexBehavior.Global,
+				})
+				local frame = Create("Frame", {
+					Parent = brickColor,
+					Active = true,
+					BackgroundColor3 = Color3.fromRGB(45, 45, 45),
+					BorderColor3 = Color3.fromRGB(33, 33, 33),
+					Position = UDim2.fromScale(0.40000000596046, 0.40000000596046),
+					Size = UDim2.fromOffset(376, 400),
+				})
+				Create("TextButton", {
+					Name = "MoreColors",
+					Parent = frame,
+					BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+					BorderColor3 = Color3.fromRGB(55, 55, 55),
+					BorderSizePixel = 0,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.new(0, 10, 1, -36),
+					Size = UDim2.new(1, -20, 0, 30),
+					Text = "More Colors",
+					TextColor3 = Color3.fromRGB(255, 255, 255),
+					TextSize = 14,
+				})
+				Create("ImageLabel", {
+					Name = "Hex",
+					Parent = frame,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Image = "rbxassetid://1281023007",
+					ImageColor3 = Color3.fromRGB(85, 85, 127),
+					Size = UDim2.fromOffset(35, 35),
+					Visible = false,
+				})
+				return brickColor
+			end
+			local gui = buildBrickPalette()
 			local colorFrame = gui.Frame
 			local hex = colorFrame.Hex
 			local hexAsset = Main.GetStudioIcon and Main.GetStudioIcon("color/hex")
@@ -8448,7 +8140,7 @@ local function CreateModule()
 				hoverInner.ImageTransparency = 1
 			end
 			local hoverRevision = 0
-			local tip = createSimple("TextLabel", {
+			local tip = Create("TextLabel", {
 				Name = "ColorName",
 				Parent = colorFrame,
 				BackgroundColor3 = Settings.Theme.Menu,
@@ -8516,7 +8208,7 @@ local function CreateModule()
 
 			local edgeAsset = Main.GetStudioIcon and Main.GetStudioIcon("color/edge")
 			if edgeAsset then
-				createSimple("ImageLabel", {
+				Create("ImageLabel", {
 					Name = "SwatchBorder",
 					Parent = hex,
 					BorderSizePixel = 0,
@@ -8658,1353 +8350,305 @@ local function CreateModule()
 			newMt.OnCancel = Lib.Signal.new()
 			newMt.OnPreview = Lib.Signal.new()
 
-			local guiContents = create({
-				{
-					1,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.17647059261799, 0.17647059261799, 0.17647059261799),
-						BorderSizePixel = 0,
-						ClipsDescendants = true,
-						Name = "Content",
-						Position = UDim2.new(0, 0, 0, 20),
-						Size = UDim2.new(1, 0, 1, -20),
-					},
-				},
-				{
-					2,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Name = "BasicColors",
-						Parent = { 1 },
-						Position = UDim2.new(0, 5, 0, 5),
-						Size = UDim2.new(0, 180, 0, 200),
-					},
-				},
-				{
-					3,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "Title",
-						Parent = { 2 },
-						Position = UDim2.new(0, 0, 0, -5),
-						Size = UDim2.new(1, 0, 0, 26),
-						Text = "Basic Colors",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{
-					4,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14901961386204, 0.14901961386204, 0.14901961386204),
-						BorderColor3 = Color3.new(0.12549020349979, 0.12549020349979, 0.12549020349979),
-						Name = "Blue",
-						Parent = { 1 },
-						Position = UDim2.new(1, -63, 0, 255),
-						Size = UDim2.new(0, 52, 0, 16),
-					},
-				},
-				{
-					5,
-					"TextBox",
-					{
-						BackgroundColor3 = Color3.new(0.25098040699959, 0.25098040699959, 0.25098040699959),
-						BackgroundTransparency = 1,
-						BorderColor3 = Color3.new(0.37647062540054, 0.37647062540054, 0.37647062540054),
-						Font = 3,
+			local function buildColorPicker(): Frame
+				local content = Create("Frame", {
+					Name = "Content",
+					BackgroundColor3 = Color3.fromRGB(45, 45, 45),
+					BorderSizePixel = 0,
+					ClipsDescendants = true,
+					Position = UDim2.fromOffset(0, 20),
+					Size = UDim2.new(1, 0, 1, -20),
+				})
+				local basicColors = Create("Frame", {
+					Name = "BasicColors",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(5, 5),
+					Size = UDim2.fromOffset(180, 200),
+				})
+				Create("TextLabel", {
+					Name = "Title",
+					Parent = basicColors,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(0, -5),
+					Size = UDim2.new(1, 0, 0, 26),
+					Text = "Basic Colors",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Left,
+				})
+				local function addChannel(name: string, position: UDim2, initialText: string): ()
+					local channel = Create("Frame", {
+						Name = name,
+						Parent = content,
+						BackgroundColor3 = Color3.fromRGB(38, 38, 38),
+						BorderColor3 = Color3.fromRGB(32, 32, 32),
+						Position = position,
+						Size = UDim2.fromOffset(52, 16),
+					})
+					local input = Create("TextBox", {
 						Name = "Input",
-						Parent = { 4 },
-						Position = UDim2.new(0, 2, 0, 0),
-						Size = UDim2.new(0, 50, 0, 16),
-						Text = "0",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
+						Parent = channel,
+						BackgroundColor3 = Color3.fromRGB(64, 64, 64),
+						BackgroundTransparency = 1,
+						BorderColor3 = Color3.fromRGB(96, 96, 96),
+						Font = Enum.Font.BuilderSans,
+						Position = UDim2.fromOffset(2, 0),
+						Size = UDim2.fromOffset(50, 16),
+						Text = initialText,
+						TextColor3 = Color3.fromRGB(220, 220, 220),
 						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{
-					6,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
+						TextXAlignment = Enum.TextXAlignment.Left,
+					})
+					local arrowFrame = Create("Frame", {
+						Name = "ArrowFrame",
+						Parent = input,
+						BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 						BackgroundTransparency = 1,
 						BorderSizePixel = 0,
-						Name = "ArrowFrame",
-						Parent = { 5 },
 						Position = UDim2.new(1, -16, 0, 0),
 						Size = UDim2.new(0, 16, 1, 0),
-					},
-				},
-				{
-					7,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
+					})
+					local up = Create("TextButton", {
 						Name = "Up",
-						Parent = { 6 },
+						Parent = arrowFrame,
+						AutoButtonColor = false,
+						BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+						BackgroundTransparency = 1,
+						BorderSizePixel = 0,
+						Font = Enum.Font.BuilderSans,
 						Size = UDim2.new(1, 0, 0, 8),
 						Text = "",
 						TextSize = 14,
-					},
-				},
-				{
-					8,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
+					})
+					local arrow = Create("Frame", {
 						Name = "Arrow",
-						Parent = { 7 },
-						Size = UDim2.new(0, 16, 0, 8),
-					},
-				},
-				{
-					9,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 8 },
-						Position = UDim2.new(0, 8, 0, 3),
-						Size = UDim2.new(0, 1, 0, 1),
-					},
-				},
-				{
-					10,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 8 },
-						Position = UDim2.new(0, 7, 0, 4),
-						Size = UDim2.new(0, 3, 0, 1),
-					},
-				},
-				{
-					11,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 8 },
-						Position = UDim2.new(0, 6, 0, 5),
-						Size = UDim2.new(0, 5, 0, 1),
-					},
-				},
-				{
-					12,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(1, 1, 1),
+						Parent = up,
 						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
+						Size = UDim2.fromOffset(16, 8),
+					})
+					for step = 0, 2 do
+						Create("Frame", {
+							Parent = arrow,
+							BackgroundColor3 = Color3.fromRGB(220, 220, 220),
+							BorderSizePixel = 0,
+							Position = UDim2.fromOffset(8 - step, 3 + step),
+							Size = UDim2.fromOffset(1 + 2 * step, 1),
+						})
+					end
+					local down = Create("TextButton", {
 						Name = "Down",
-						Parent = { 6 },
-						Position = UDim2.new(0, 0, 0, 8),
+						Parent = arrowFrame,
+						AutoButtonColor = false,
+						BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+						BackgroundTransparency = 1,
+						BorderSizePixel = 0,
+						Font = Enum.Font.BuilderSans,
+						Position = UDim2.fromOffset(0, 8),
 						Size = UDim2.new(1, 0, 0, 8),
 						Text = "",
 						TextSize = 14,
-					},
-				},
-				{
-					13,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
+					})
+					local downArrow = Create("Frame", {
 						Name = "Arrow",
-						Parent = { 12 },
-						Size = UDim2.new(0, 16, 0, 8),
-					},
-				},
-				{
-					14,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 13 },
-						Position = UDim2.new(0, 8, 0, 5),
-						Size = UDim2.new(0, 1, 0, 1),
-					},
-				},
-				{
-					15,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 13 },
-						Position = UDim2.new(0, 7, 0, 4),
-						Size = UDim2.new(0, 3, 0, 1),
-					},
-				},
-				{
-					16,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 13 },
-						Position = UDim2.new(0, 6, 0, 3),
-						Size = UDim2.new(0, 5, 0, 1),
-					},
-				},
-				{
-					17,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
+						Parent = down,
 						BackgroundTransparency = 1,
-						Font = 3,
+						Size = UDim2.fromOffset(16, 8),
+					})
+					for step = 0, 2 do
+						Create("Frame", {
+							Parent = downArrow,
+							BackgroundColor3 = Color3.fromRGB(220, 220, 220),
+							BorderSizePixel = 0,
+							Position = UDim2.fromOffset(8 - step, 5 - step),
+							Size = UDim2.fromOffset(1 + 2 * step, 1),
+						})
+					end
+					Create("TextLabel", {
 						Name = "Title",
-						Parent = { 4 },
-						Position = UDim2.new(0, -40, 0, 0),
+						Parent = channel,
+						BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+						BackgroundTransparency = 1,
+						Font = Enum.Font.BuilderSans,
+						Position = UDim2.fromOffset(-40, 0),
 						Size = UDim2.new(0, 34, 1, 0),
-						Text = "Blue:",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
+						Text = name .. ":",
+						TextColor3 = Color3.fromRGB(220, 220, 220),
 						TextSize = 14,
-						TextXAlignment = 1,
-					},
-				},
-				{
-					18,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						BorderSizePixel = 0,
-						ClipsDescendants = true,
-						Name = "ColorSpaceFrame",
-						Parent = { 1 },
-						Position = UDim2.new(1, -261, 0, 4),
-						Size = UDim2.new(0, 222, 0, 202),
-					},
-				},
-				{
-					19,
-					"ImageLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BorderColor3 = Color3.new(0.37647062540054, 0.37647062540054, 0.37647062540054),
-						BorderSizePixel = 0,
-						Image = "rbxassetid://1072518406",
-						Name = "ColorSpace",
-						Parent = { 18 },
-						Position = UDim2.new(0, 1, 0, 1),
-						Size = UDim2.new(0, 220, 0, 200),
-					},
-				},
-				{
-					20,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "Scope",
-						Parent = { 19 },
-						Position = UDim2.new(0, 210, 0, 190),
-						Size = UDim2.new(0, 20, 0, 20),
-					},
-				},
-				{
-					21,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0, 0, 0),
-						BorderSizePixel = 0,
-						Name = "Line",
-						Parent = { 20 },
-						Position = UDim2.new(0, 9, 0, 0),
-						Size = UDim2.new(0, 2, 0, 20),
-					},
-				},
-				{
-					22,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0, 0, 0),
-						BorderSizePixel = 0,
-						Name = "Line",
-						Parent = { 20 },
-						Position = UDim2.new(0, 0, 0, 9),
-						Size = UDim2.new(0, 20, 0, 2),
-					},
-				},
-				{
-					23,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Name = "CustomColors",
-						Parent = { 1 },
-						Position = UDim2.new(0, 5, 0, 210),
-						Size = UDim2.new(0, 180, 0, 90),
-					},
-				},
-				{
-					24,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "Title",
-						Parent = { 23 },
-						Size = UDim2.new(1, 0, 0, 20),
-						Text = "Custom Colors (RC = Set)",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{
-					25,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14901961386204, 0.14901961386204, 0.14901961386204),
-						BorderColor3 = Color3.new(0.12549020349979, 0.12549020349979, 0.12549020349979),
-						Name = "Green",
-						Parent = { 1 },
-						Position = UDim2.new(1, -63, 0, 233),
-						Size = UDim2.new(0, 52, 0, 16),
-					},
-				},
-				{
-					26,
-					"TextBox",
-					{
-						BackgroundColor3 = Color3.new(0.25098040699959, 0.25098040699959, 0.25098040699959),
-						BackgroundTransparency = 1,
-						BorderColor3 = Color3.new(0.37647062540054, 0.37647062540054, 0.37647062540054),
-						Font = 3,
-						Name = "Input",
-						Parent = { 25 },
-						Position = UDim2.new(0, 2, 0, 0),
-						Size = UDim2.new(0, 50, 0, 16),
-						Text = "0",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{
-					27,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "ArrowFrame",
-						Parent = { 26 },
-						Position = UDim2.new(1, -16, 0, 0),
-						Size = UDim2.new(0, 16, 1, 0),
-					},
-				},
-				{
-					28,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Up",
-						Parent = { 27 },
-						Size = UDim2.new(1, 0, 0, 8),
-						Text = "",
-						TextSize = 14,
-					},
-				},
-				{
-					29,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						Name = "Arrow",
-						Parent = { 28 },
-						Size = UDim2.new(0, 16, 0, 8),
-					},
-				},
-				{
-					30,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 29 },
-						Position = UDim2.new(0, 8, 0, 3),
-						Size = UDim2.new(0, 1, 0, 1),
-					},
-				},
-				{
-					31,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 29 },
-						Position = UDim2.new(0, 7, 0, 4),
-						Size = UDim2.new(0, 3, 0, 1),
-					},
-				},
-				{
-					32,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 29 },
-						Position = UDim2.new(0, 6, 0, 5),
-						Size = UDim2.new(0, 5, 0, 1),
-					},
-				},
-				{
-					33,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Down",
-						Parent = { 27 },
-						Position = UDim2.new(0, 0, 0, 8),
-						Size = UDim2.new(1, 0, 0, 8),
-						Text = "",
-						TextSize = 14,
-					},
-				},
-				{
-					34,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						Name = "Arrow",
-						Parent = { 33 },
-						Size = UDim2.new(0, 16, 0, 8),
-					},
-				},
-				{
-					35,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 34 },
-						Position = UDim2.new(0, 8, 0, 5),
-						Size = UDim2.new(0, 1, 0, 1),
-					},
-				},
-				{
-					36,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 34 },
-						Position = UDim2.new(0, 7, 0, 4),
-						Size = UDim2.new(0, 3, 0, 1),
-					},
-				},
-				{
-					37,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 34 },
-						Position = UDim2.new(0, 6, 0, 3),
-						Size = UDim2.new(0, 5, 0, 1),
-					},
-				},
-				{
-					38,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "Title",
-						Parent = { 25 },
-						Position = UDim2.new(0, -40, 0, 0),
-						Size = UDim2.new(0, 34, 1, 0),
-						Text = "Green:",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 1,
-					},
-				},
-				{
-					39,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14901961386204, 0.14901961386204, 0.14901961386204),
-						BorderColor3 = Color3.new(0.12549020349979, 0.12549020349979, 0.12549020349979),
-						Name = "Hue",
-						Parent = { 1 },
-						Position = UDim2.new(1, -180, 0, 211),
-						Size = UDim2.new(0, 52, 0, 16),
-					},
-				},
-				{
-					40,
-					"TextBox",
-					{
-						BackgroundColor3 = Color3.new(0.25098040699959, 0.25098040699959, 0.25098040699959),
-						BackgroundTransparency = 1,
-						BorderColor3 = Color3.new(0.37647062540054, 0.37647062540054, 0.37647062540054),
-						Font = 3,
-						Name = "Input",
-						Parent = { 39 },
-						Position = UDim2.new(0, 2, 0, 0),
-						Size = UDim2.new(0, 50, 0, 16),
-						Text = "0",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{
-					41,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "ArrowFrame",
-						Parent = { 40 },
-						Position = UDim2.new(1, -16, 0, 0),
-						Size = UDim2.new(0, 16, 1, 0),
-					},
-				},
-				{
-					42,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Up",
-						Parent = { 41 },
-						Size = UDim2.new(1, 0, 0, 8),
-						Text = "",
-						TextSize = 14,
-					},
-				},
-				{
-					43,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						Name = "Arrow",
-						Parent = { 42 },
-						Size = UDim2.new(0, 16, 0, 8),
-					},
-				},
-				{
-					44,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 43 },
-						Position = UDim2.new(0, 8, 0, 3),
-						Size = UDim2.new(0, 1, 0, 1),
-					},
-				},
-				{
-					45,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 43 },
-						Position = UDim2.new(0, 7, 0, 4),
-						Size = UDim2.new(0, 3, 0, 1),
-					},
-				},
-				{
-					46,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 43 },
-						Position = UDim2.new(0, 6, 0, 5),
-						Size = UDim2.new(0, 5, 0, 1),
-					},
-				},
-				{
-					47,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Down",
-						Parent = { 41 },
-						Position = UDim2.new(0, 0, 0, 8),
-						Size = UDim2.new(1, 0, 0, 8),
-						Text = "",
-						TextSize = 14,
-					},
-				},
-				{
-					48,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						Name = "Arrow",
-						Parent = { 47 },
-						Size = UDim2.new(0, 16, 0, 8),
-					},
-				},
-				{
-					49,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 48 },
-						Position = UDim2.new(0, 8, 0, 5),
-						Size = UDim2.new(0, 1, 0, 1),
-					},
-				},
-				{
-					50,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 48 },
-						Position = UDim2.new(0, 7, 0, 4),
-						Size = UDim2.new(0, 3, 0, 1),
-					},
-				},
-				{
-					51,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 48 },
-						Position = UDim2.new(0, 6, 0, 3),
-						Size = UDim2.new(0, 5, 0, 1),
-					},
-				},
-				{
-					52,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "Title",
-						Parent = { 39 },
-						Position = UDim2.new(0, -40, 0, 0),
-						Size = UDim2.new(0, 34, 1, 0),
-						Text = "Hue:",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 1,
-					},
-				},
-				{
-					53,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BorderColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						Name = "Preview",
-						Parent = { 1 },
-						Position = UDim2.new(1, -260, 0, 211),
-						Size = UDim2.new(0, 35, 1, -245),
-					},
-				},
-				{
-					54,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14901961386204, 0.14901961386204, 0.14901961386204),
-						BorderColor3 = Color3.new(0.12549020349979, 0.12549020349979, 0.12549020349979),
-						Name = "Red",
-						Parent = { 1 },
-						Position = UDim2.new(1, -63, 0, 211),
-						Size = UDim2.new(0, 52, 0, 16),
-					},
-				},
-				{
-					55,
-					"TextBox",
-					{
-						BackgroundColor3 = Color3.new(0.25098040699959, 0.25098040699959, 0.25098040699959),
-						BackgroundTransparency = 1,
-						BorderColor3 = Color3.new(0.37647062540054, 0.37647062540054, 0.37647062540054),
-						Font = 3,
-						Name = "Input",
-						Parent = { 54 },
-						Position = UDim2.new(0, 2, 0, 0),
-						Size = UDim2.new(0, 50, 0, 16),
-						Text = "0",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{
-					56,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "ArrowFrame",
-						Parent = { 55 },
-						Position = UDim2.new(1, -16, 0, 0),
-						Size = UDim2.new(0, 16, 1, 0),
-					},
-				},
-				{
-					57,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Up",
-						Parent = { 56 },
-						Size = UDim2.new(1, 0, 0, 8),
-						Text = "",
-						TextSize = 14,
-					},
-				},
-				{
-					58,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						Name = "Arrow",
-						Parent = { 57 },
-						Size = UDim2.new(0, 16, 0, 8),
-					},
-				},
-				{
-					59,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 58 },
-						Position = UDim2.new(0, 8, 0, 3),
-						Size = UDim2.new(0, 1, 0, 1),
-					},
-				},
-				{
-					60,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 58 },
-						Position = UDim2.new(0, 7, 0, 4),
-						Size = UDim2.new(0, 3, 0, 1),
-					},
-				},
-				{
-					61,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 58 },
-						Position = UDim2.new(0, 6, 0, 5),
-						Size = UDim2.new(0, 5, 0, 1),
-					},
-				},
-				{
-					62,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Down",
-						Parent = { 56 },
-						Position = UDim2.new(0, 0, 0, 8),
-						Size = UDim2.new(1, 0, 0, 8),
-						Text = "",
-						TextSize = 14,
-					},
-				},
-				{
-					63,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						Name = "Arrow",
-						Parent = { 62 },
-						Size = UDim2.new(0, 16, 0, 8),
-					},
-				},
-				{
-					64,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 63 },
-						Position = UDim2.new(0, 8, 0, 5),
-						Size = UDim2.new(0, 1, 0, 1),
-					},
-				},
-				{
-					65,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 63 },
-						Position = UDim2.new(0, 7, 0, 4),
-						Size = UDim2.new(0, 3, 0, 1),
-					},
-				},
-				{
-					66,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 63 },
-						Position = UDim2.new(0, 6, 0, 3),
-						Size = UDim2.new(0, 5, 0, 1),
-					},
-				},
-				{
-					67,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "Title",
-						Parent = { 54 },
-						Position = UDim2.new(0, -40, 0, 0),
-						Size = UDim2.new(0, 34, 1, 0),
-						Text = "Red:",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 1,
-					},
-				},
-				{
-					68,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14901961386204, 0.14901961386204, 0.14901961386204),
-						BorderColor3 = Color3.new(0.12549020349979, 0.12549020349979, 0.12549020349979),
-						Name = "Sat",
-						Parent = { 1 },
-						Position = UDim2.new(1, -180, 0, 233),
-						Size = UDim2.new(0, 52, 0, 16),
-					},
-				},
-				{
-					69,
-					"TextBox",
-					{
-						BackgroundColor3 = Color3.new(0.25098040699959, 0.25098040699959, 0.25098040699959),
-						BackgroundTransparency = 1,
-						BorderColor3 = Color3.new(0.37647062540054, 0.37647062540054, 0.37647062540054),
-						Font = 3,
-						Name = "Input",
-						Parent = { 68 },
-						Position = UDim2.new(0, 2, 0, 0),
-						Size = UDim2.new(0, 50, 0, 16),
-						Text = "0",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{
-					70,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "ArrowFrame",
-						Parent = { 69 },
-						Position = UDim2.new(1, -16, 0, 0),
-						Size = UDim2.new(0, 16, 1, 0),
-					},
-				},
-				{
-					71,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Up",
-						Parent = { 70 },
-						Size = UDim2.new(1, 0, 0, 8),
-						Text = "",
-						TextSize = 14,
-					},
-				},
-				{
-					72,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						Name = "Arrow",
-						Parent = { 71 },
-						Size = UDim2.new(0, 16, 0, 8),
-					},
-				},
-				{
-					73,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 72 },
-						Position = UDim2.new(0, 8, 0, 3),
-						Size = UDim2.new(0, 1, 0, 1),
-					},
-				},
-				{
-					74,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 72 },
-						Position = UDim2.new(0, 7, 0, 4),
-						Size = UDim2.new(0, 3, 0, 1),
-					},
-				},
-				{
-					75,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 72 },
-						Position = UDim2.new(0, 6, 0, 5),
-						Size = UDim2.new(0, 5, 0, 1),
-					},
-				},
-				{
-					76,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Down",
-						Parent = { 70 },
-						Position = UDim2.new(0, 0, 0, 8),
-						Size = UDim2.new(1, 0, 0, 8),
-						Text = "",
-						TextSize = 14,
-					},
-				},
-				{
-					77,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						Name = "Arrow",
-						Parent = { 76 },
-						Size = UDim2.new(0, 16, 0, 8),
-					},
-				},
-				{
-					78,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 77 },
-						Position = UDim2.new(0, 8, 0, 5),
-						Size = UDim2.new(0, 1, 0, 1),
-					},
-				},
-				{
-					79,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 77 },
-						Position = UDim2.new(0, 7, 0, 4),
-						Size = UDim2.new(0, 3, 0, 1),
-					},
-				},
-				{
-					80,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 77 },
-						Position = UDim2.new(0, 6, 0, 3),
-						Size = UDim2.new(0, 5, 0, 1),
-					},
-				},
-				{
-					81,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "Title",
-						Parent = { 68 },
-						Position = UDim2.new(0, -40, 0, 0),
-						Size = UDim2.new(0, 34, 1, 0),
-						Text = "Sat:",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 1,
-					},
-				},
-				{
-					82,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14901961386204, 0.14901961386204, 0.14901961386204),
-						BorderColor3 = Color3.new(0.12549020349979, 0.12549020349979, 0.12549020349979),
-						Name = "Val",
-						Parent = { 1 },
-						Position = UDim2.new(1, -180, 0, 255),
-						Size = UDim2.new(0, 52, 0, 16),
-					},
-				},
-				{
-					83,
-					"TextBox",
-					{
-						BackgroundColor3 = Color3.new(0.25098040699959, 0.25098040699959, 0.25098040699959),
-						BackgroundTransparency = 1,
-						BorderColor3 = Color3.new(0.37647062540054, 0.37647062540054, 0.37647062540054),
-						Font = 3,
-						Name = "Input",
-						Parent = { 82 },
-						Position = UDim2.new(0, 2, 0, 0),
-						Size = UDim2.new(0, 50, 0, 16),
-						Text = "255",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{
-					84,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "ArrowFrame",
-						Parent = { 83 },
-						Position = UDim2.new(1, -16, 0, 0),
-						Size = UDim2.new(0, 16, 1, 0),
-					},
-				},
-				{
-					85,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Up",
-						Parent = { 84 },
-						Size = UDim2.new(1, 0, 0, 8),
-						Text = "",
-						TextSize = 14,
-					},
-				},
-				{
-					86,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						Name = "Arrow",
-						Parent = { 85 },
-						Size = UDim2.new(0, 16, 0, 8),
-					},
-				},
-				{
-					87,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 86 },
-						Position = UDim2.new(0, 8, 0, 3),
-						Size = UDim2.new(0, 1, 0, 1),
-					},
-				},
-				{
-					88,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 86 },
-						Position = UDim2.new(0, 7, 0, 4),
-						Size = UDim2.new(0, 3, 0, 1),
-					},
-				},
-				{
-					89,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 86 },
-						Position = UDim2.new(0, 6, 0, 5),
-						Size = UDim2.new(0, 5, 0, 1),
-					},
-				},
-				{
-					90,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Down",
-						Parent = { 84 },
-						Position = UDim2.new(0, 0, 0, 8),
-						Size = UDim2.new(1, 0, 0, 8),
-						Text = "",
-						TextSize = 14,
-					},
-				},
-				{
-					91,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						Name = "Arrow",
-						Parent = { 90 },
-						Size = UDim2.new(0, 16, 0, 8),
-					},
-				},
-				{
-					92,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 91 },
-						Position = UDim2.new(0, 8, 0, 5),
-						Size = UDim2.new(0, 1, 0, 1),
-					},
-				},
-				{
-					93,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 91 },
-						Position = UDim2.new(0, 7, 0, 4),
-						Size = UDim2.new(0, 3, 0, 1),
-					},
-				},
-				{
-					94,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 91 },
-						Position = UDim2.new(0, 6, 0, 3),
-						Size = UDim2.new(0, 5, 0, 1),
-					},
-				},
-				{
-					95,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "Title",
-						Parent = { 82 },
-						Position = UDim2.new(0, -40, 0, 0),
-						Size = UDim2.new(0, 34, 1, 0),
-						Text = "Val:",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 1,
-					},
-				},
-				{
-					96,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(0.2352941185236, 0.2352941185236, 0.2352941185236),
-						BorderColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						Font = 3,
-						Name = "Cancel",
-						Parent = { 1 },
-						Position = UDim2.new(1, -105, 1, -28),
-						Size = UDim2.new(0, 100, 0, 25),
-						Text = "Cancel",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-					},
-				},
-				{
-					97,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(0.2352941185236, 0.2352941185236, 0.2352941185236),
-						BorderColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						Font = 3,
-						Name = "Ok",
-						Parent = { 1 },
-						Position = UDim2.new(1, -210, 1, -28),
-						Size = UDim2.new(0, 100, 0, 25),
-						Text = "OK",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-					},
-				},
-				{
-					98,
-					"ImageLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BorderColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						Image = "rbxassetid://1072518502",
-						Name = "ColorStrip",
-						Parent = { 1 },
-						Position = UDim2.new(1, -30, 0, 5),
-						Size = UDim2.new(0, 13, 0, 200),
-					},
-				},
-				{
-					99,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.3137255012989, 0.3137255012989, 0.3137255012989),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "ArrowFrame",
-						Parent = { 1 },
-						Position = UDim2.new(1, -16, 0, 1),
-						Size = UDim2.new(0, 5, 0, 208),
-					},
-				},
-				{
-					100,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						Name = "Arrow",
-						Parent = { 99 },
-						Position = UDim2.new(0, -2, 0, -4),
-						Size = UDim2.new(0, 8, 0, 16),
-					},
-				},
-				{
-					101,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0, 0, 0),
-						BorderSizePixel = 0,
-						Parent = { 100 },
-						Position = UDim2.new(0, 2, 0, 8),
-						Size = UDim2.new(0, 1, 0, 1),
-					},
-				},
-				{
-					102,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0, 0, 0),
-						BorderSizePixel = 0,
-						Parent = { 100 },
-						Position = UDim2.new(0, 3, 0, 7),
-						Size = UDim2.new(0, 1, 0, 3),
-					},
-				},
-				{
-					103,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0, 0, 0),
-						BorderSizePixel = 0,
-						Parent = { 100 },
-						Position = UDim2.new(0, 4, 0, 6),
-						Size = UDim2.new(0, 1, 0, 5),
-					},
-				},
-				{
-					104,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0, 0, 0),
-						BorderSizePixel = 0,
-						Parent = { 100 },
-						Position = UDim2.new(0, 5, 0, 5),
-						Size = UDim2.new(0, 1, 0, 7),
-					},
-				},
-				{
-					105,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0, 0, 0),
-						BorderSizePixel = 0,
-						Parent = { 100 },
-						Position = UDim2.new(0, 6, 0, 4),
-						Size = UDim2.new(0, 1, 0, 9),
-					},
-				},
-			})
+						TextXAlignment = Enum.TextXAlignment.Right,
+					})
+				end
+
+				addChannel("Blue", UDim2.new(1, -63, 0, 255), "0")
+				local colorSpaceFrame = Create("Frame", {
+					Name = "ColorSpaceFrame",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(55, 55, 55),
+					BorderSizePixel = 0,
+					ClipsDescendants = true,
+					Position = UDim2.new(1, -261, 0, 4),
+					Size = UDim2.fromOffset(222, 202),
+				})
+				local colorSpace = Create("ImageLabel", {
+					Name = "ColorSpace",
+					Parent = colorSpaceFrame,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BorderColor3 = Color3.fromRGB(96, 96, 96),
+					BorderSizePixel = 0,
+					Image = "rbxassetid://1072518406",
+					Position = UDim2.fromOffset(1, 1),
+					Size = UDim2.fromOffset(220, 200),
+				})
+				local scope = Create("Frame", {
+					Name = "Scope",
+					Parent = colorSpace,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(210, 190),
+					Size = UDim2.fromOffset(20, 20),
+				})
+				Create("Frame", {
+					Name = "Line",
+					Parent = scope,
+					BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(9, 0),
+					Size = UDim2.fromOffset(2, 20),
+				})
+				Create("Frame", {
+					Name = "Line",
+					Parent = scope,
+					BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(0, 9),
+					Size = UDim2.fromOffset(20, 2),
+				})
+				local customColors = Create("Frame", {
+					Name = "CustomColors",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(5, 210),
+					Size = UDim2.fromOffset(180, 90),
+				})
+				Create("TextLabel", {
+					Name = "Title",
+					Parent = customColors,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Font = Enum.Font.BuilderSans,
+					Size = UDim2.new(1, 0, 0, 20),
+					Text = "Custom Colors (RC = Set)",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Left,
+				})
+				addChannel("Green", UDim2.new(1, -63, 0, 233), "0")
+				addChannel("Hue", UDim2.new(1, -180, 0, 211), "0")
+				Create("Frame", {
+					Name = "Preview",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BorderColor3 = Color3.fromRGB(55, 55, 55),
+					Position = UDim2.new(1, -260, 0, 211),
+					Size = UDim2.new(0, 35, 1, -245),
+				})
+				addChannel("Red", UDim2.new(1, -63, 0, 211), "0")
+				addChannel("Sat", UDim2.new(1, -180, 0, 233), "0")
+				addChannel("Val", UDim2.new(1, -180, 0, 255), "255")
+				Create("TextButton", {
+					Name = "Cancel",
+					Parent = content,
+					AutoButtonColor = false,
+					BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+					BorderColor3 = Color3.fromRGB(55, 55, 55),
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.new(1, -105, 1, -28),
+					Size = UDim2.fromOffset(100, 25),
+					Text = "Cancel",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+				})
+				Create("TextButton", {
+					Name = "Ok",
+					Parent = content,
+					AutoButtonColor = false,
+					BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+					BorderColor3 = Color3.fromRGB(55, 55, 55),
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.new(1, -210, 1, -28),
+					Size = UDim2.fromOffset(100, 25),
+					Text = "OK",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+				})
+				Create("ImageLabel", {
+					Name = "ColorStrip",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BorderColor3 = Color3.fromRGB(55, 55, 55),
+					Image = "rbxassetid://1072518502",
+					Position = UDim2.new(1, -30, 0, 5),
+					Size = UDim2.fromOffset(13, 200),
+				})
+				local contentArrowFrame = Create("Frame", {
+					Name = "ArrowFrame",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(80, 80, 80),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Position = UDim2.new(1, -16, 0, 1),
+					Size = UDim2.fromOffset(5, 208),
+				})
+				local contentArrowFrameArrow = Create("Frame", {
+					Name = "Arrow",
+					Parent = contentArrowFrame,
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(-2, -4),
+					Size = UDim2.fromOffset(8, 16),
+				})
+				Create("Frame", {
+					Parent = contentArrowFrameArrow,
+					BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(2, 8),
+					Size = UDim2.fromOffset(1, 1),
+				})
+				Create("Frame", {
+					Parent = contentArrowFrameArrow,
+					BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(3, 7),
+					Size = UDim2.fromOffset(1, 3),
+				})
+				Create("Frame", {
+					Parent = contentArrowFrameArrow,
+					BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(4, 6),
+					Size = UDim2.fromOffset(1, 5),
+				})
+				Create("Frame", {
+					Parent = contentArrowFrameArrow,
+					BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(5, 5),
+					Size = UDim2.fromOffset(1, 7),
+				})
+				Create("Frame", {
+					Parent = contentArrowFrameArrow,
+					BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(6, 4),
+					Size = UDim2.fromOffset(1, 9),
+				})
+				return content
+			end
+			local guiContents = buildColorPicker()
 			local window = Lib.Window.new()
 			window.Resizable = false
 			window.Alignable = false
@@ -10060,7 +8704,7 @@ local function CreateModule()
 				end
 			end
 			local function action(name, text, x, y, w)
-				local b = createSimple("TextButton", {
+				local b = Create("TextButton", {
 					Name = name,
 					Parent = pickerFrame,
 					Position = UDim2.fromOffset(x, y),
@@ -10084,7 +8728,7 @@ local function CreateModule()
 				b.BackgroundColor3 = Settings.Theme.Button
 				b.BorderSizePixel = 0
 			end
-			local hexInput = createSimple("TextBox", {
+			local hexInput = Create("TextBox", {
 				Name = "Hex",
 				Parent = pickerFrame,
 				Position = UDim2.fromOffset(363, 332),
@@ -10097,7 +8741,7 @@ local function CreateModule()
 			})
 			Lib.StudioText(hexInput)
 			hexInput.TextSize = 12
-			local hexLabel = createSimple("TextLabel", {
+			local hexLabel = Create("TextLabel", {
 				Parent = pickerFrame,
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(326, 332),
@@ -10585,240 +9229,182 @@ local function CreateModule()
 			newMt.OnCancel = Lib.Signal.new()
 			newMt.OnPreview = Lib.Signal.new()
 
-			local guiContents = create({
-				{
-					1,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.17647059261799, 0.17647059261799, 0.17647059261799),
-						BorderSizePixel = 0,
-						ClipsDescendants = true,
-						Name = "Content",
-						Position = UDim2.new(0, 0, 0, 20),
-						Size = UDim2.new(1, 0, 1, -20),
-					},
-				},
-				{
-					2,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14901961386204, 0.14901961386204, 0.14901961386204),
-						BorderColor3 = Color3.new(0.12549020349979, 0.12549020349979, 0.12549020349979),
-						Name = "Time",
-						Parent = { 1 },
-						Position = UDim2.new(0, 40, 0, 210),
-						Size = UDim2.new(0, 60, 0, 20),
-					},
-				},
-				{
-					3,
-					"TextBox",
-					{
-						BackgroundColor3 = Color3.new(0.25098040699959, 0.25098040699959, 0.25098040699959),
-						BackgroundTransparency = 1,
-						BorderColor3 = Color3.new(0.37647062540054, 0.37647062540054, 0.37647062540054),
-						ClipsDescendants = true,
-						Font = 3,
-						Name = "Input",
-						Parent = { 2 },
-						Position = UDim2.new(0, 2, 0, 0),
-						Size = UDim2.new(0, 58, 0, 20),
-						Text = "0",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{
-					4,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "Title",
-						Parent = { 2 },
-						Position = UDim2.new(0, -40, 0, 0),
-						Size = UDim2.new(0, 34, 1, 0),
-						Text = "Time",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 1,
-					},
-				},
-				{
-					5,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(0.2352941185236, 0.2352941185236, 0.2352941185236),
-						BorderColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						Font = 3,
-						Name = "Close",
-						Parent = { 1 },
-						Position = UDim2.new(1, -90, 0, 210),
-						Size = UDim2.new(0, 80, 0, 20),
-						Text = "Close",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-					},
-				},
-				{
-					6,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(0.2352941185236, 0.2352941185236, 0.2352941185236),
-						BorderColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						Font = 3,
-						Name = "Reset",
-						Parent = { 1 },
-						Position = UDim2.new(1, -180, 0, 210),
-						Size = UDim2.new(0, 80, 0, 20),
-						Text = "Reset",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-					},
-				},
-				{
-					7,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(0.2352941185236, 0.2352941185236, 0.2352941185236),
-						BorderColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						Font = 3,
-						Name = "Delete",
-						Parent = { 1 },
-						Position = UDim2.new(0, 380, 0, 210),
-						Size = UDim2.new(0, 80, 0, 20),
-						Text = "Delete",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-					},
-				},
-				{
-					8,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.17647059261799, 0.17647059261799, 0.17647059261799),
-						BorderColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						Name = "NumberLineOutlines",
-						Parent = { 1 },
-						Position = UDim2.new(0, 10, 0, 20),
-						Size = UDim2.new(1, -20, 0, 170),
-					},
-				},
-				{
-					9,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.25098040699959, 0.25098040699959, 0.25098040699959),
-						BackgroundTransparency = 1,
-						BorderColor3 = Color3.new(0.37647062540054, 0.37647062540054, 0.37647062540054),
-						Name = "NumberLine",
-						Parent = { 1 },
-						Position = UDim2.new(0, 10, 0, 20),
-						Size = UDim2.new(1, -20, 0, 170),
-					},
-				},
-				{
-					10,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14901961386204, 0.14901961386204, 0.14901961386204),
-						BorderColor3 = Color3.new(0.12549020349979, 0.12549020349979, 0.12549020349979),
-						Name = "Value",
-						Parent = { 1 },
-						Position = UDim2.new(0, 170, 0, 210),
-						Size = UDim2.new(0, 60, 0, 20),
-					},
-				},
-				{
-					11,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "Title",
-						Parent = { 10 },
-						Position = UDim2.new(0, -40, 0, 0),
-						Size = UDim2.new(0, 34, 1, 0),
-						Text = "Value",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 1,
-					},
-				},
-				{
-					12,
-					"TextBox",
-					{
-						BackgroundColor3 = Color3.new(0.25098040699959, 0.25098040699959, 0.25098040699959),
-						BackgroundTransparency = 1,
-						BorderColor3 = Color3.new(0.37647062540054, 0.37647062540054, 0.37647062540054),
-						ClipsDescendants = true,
-						Font = 3,
-						Name = "Input",
-						Parent = { 10 },
-						Position = UDim2.new(0, 2, 0, 0),
-						Size = UDim2.new(0, 58, 0, 20),
-						Text = "0",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{
-					13,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14901961386204, 0.14901961386204, 0.14901961386204),
-						BorderColor3 = Color3.new(0.12549020349979, 0.12549020349979, 0.12549020349979),
-						Name = "Envelope",
-						Parent = { 1 },
-						Position = UDim2.new(0, 300, 0, 210),
-						Size = UDim2.new(0, 60, 0, 20),
-					},
-				},
-				{
-					14,
-					"TextBox",
-					{
-						BackgroundColor3 = Color3.new(0.25098040699959, 0.25098040699959, 0.25098040699959),
-						BackgroundTransparency = 1,
-						BorderColor3 = Color3.new(0.37647062540054, 0.37647062540054, 0.37647062540054),
-						ClipsDescendants = true,
-						Font = 3,
-						Name = "Input",
-						Parent = { 13 },
-						Position = UDim2.new(0, 2, 0, 0),
-						Size = UDim2.new(0, 58, 0, 20),
-						Text = "0",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{
-					15,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "Title",
-						Parent = { 13 },
-						Position = UDim2.new(0, -40, 0, 0),
-						Size = UDim2.new(0, 34, 1, 0),
-						Text = "Envelope",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 1,
-					},
-				},
-			})
+			local function buildNumberSequence(): Frame
+				local content = Create("Frame", {
+					Name = "Content",
+					BackgroundColor3 = Color3.fromRGB(45, 45, 45),
+					BorderSizePixel = 0,
+					ClipsDescendants = true,
+					Position = UDim2.fromOffset(0, 20),
+					Size = UDim2.new(1, 0, 1, -20),
+				})
+				local time = Create("Frame", {
+					Name = "Time",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(38, 38, 38),
+					BorderColor3 = Color3.fromRGB(32, 32, 32),
+					Position = UDim2.fromOffset(40, 210),
+					Size = UDim2.fromOffset(60, 20),
+				})
+				Create("TextBox", {
+					Name = "Input",
+					Parent = time,
+					BackgroundColor3 = Color3.fromRGB(64, 64, 64),
+					BackgroundTransparency = 1,
+					BorderColor3 = Color3.fromRGB(96, 96, 96),
+					ClipsDescendants = true,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(2, 0),
+					Size = UDim2.fromOffset(58, 20),
+					Text = "0",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Left,
+				})
+				Create("TextLabel", {
+					Name = "Title",
+					Parent = time,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(-40, 0),
+					Size = UDim2.new(0, 34, 1, 0),
+					Text = "Time",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Right,
+				})
+				Create("TextButton", {
+					Name = "Close",
+					Parent = content,
+					AutoButtonColor = false,
+					BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+					BorderColor3 = Color3.fromRGB(55, 55, 55),
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.new(1, -90, 0, 210),
+					Size = UDim2.fromOffset(80, 20),
+					Text = "Close",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+				})
+				Create("TextButton", {
+					Name = "Reset",
+					Parent = content,
+					AutoButtonColor = false,
+					BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+					BorderColor3 = Color3.fromRGB(55, 55, 55),
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.new(1, -180, 0, 210),
+					Size = UDim2.fromOffset(80, 20),
+					Text = "Reset",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+				})
+				Create("TextButton", {
+					Name = "Delete",
+					Parent = content,
+					AutoButtonColor = false,
+					BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+					BorderColor3 = Color3.fromRGB(55, 55, 55),
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(380, 210),
+					Size = UDim2.fromOffset(80, 20),
+					Text = "Delete",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+				})
+				Create("Frame", {
+					Name = "NumberLineOutlines",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(45, 45, 45),
+					BorderColor3 = Color3.fromRGB(55, 55, 55),
+					Position = UDim2.fromOffset(10, 20),
+					Size = UDim2.new(1, -20, 0, 170),
+				})
+				Create("Frame", {
+					Name = "NumberLine",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(64, 64, 64),
+					BackgroundTransparency = 1,
+					BorderColor3 = Color3.fromRGB(96, 96, 96),
+					Position = UDim2.fromOffset(10, 20),
+					Size = UDim2.new(1, -20, 0, 170),
+				})
+				local value = Create("Frame", {
+					Name = "Value",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(38, 38, 38),
+					BorderColor3 = Color3.fromRGB(32, 32, 32),
+					Position = UDim2.fromOffset(170, 210),
+					Size = UDim2.fromOffset(60, 20),
+				})
+				Create("TextLabel", {
+					Name = "Title",
+					Parent = value,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(-40, 0),
+					Size = UDim2.new(0, 34, 1, 0),
+					Text = "Value",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Right,
+				})
+				Create("TextBox", {
+					Name = "Input",
+					Parent = value,
+					BackgroundColor3 = Color3.fromRGB(64, 64, 64),
+					BackgroundTransparency = 1,
+					BorderColor3 = Color3.fromRGB(96, 96, 96),
+					ClipsDescendants = true,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(2, 0),
+					Size = UDim2.fromOffset(58, 20),
+					Text = "0",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Left,
+				})
+				local envelope = Create("Frame", {
+					Name = "Envelope",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(38, 38, 38),
+					BorderColor3 = Color3.fromRGB(32, 32, 32),
+					Position = UDim2.fromOffset(300, 210),
+					Size = UDim2.fromOffset(60, 20),
+				})
+				Create("TextBox", {
+					Name = "Input",
+					Parent = envelope,
+					BackgroundColor3 = Color3.fromRGB(64, 64, 64),
+					BackgroundTransparency = 1,
+					BorderColor3 = Color3.fromRGB(96, 96, 96),
+					ClipsDescendants = true,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(2, 0),
+					Size = UDim2.fromOffset(58, 20),
+					Text = "0",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Left,
+				})
+				Create("TextLabel", {
+					Name = "Title",
+					Parent = envelope,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(-40, 0),
+					Size = UDim2.new(0, 34, 1, 0),
+					Text = "Envelope",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Right,
+				})
+				return content
+			end
+			local guiContents = buildNumberSequence()
 			local window = Lib.Window.new()
 			window.Resizable = false
 			window:Resize(680, 265)
@@ -11437,267 +10023,195 @@ local function CreateModule()
 			newMt.OnPreview = Lib.Signal.new()
 			newMt.OnPickColor = Lib.Signal.new()
 
-			local guiContents = create({
-				{
-					1,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.17647059261799, 0.17647059261799, 0.17647059261799),
-						BorderSizePixel = 0,
-						ClipsDescendants = true,
-						Name = "Content",
-						Position = UDim2.new(0, 0, 0, 20),
-						Size = UDim2.new(1, 0, 1, -20),
-					},
-				},
-				{
-					2,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.17647059261799, 0.17647059261799, 0.17647059261799),
-						BorderColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						Name = "ColorLine",
-						Parent = { 1 },
-						Position = UDim2.new(0, 10, 0, 5),
-						Size = UDim2.new(1, -20, 0, 70),
-					},
-				},
-				{
-					3,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BorderSizePixel = 0,
-						Name = "Gradient",
-						Parent = { 2 },
-						Size = UDim2.new(1, 0, 1, 0),
-					},
-				},
-				{ 4, "UIGradient", { Parent = { 3 } } },
-				{
-					5,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Name = "Arrows",
-						Parent = { 1 },
-						Position = UDim2.new(0, 1, 0, 73),
-						Size = UDim2.new(1, -2, 0, 16),
-					},
-				},
-				{
-					6,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0, 0, 0),
-						BackgroundTransparency = 0.5,
-						BorderSizePixel = 0,
-						Name = "Cursor",
-						Parent = { 1 },
-						Position = UDim2.new(0, 10, 0, 0),
-						Size = UDim2.new(0, 1, 0, 80),
-					},
-				},
-				{
-					7,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.14901961386204, 0.14901961386204, 0.14901961386204),
-						BorderColor3 = Color3.new(0.12549020349979, 0.12549020349979, 0.12549020349979),
-						Name = "Time",
-						Parent = { 1 },
-						Position = UDim2.new(0, 40, 0, 95),
-						Size = UDim2.new(0, 100, 0, 20),
-					},
-				},
-				{
-					8,
-					"TextBox",
-					{
-						BackgroundColor3 = Color3.new(0.25098040699959, 0.25098040699959, 0.25098040699959),
-						BackgroundTransparency = 1,
-						BorderColor3 = Color3.new(0.37647062540054, 0.37647062540054, 0.37647062540054),
-						ClipsDescendants = true,
-						Font = 3,
-						Name = "Input",
-						Parent = { 7 },
-						Position = UDim2.new(0, 2, 0, 0),
-						Size = UDim2.new(0, 98, 0, 20),
-						Text = "0",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 0,
-					},
-				},
-				{
-					9,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "Title",
-						Parent = { 7 },
-						Position = UDim2.new(0, -40, 0, 0),
-						Size = UDim2.new(0, 34, 1, 0),
-						Text = "Time",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 1,
-					},
-				},
-				{
-					10,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BorderColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						Name = "ColorBox",
-						Parent = { 1 },
-						Position = UDim2.new(0, 220, 0, 95),
-						Size = UDim2.new(0, 20, 0, 20),
-					},
-				},
-				{
-					11,
-					"TextLabel",
-					{
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						BackgroundTransparency = 1,
-						Font = 3,
-						Name = "Title",
-						Parent = { 10 },
-						Position = UDim2.new(0, -40, 0, 0),
-						Size = UDim2.new(0, 34, 1, 0),
-						Text = "Color",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-						TextXAlignment = 1,
-					},
-				},
-				{
-					12,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(0.2352941185236, 0.2352941185236, 0.2352941185236),
-						BorderColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Close",
-						Parent = { 1 },
-						Position = UDim2.new(1, -90, 0, 95),
-						Size = UDim2.new(0, 80, 0, 20),
-						Text = "Close",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-					},
-				},
-				{
-					13,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(0.2352941185236, 0.2352941185236, 0.2352941185236),
-						BorderColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Reset",
-						Parent = { 1 },
-						Position = UDim2.new(1, -180, 0, 95),
-						Size = UDim2.new(0, 80, 0, 20),
-						Text = "Reset",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-					},
-				},
-				{
-					14,
-					"TextButton",
-					{
-						AutoButtonColor = false,
-						BackgroundColor3 = Color3.new(0.2352941185236, 0.2352941185236, 0.2352941185236),
-						BorderColor3 = Color3.new(0.21568627655506, 0.21568627655506, 0.21568627655506),
-						BorderSizePixel = 0,
-						Font = 3,
-						Name = "Delete",
-						Parent = { 1 },
-						Position = UDim2.new(0, 280, 0, 95),
-						Size = UDim2.new(0, 80, 0, 20),
-						Text = "Delete",
-						TextColor3 = Color3.new(0.86274516582489, 0.86274516582489, 0.86274516582489),
-						TextSize = 14,
-					},
-				},
-				{
-					15,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						Name = "Arrow",
-						Parent = { 1 },
-						Size = UDim2.new(0, 16, 0, 16),
-						Visible = false,
-					},
-				},
-				{
-					16,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 15 },
-						Position = UDim2.new(0, 8, 0, 3),
-						Size = UDim2.new(0, 1, 0, 2),
-					},
-				},
-				{
-					17,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 15 },
-						Position = UDim2.new(0, 7, 0, 5),
-						Size = UDim2.new(0, 3, 0, 2),
-					},
-				},
-				{
-					18,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 15 },
-						Position = UDim2.new(0, 6, 0, 7),
-						Size = UDim2.new(0, 5, 0, 2),
-					},
-				},
-				{
-					19,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 15 },
-						Position = UDim2.new(0, 5, 0, 9),
-						Size = UDim2.new(0, 7, 0, 2),
-					},
-				},
-				{
-					20,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 15 },
-						Position = UDim2.new(0, 4, 0, 11),
-						Size = UDim2.new(0, 9, 0, 2),
-					},
-				},
-			})
+			local function buildColorSequence(): Frame
+				local content = Create("Frame", {
+					Name = "Content",
+					BackgroundColor3 = Color3.fromRGB(45, 45, 45),
+					BorderSizePixel = 0,
+					ClipsDescendants = true,
+					Position = UDim2.fromOffset(0, 20),
+					Size = UDim2.new(1, 0, 1, -20),
+				})
+				local colorLine = Create("Frame", {
+					Name = "ColorLine",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(45, 45, 45),
+					BorderColor3 = Color3.fromRGB(55, 55, 55),
+					Position = UDim2.fromOffset(10, 5),
+					Size = UDim2.new(1, -20, 0, 70),
+				})
+				local gradient = Create("Frame", {
+					Name = "Gradient",
+					Parent = colorLine,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BorderSizePixel = 0,
+					Size = UDim2.fromScale(1, 1),
+				})
+				Create("UIGradient", {
+					Parent = gradient,
+				})
+				Create("Frame", {
+					Name = "Arrows",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(1, 73),
+					Size = UDim2.new(1, -2, 0, 16),
+				})
+				Create("Frame", {
+					Name = "Cursor",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+					BackgroundTransparency = 0.5,
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(10, 0),
+					Size = UDim2.fromOffset(1, 80),
+				})
+				local time = Create("Frame", {
+					Name = "Time",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(38, 38, 38),
+					BorderColor3 = Color3.fromRGB(32, 32, 32),
+					Position = UDim2.fromOffset(40, 95),
+					Size = UDim2.fromOffset(100, 20),
+				})
+				Create("TextBox", {
+					Name = "Input",
+					Parent = time,
+					BackgroundColor3 = Color3.fromRGB(64, 64, 64),
+					BackgroundTransparency = 1,
+					BorderColor3 = Color3.fromRGB(96, 96, 96),
+					ClipsDescendants = true,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(2, 0),
+					Size = UDim2.fromOffset(98, 20),
+					Text = "0",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Left,
+				})
+				Create("TextLabel", {
+					Name = "Title",
+					Parent = time,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(-40, 0),
+					Size = UDim2.new(0, 34, 1, 0),
+					Text = "Time",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Right,
+				})
+				local colorBox = Create("Frame", {
+					Name = "ColorBox",
+					Parent = content,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BorderColor3 = Color3.fromRGB(55, 55, 55),
+					Position = UDim2.fromOffset(220, 95),
+					Size = UDim2.fromOffset(20, 20),
+				})
+				Create("TextLabel", {
+					Name = "Title",
+					Parent = colorBox,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundTransparency = 1,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(-40, 0),
+					Size = UDim2.new(0, 34, 1, 0),
+					Text = "Color",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+					TextXAlignment = Enum.TextXAlignment.Right,
+				})
+				Create("TextButton", {
+					Name = "Close",
+					Parent = content,
+					AutoButtonColor = false,
+					BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+					BorderColor3 = Color3.fromRGB(55, 55, 55),
+					BorderSizePixel = 0,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.new(1, -90, 0, 95),
+					Size = UDim2.fromOffset(80, 20),
+					Text = "Close",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+				})
+				Create("TextButton", {
+					Name = "Reset",
+					Parent = content,
+					AutoButtonColor = false,
+					BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+					BorderColor3 = Color3.fromRGB(55, 55, 55),
+					BorderSizePixel = 0,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.new(1, -180, 0, 95),
+					Size = UDim2.fromOffset(80, 20),
+					Text = "Reset",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+				})
+				Create("TextButton", {
+					Name = "Delete",
+					Parent = content,
+					AutoButtonColor = false,
+					BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+					BorderColor3 = Color3.fromRGB(55, 55, 55),
+					BorderSizePixel = 0,
+					Font = Enum.Font.BuilderSans,
+					Position = UDim2.fromOffset(280, 95),
+					Size = UDim2.fromOffset(80, 20),
+					Text = "Delete",
+					TextColor3 = Color3.fromRGB(220, 220, 220),
+					TextSize = 14,
+				})
+				local arrow = Create("Frame", {
+					Name = "Arrow",
+					Parent = content,
+					BackgroundTransparency = 1,
+					Size = UDim2.fromOffset(16, 16),
+					Visible = false,
+				})
+				Create("Frame", {
+					Parent = arrow,
+					BackgroundColor3 = Color3.fromRGB(220, 220, 220),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(8, 3),
+					Size = UDim2.fromOffset(1, 2),
+				})
+				Create("Frame", {
+					Parent = arrow,
+					BackgroundColor3 = Color3.fromRGB(220, 220, 220),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(7, 5),
+					Size = UDim2.fromOffset(3, 2),
+				})
+				Create("Frame", {
+					Parent = arrow,
+					BackgroundColor3 = Color3.fromRGB(220, 220, 220),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(6, 7),
+					Size = UDim2.fromOffset(5, 2),
+				})
+				Create("Frame", {
+					Parent = arrow,
+					BackgroundColor3 = Color3.fromRGB(220, 220, 220),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(5, 9),
+					Size = UDim2.fromOffset(7, 2),
+				})
+				Create("Frame", {
+					Parent = arrow,
+					BackgroundColor3 = Color3.fromRGB(220, 220, 220),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(4, 11),
+					Size = UDim2.fromOffset(9, 2),
+				})
+				return content
+			end
+			local guiContents = buildColorSequence()
 			local window = Lib.Window.new()
 			window.Resizable = false
 			window:Resize(650, 150)
@@ -12428,51 +10942,37 @@ local function CreateModule()
 			label.Size = UDim2.new(1, -22, 1, 0)
 			label.TextTruncate = Enum.TextTruncate.AtEnd
 			label.Parent = f
-			local arrow = create({
-				{
-					1,
-					"Frame",
-					{
-						BackgroundTransparency = 1,
-						Name = "EnumArrow",
-						Position = UDim2.new(1, -16, 0, 2),
-						Size = UDim2.new(0, 16, 0, 16),
-					},
-				},
-				{
-					2,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 1 },
-						Position = UDim2.new(0, 8, 0, 9),
-						Size = UDim2.new(0, 1, 0, 1),
-					},
-				},
-				{
-					3,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 1 },
-						Position = UDim2.new(0, 7, 0, 8),
-						Size = UDim2.new(0, 3, 0, 1),
-					},
-				},
-				{
-					4,
-					"Frame",
-					{
-						BackgroundColor3 = Color3.new(0.86274510622025, 0.86274510622025, 0.86274510622025),
-						BorderSizePixel = 0,
-						Parent = { 1 },
-						Position = UDim2.new(0, 6, 0, 7),
-						Size = UDim2.new(0, 5, 0, 1),
-					},
-				},
-			})
+			local function buildDropArrow(): Frame
+				local enumArrow = Create("Frame", {
+					Name = "EnumArrow",
+					BackgroundTransparency = 1,
+					Position = UDim2.new(1, -16, 0, 2),
+					Size = UDim2.fromOffset(16, 16),
+				})
+				Create("Frame", {
+					Parent = enumArrow,
+					BackgroundColor3 = Color3.fromRGB(220, 220, 220),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(8, 9),
+					Size = UDim2.fromOffset(1, 1),
+				})
+				Create("Frame", {
+					Parent = enumArrow,
+					BackgroundColor3 = Color3.fromRGB(220, 220, 220),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(7, 8),
+					Size = UDim2.fromOffset(3, 1),
+				})
+				Create("Frame", {
+					Parent = enumArrow,
+					BackgroundColor3 = Color3.fromRGB(220, 220, 220),
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(6, 7),
+					Size = UDim2.fromOffset(5, 1),
+				})
+				return enumArrow
+			end
+			local arrow = buildDropArrow()
 			arrow.Parent = f
 
 			local obj = initObj(props, mt)

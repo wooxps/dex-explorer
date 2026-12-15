@@ -1,10 +1,12 @@
 --!strict
 
 local Main, Apps, Lib, Settings, service, env
+local Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
+	Create = d.createSimple
 	Main, Apps, Lib, Settings, service, env = d.Main, d.Apps, d.Lib, d.Settings, d.service, d.env
 end
 ------------------------------ Module ------------------------------
@@ -20,13 +22,6 @@ local function CreateModule()
 		local completionLanguage = Apps.EditorLanguage.New()
 		local apiDocumentation = Apps.EditorApiDocumentation
 		local content = window.GuiElems.Content
-		local function node(class, props)
-			local object = Instance.new(class)
-			for key, value in pairs(props) do
-				object[key] = value
-			end
-			return object
-		end
 		local completion, selected = nil, 1
 		local completionView = Apps.EditorCompletion.Create(content, cf, function(index)
 			selected = index

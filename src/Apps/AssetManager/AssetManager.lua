@@ -1,10 +1,12 @@
 --!strict
 
 local Main, Apps, Lib, Settings, env, service
+local Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
+	Create = d.createSimple
 	Main, Apps, Lib, Settings, env, service = d.Main, d.Apps, d.Lib, d.Settings, d.env, d.service
 end
 ------------------------------ Module ------------------------------
@@ -28,13 +30,6 @@ local function CreateModule()
 	local sortKey = "Name"
 	local descending = false
 	local grid = false
-	local function node(class, props)
-		local item = Instance.new(class)
-		for key, value in pairs(Main.IconProps(props)) do
-			item[key] = value
-		end
-		return item
-	end
 	local function report(text)
 		if status and Main.Alive ~= false then
 			status.Text = tostring(text)
@@ -153,7 +148,7 @@ local function CreateModule()
 		local content = window.GuiElems.Content
 		content.BackgroundColor3 = theme.Menu
 		local function label(parent, text, position, size)
-			return node("TextLabel", {
+			return Create("TextLabel", {
 				Parent = parent,
 				Text = text,
 				Position = position,
@@ -167,7 +162,7 @@ local function CreateModule()
 			})
 		end
 		local function button(parent, text, position, size, callback)
-			local b = node("TextButton", {
+			local b = Create("TextButton", {
 				Parent = parent,
 				Text = text,
 				Position = position,
@@ -179,7 +174,7 @@ local function CreateModule()
 				BorderSizePixel = 0,
 				AutoButtonColor = false,
 			})
-			node("UICorner", { Parent = b, CornerRadius = UDim.new(0, 3) })
+			Create("UICorner", { Parent = b, CornerRadius = UDim.new(0, 3) })
 			b.MouseEnter:Connect(function()
 				b.BackgroundColor3 = theme.Focus
 			end)
@@ -190,7 +185,7 @@ local function CreateModule()
 			return b
 		end
 		local function box(parent, hint, position, size)
-			local b = node("TextBox", {
+			local b = Create("TextBox", {
 				Parent = parent,
 				Text = "",
 				PlaceholderText = hint,
@@ -206,11 +201,11 @@ local function CreateModule()
 				BorderSizePixel = 0,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			})
-			node("UIPadding", { Parent = b, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) })
+			Create("UIPadding", { Parent = b, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) })
 			return b
 		end
 		local function scroller(parent, position, size)
-			return node("ScrollingFrame", {
+			return Create("ScrollingFrame", {
 				Parent = parent,
 				Position = position,
 				Size = size,
@@ -224,7 +219,7 @@ local function CreateModule()
 		end
 		local right
 		local assetActions = {}
-		local toolbar = node("Frame", {
+		local toolbar = Create("Frame", {
 			Name = "Toolbar",
 			Parent = content,
 			Size = UDim2.new(1, 0, 0, 40),
@@ -246,7 +241,7 @@ local function CreateModule()
 			end
 		end)
 		sidebarToggle.Name = "ToggleSidebar"
-		node("ImageLabel", {
+		Create("ImageLabel", {
 			Parent = sidebarToggle,
 			Image = Main.GetStudioIcon("native/asset-manager/Menu") or "",
 			BackgroundTransparency = 1,
@@ -262,7 +257,7 @@ local function CreateModule()
 		end)
 		view.Name = "ViewMode"
 		Lib.StudioTooltip(view, "List / Grid")
-		node("ImageLabel", {
+		Create("ImageLabel", {
 			Parent = view,
 			Image = Main.GetStudioIcon("native/asset-manager/List") or "",
 			BackgroundTransparency = 1,
@@ -293,7 +288,7 @@ local function CreateModule()
 			})
 			sortMenu:Show(content.AbsolutePosition.X + content.AbsoluteSize.X - 188, content.AbsolutePosition.Y + 40)
 		end)
-		node("ImageLabel", {
+		Create("ImageLabel", {
 			Parent = sort,
 			Image = Main.GetStudioIcon("native/asset-manager/Sort") or "",
 			BackgroundTransparency = 1,
@@ -305,7 +300,7 @@ local function CreateModule()
 			if columnMenu then columnMenu:Destroy() end
 			if rowMenu then rowMenu:Destroy() end
 		end)
-		local sidebar = node("Frame", {
+		local sidebar = Create("Frame", {
 			Name = "Sidebar",
 			Parent = content,
 			Position = UDim2.fromOffset(0, 40),
@@ -339,8 +334,8 @@ local function CreateModule()
 			)
 			tabs[kind] = b
 			b.TextXAlignment = Enum.TextXAlignment.Left
-			node("UIPadding", { Parent = b, PaddingLeft = UDim.new(0, 32) })
-			node("ImageLabel", {
+			Create("UIPadding", { Parent = b, PaddingLeft = UDim.new(0, 32) })
+			Create("ImageLabel", {
 				Parent = b,
 				Image = Main.GetStudioIcon(
 					folderKeys[kind] and "native/asset-manager/" .. folderKeys[kind] or "class/Animation"
@@ -352,7 +347,7 @@ local function CreateModule()
 			b.MouseLeave:Connect(paintTabs)
 		end
 		paintTabs()
-		local browser = node("Frame", {
+		local browser = Create("Frame", {
 			Name = "Browser",
 			Parent = content,
 			Position = UDim2.fromOffset(152, 48),
@@ -377,7 +372,7 @@ local function CreateModule()
 				action.Visible = selected ~= nil
 			end
 		end
-		local heading = node("Frame", {
+		local heading = Create("Frame", {
 			Name = "Columns",
 			Parent = browser,
 			Size = UDim2.new(1, -8, 0, 26),
@@ -463,7 +458,7 @@ local function CreateModule()
 			header.Name = column.Key
 			header.TextXAlignment = Enum.TextXAlignment.Left
 			header.TextTruncate = Enum.TextTruncate.AtEnd
-			node("UIPadding", { Parent = header, PaddingLeft = UDim.new(0, if column.Key == "Name" then 32 else 8) })
+			Create("UIPadding", { Parent = header, PaddingLeft = UDim.new(0, if column.Key == "Name" then 32 else 8) })
 			header.MouseButton2Click:Connect(ShowColumns)
 			header.InputBegan:Connect(function(): () held = false end)
 			header.TouchLongPress:Connect(function(points: {Vector2}, state: Enum.UserInputState): ()
@@ -472,12 +467,12 @@ local function CreateModule()
 					ShowColumns(points[1].X, points[1].Y)
 				end
 			end)
-			local grip = node("TextButton", {
+			local grip = Create("TextButton", {
 				Name = column.Key .. "Divider", Parent = heading, ZIndex = 2, Text = "",
 				BackgroundTransparency = 1, Size = UDim2.new(0, 10, 1, 0),
 			})
 			column.Grip = grip
-			local line = node("Frame", {
+			local line = Create("Frame", {
 				Parent = grip, ZIndex = 2, BorderSizePixel = 0, BackgroundColor3 = theme.Outline2,
 				Position = UDim2.fromOffset(5, 3), Size = UDim2.new(0, 1, 1, -6),
 			})
@@ -492,27 +487,27 @@ local function CreateModule()
 			end)
 		end
 		LayoutColumns()
-		local sizing = node("Frame", {
+		local sizing = Create("Frame", {
 			Name = "TileSize", Parent = browser, Visible = false, BackgroundTransparency = 1,
 			Size = UDim2.new(1, -8, 0, 26),
 		})
 		label(sizing, "Tile size", UDim2.fromOffset(8, 0), UDim2.fromOffset(56, 26))
-		local slider = node("TextButton", {
+		local slider = Create("TextButton", {
 			Name = "Slider", Parent = sizing, Text = "", BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(74, 0), Size = UDim2.new(1, -90, 1, 0),
 		})
-		local track = node("Frame", {
+		local track = Create("Frame", {
 			Parent = slider, BackgroundColor3 = theme.Outline2, BorderSizePixel = 0,
 			Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 3),
 		})
-		local fill = node("Frame", {
+		local fill = Create("Frame", {
 			Parent = track, BackgroundColor3 = theme.Focus, BorderSizePixel = 0, Size = UDim2.fromScale(0.25, 1),
 		})
-		local thumb = node("Frame", {
+		local thumb = Create("Frame", {
 			Parent = fill, BackgroundColor3 = theme.Text, BorderSizePixel = 0,
 			Position = UDim2.new(1, -6, 0, -5), Size = UDim2.fromOffset(12, 12),
 		})
-		node("UICorner", { Parent = thumb, CornerRadius = UDim.new(0.5, 0) })
+		Create("UICorner", { Parent = thumb, CornerRadius = UDim.new(0.5, 0) })
 		local function ResizeAt(x: number): ()
 			if grid then
 				local fraction = math.clamp((x - slider.AbsolutePosition.X) / math.max(1, slider.AbsoluteSize.X), 0, 1)
@@ -568,7 +563,7 @@ local function CreateModule()
 		local empty = label(browser, "No assets found", UDim2.fromOffset(12, 42), UDim2.new(1, -24, 0, 50))
 		empty.TextWrapped = true
 		empty.Visible = false
-		right = node("Frame", {
+		right = Create("Frame", {
 			Name = "Inspector",
 			Parent = content,
 			Position = UDim2.new(1, -308, 0, 48),
@@ -577,7 +572,7 @@ local function CreateModule()
 		})
 		detail = label(right, "Select an asset", UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 38))
 		detail.TextWrapped = true
-		local stage = node("Frame", {
+		local stage = Create("Frame", {
 			Name = "PreviewStage",
 			Parent = right,
 			Position = UDim2.fromOffset(0, 42),
@@ -589,7 +584,7 @@ local function CreateModule()
 		local hint = label(stage, "Select an asset", UDim2.fromOffset(16, 16), UDim2.new(1, -32, 1, -32))
 		hint.TextXAlignment = Enum.TextXAlignment.Center
 		hint.TextWrapped = true
-		local image = node("ImageLabel", {
+		local image = Create("ImageLabel", {
 			Parent = stage,
 			Visible = false,
 			Image = "",
@@ -597,7 +592,7 @@ local function CreateModule()
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
 		})
-		local viewport = node("ViewportFrame", {
+		local viewport = Create("ViewportFrame", {
 			Parent = stage,
 			Visible = false,
 			BackgroundTransparency = 1,

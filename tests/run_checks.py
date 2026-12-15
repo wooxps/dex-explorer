@@ -72,7 +72,7 @@ lib = (root / 'src/Shared/Lib.lua').read_text(encoding='utf-8')
 start = lib.index('\tLib.StudioFont =')
 end = lib.index('\n\tlocal renderStepped', start)
 parts = [(root / 'tests/roblox_mock.luau').read_text(encoding='utf-8'), (root/'tests/react_host_mock.luau').read_text(encoding='utf-8'), offline_react_source(), lib[start:end],
-         'local deps={Main=Main,Lib=Lib,Apps=Apps,Settings=Settings,API=API,RMD=RMD,env={},service=service,plr=service.Players.LocalPlayer,create=create,createSimple=createSimple}\n']
+         'local deps={Main=Main,Lib=Lib,Apps=Apps,Settings=Settings,API=API,RMD=RMD,env={},service=service,plr=service.Players.LocalPlayer,createSimple=createSimple}\n']
 parts += ['do\nlocal Lib={}\n', lib[lib.index('\tLib.Signal ='):lib.index('\tLib.Set =')], r'''
 local signal = Lib.Signal.new()
 local first, skipped

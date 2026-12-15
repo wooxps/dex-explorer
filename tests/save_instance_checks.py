@@ -7,7 +7,7 @@ local function typeof(value) if type(value)=="table" and rawget(value,"_props") 
 local cleanup={} Main.AddCleanup=function(fn) cleanup[#cleanup+1]=fn end
 Main.Alive=true game.PlaceId=123
 local env={loadstring=loadstring}
-local deps={Main=Main,Lib=Lib,Apps=Apps,Settings=Settings,env=env,service={HttpService={}}}
+local deps={Main=Main,createSimple=createSimple,Lib=Lib,Apps=Apps,Settings=Settings,env=env,service={HttpService={}}}
 local modules={}
 Main.LoadModule=function(name) return assert(modules[name],name) end
 ''')

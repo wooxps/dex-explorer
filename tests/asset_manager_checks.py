@@ -22,7 +22,7 @@ local nativeTypeof=typeof
 local function typeof(value) if type(value)=="table" and rawget(value,"_props") then return "Instance" end return nativeTypeof(value) end
 Main.Alive=true
 local cleanup={} Main.AddCleanup=function(fn) cleanup[#cleanup+1]=fn end
-local deps={Main=Main,Apps=Apps,Lib=Lib,Settings=Settings,env=env,service=services,API={Classes={}}}
+local deps={Main=Main,createSimple=createSimple,Apps=Apps,Lib=Lib,Settings=Settings,env=env,service=services,API={Classes={}}}
 ''']
 for name in ['AssetQuery','AssetCatalog','AssetDownload','AssetRig','AssetPlayback','AssetPreview','AssetRows','AssetManager']:
  source=(root/f'src/Apps/AssetManager/{name}.lua').read_text(encoding='utf-8')

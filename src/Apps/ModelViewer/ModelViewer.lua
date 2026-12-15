@@ -1,10 +1,12 @@
 --!strict
 
 local Main, Lib, Apps, Settings, env, service
+local Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
+	Create = d.createSimple
 	Main, Lib, Apps, Settings, env, service = d.Main, d.Lib, d.Apps, d.Settings, d.env, d.service
 end
 ------------------------------ Module ------------------------------
@@ -36,13 +38,6 @@ local function CreateModule()
 		Soft = { Color3.fromRGB(185, 185, 195), Color3.fromRGB(190, 190, 210), Vector3.new(-0.4, -1, -0.2) },
 		Flat = { Color3.new(1, 1, 1), Color3.new(0, 0, 0), Vector3.new(0, -1, 0) },
 	}
-	local function node(class, props)
-		local value = Instance.new(class)
-		for key, item in pairs(Main.IconProps(props)) do
-			value[key] = item
-		end
-		return value
-	end
 	local function visible()
 		return window and window:IsVisible() and not window.Minimized and viewport.Visible
 	end
@@ -396,7 +391,7 @@ local function CreateModule()
 		Viewer.CameraState = state
 		local content = window.GuiElems.Content
 		local chrome = Color3.fromRGB(33, 34, 39)
-		toolbar = node("ScrollingFrame", {
+		toolbar = Create("ScrollingFrame", {
 			Name = "PreviewToolbar",
 			Parent = content,
 			Size = UDim2.new(1, -36, 0, 30),
@@ -408,7 +403,7 @@ local function CreateModule()
 		})
 		local offset = 5
 		local function button(key, text, width, callback, description)
-			local value = node("TextButton", {
+			local value = Create("TextButton", {
 				Name = key,
 				Parent = toolbar,
 				Text = text,
@@ -422,7 +417,7 @@ local function CreateModule()
 				Position = UDim2.fromOffset(offset, 3),
 				Size = UDim2.fromOffset(width, 24),
 			})
-			node("UICorner", { Parent = value, CornerRadius = UDim.new(0, 2) })
+			Create("UICorner", { Parent = value, CornerRadius = UDim.new(0, 2) })
 			value.MouseButton1Click:Connect(function()
 				if help then
 					help.Visible = false
@@ -457,7 +452,7 @@ local function CreateModule()
 		end, "Preview background")
 		for _, key in ipairs({ "Light", "Background" }) do
 			local button = buttons[key]
-			node("TextLabel", {
+			Create("TextLabel", {
 				Name = "Caption",
 				Parent = button,
 				Text = button.Text,
@@ -470,7 +465,7 @@ local function CreateModule()
 				Size = UDim2.new(1, -32, 1, 0),
 			})
 			button.Text = ""
-			node("ImageLabel", {
+			Create("ImageLabel", {
 				Parent = button,
 				Name = "DropdownArrow",
 				Image = Main.GetStudioIcon("native/editor/submenu") or "",
@@ -491,7 +486,7 @@ local function CreateModule()
 			local p = buttons.More.AbsolutePosition
 			showMenu(p.X, p.Y + 26)
 		end, "More preview options")
-		local actions = node("Frame", {
+		local actions = Create("Frame", {
 			Name = "PreviewActions",
 			Parent = content,
 			Position = UDim2.new(1, -36, 0, 0),
@@ -522,7 +517,7 @@ local function CreateModule()
 			end
 			toolbar.CanvasSize = UDim2.fromOffset(x + 2, 0)
 		end
-		viewport = node("ViewportFrame", {
+		viewport = Create("ViewportFrame", {
 			Name = "PreviewViewport",
 			Parent = content,
 			Active = true,
@@ -537,7 +532,7 @@ local function CreateModule()
 		camera.FieldOfViewMode = Enum.FieldOfViewMode.Vertical
 		camera.Parent = viewport
 		viewport.CurrentCamera = camera
-		empty = node("TextLabel", {
+		empty = Create("TextLabel", {
 			Name = "Empty",
 			Parent = viewport,
 			BackgroundTransparency = 1,
@@ -548,7 +543,7 @@ local function CreateModule()
 			TextSize = 14,
 			TextWrapped = true,
 		})
-		footer = node("Frame", {
+		footer = Create("Frame", {
 			Name = "PreviewFooter",
 			Parent = content,
 			Position = UDim2.new(0, 0, 1, -22),
@@ -556,7 +551,7 @@ local function CreateModule()
 			BackgroundColor3 = chrome,
 			BorderSizePixel = 0,
 		})
-		status = node("TextLabel", {
+		status = Create("TextLabel", {
 			Name = "Status",
 			Parent = footer,
 			Position = UDim2.fromOffset(8, 0),
@@ -569,7 +564,7 @@ local function CreateModule()
 			TextSize = 12,
 			BackgroundTransparency = 1,
 		})
-		pathLabel = node("TextButton", {
+		pathLabel = Create("TextButton", {
 			Name = "SourcePath",
 			Parent = footer,
 			Position = UDim2.fromOffset(80, 0),
@@ -597,7 +592,7 @@ local function CreateModule()
 		tooltip(status, function()
 			return escaped(status.Text)
 		end)
-		helpButton = node("TextButton", {
+		helpButton = Create("TextButton", {
 			Name = "Help",
 			Parent = footer,
 			Position = UDim2.new(1, -28, 0, 0),
@@ -610,7 +605,7 @@ local function CreateModule()
 			BorderSizePixel = 0,
 		})
 		tooltip(helpButton, "Preview navigation controls")
-		help = node("Frame", {
+		help = Create("Frame", {
 			Name = "NavigationHelp",
 			Parent = viewport,
 			AnchorPoint = Vector2.new(1, 1),
@@ -623,7 +618,7 @@ local function CreateModule()
 			Active = true,
 			ZIndex = 5,
 		})
-		node("TextLabel", {
+		Create("TextLabel", {
 			Parent = help,
 			Text = "Navigation",
 			Position = UDim2.fromOffset(12, 6),
@@ -644,7 +639,7 @@ local function CreateModule()
 			{ "Touch pan", "Two-finger drag" },
 		}) do
 			for column, value in ipairs(row) do
-				node("TextLabel", {
+				Create("TextLabel", {
 					Parent = help,
 					Text = value,
 					Position = UDim2.fromOffset(column == 1 and 12 or 100, 32 + (index - 1) * 20),

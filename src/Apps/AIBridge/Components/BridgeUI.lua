@@ -1,11 +1,11 @@
 --!strict
 
-local Lib, Main, Settings, createSimple
+local Lib, Main, Settings, Create
 
 ------------------------------ Initialization ------------------------------
 
 local function InitDeps(d)
-	Lib, Main, Settings, createSimple = d.Lib, d.Main, d.Settings, d.createSimple
+	Lib, Main, Settings, Create = d.Lib, d.Main, d.Settings, d.createSimple
 end
 ------------------------------ Module ------------------------------
 
@@ -30,7 +30,7 @@ local function CreateModule()
 		local switchOff = referenceStyle and palette.SwitchOff or theme.TextBox
 		local ui = { Theme = theme, Palette = palette, Alive = true }
 		function ui:Node(class, props)
-			return createSimple(class, props)
+			return Create(class, props)
 		end
 		function ui:Round(item, radius)
 			local corner = item:FindFirstChildOfClass("UICorner") or self:Node("UICorner", { Parent = item })

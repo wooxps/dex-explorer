@@ -1,9 +1,9 @@
 --!strict
 
-local Main, Lib, Apps, Settings, createSimple
+local Main, Lib, Apps, Settings, Create
 
 local function InitDeps(data)
-	Main, Lib, Apps, Settings, createSimple = data.Main, data.Lib, data.Apps, data.Settings, data.createSimple
+	Main, Lib, Apps, Settings, Create = data.Main, data.Lib, data.Apps, data.Settings, data.createSimple
 end
 
 local function escapeRichText(text)
@@ -459,7 +459,7 @@ local function CreateModule()
 
 	local function node(class, props)
 		props.BorderSizePixel = 0
-		return createSimple(class, props)
+		return Create(class, props)
 	end
 	local function label(class, props, size)
 		local object = node(class, props)
@@ -506,7 +506,7 @@ local function CreateModule()
 		return control
 	end
 	local function outline(control)
-		return createSimple("UIStroke", {
+		return Create("UIStroke", {
 			Parent = control,
 			Color = theme.Outline2,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -532,7 +532,7 @@ local function CreateModule()
 		theme.TextBox
 	)
 	severity.TextXAlignment = Enum.TextXAlignment.Left
-	createSimple("UIPadding", { Parent = severity, PaddingLeft = UDim.new(0, 7) })
+	Create("UIPadding", { Parent = severity, PaddingLeft = UDim.new(0, 7) })
 	outline(severity)
 	local chevron = Main.GetStudioIcon("bridge/chevron-down")
 	node("ImageLabel", {
@@ -556,7 +556,7 @@ local function CreateModule()
 		ClipsDescendants = true,
 	})
 	filter.PlaceholderColor3 = theme.PlaceholderText
-	createSimple("UIPadding", { Parent = filter, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 6) })
+	Create("UIPadding", { Parent = filter, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 6) })
 	local filterStroke = outline(filter)
 	filter.Focused:Connect(function()
 		filterStroke.Color = theme.Focus
@@ -596,8 +596,8 @@ local function CreateModule()
 		ScrollBarImageColor3 = theme.PlaceholderText,
 		Active = true,
 	})
-	local layout = createSimple("UIListLayout", { Parent = output, SortOrder = Enum.SortOrder.LayoutOrder })
-	createSimple("UIPadding", {
+	local layout = Create("UIListLayout", { Parent = output, SortOrder = Enum.SortOrder.LayoutOrder })
+	Create("UIPadding", {
 		Parent = output,
 		PaddingTop = UDim.new(0, 4),
 		PaddingBottom = UDim.new(0, 4),
@@ -642,7 +642,7 @@ local function CreateModule()
 	}, 14)
 	command.Font = Enum.Font.Code
 	command.PlaceholderColor3 = theme.PlaceholderText
-	createSimple("UIPadding", { Parent = command, PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) })
+	Create("UIPadding", { Parent = command, PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) })
 	local commandSyntax = label("TextLabel", {
 		Parent = commandField,
 		Name = "CommandSyntax",
@@ -733,7 +733,7 @@ local function CreateModule()
 				RichText = true,
 				LayoutOrder = id,
 			})
-			createSimple("UIPadding", {
+			Create("UIPadding", {
 				Parent = row,
 				PaddingLeft = UDim.new(0, if entry.Details then 26 else 8),
 				PaddingRight = UDim.new(0, 4),
