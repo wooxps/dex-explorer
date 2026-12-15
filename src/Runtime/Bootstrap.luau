@@ -177,12 +177,14 @@ return function(baseUrl, options)
 		sources[path] = nil
 		if path == manifest.modules.Lib and type(value) == "table" and type(value.InitDeps) == "function" then
 			local initialize = value.InitDeps
-			value.InitDeps = function(deps, ...)
+			local control = table.clone(value)
+			control.InitDeps = function(deps, ...)
 				if type(deps) == "table" and type(deps.Main) == "table" then
 					newMain = deps.Main
 				end
 				return initialize(deps, ...)
 			end
+			value = table.freeze(control)
 		end
 		loaded[path] = true
 		results[path] = value

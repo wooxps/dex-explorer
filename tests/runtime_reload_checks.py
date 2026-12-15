@@ -10,10 +10,12 @@ import random
 ROOT=Path(__file__).resolve().parents[1]
 sources={
     'assets.lua':'return {}',
-    'Lib.lua':'return {InitDeps=function(deps) assert(deps.Main) end}',
+    'Lib.lua':(ROOT/'src/Shared/Lib.lua').read_text(encoding='utf-8'),
     'entry.lua':'''local current={Alive=true,Stops=0}
 current.Shutdown=function() current.Stops+=1 current.Alive=false end
-EmbeddedModules.Lib().InitDeps({Main=current})
+local lib=EmbeddedModules.Lib()
+assert(table.isfrozen(lib) and type(lib.Main)=="function","bootstrap preserves the shared library export")
+lib.InitDeps({Main=current})
 getgenv().LastFixtureMain=current
 if getgenv().Failure=="startup" then error("simulated startup failure") end
 local namespace={Main=current,Apps={ScriptViewer=MakeViewer()}}
