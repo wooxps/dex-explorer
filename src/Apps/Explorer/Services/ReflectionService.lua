@@ -41,6 +41,10 @@ local function Main()
 			showHidden or not (marked(metadata.Hidden) or metadata.Browsable == false or metadata.Browsable == "false")
 		) and (showDeprecated or not marked(metadata.Deprecated))
 	end
+	function Service.GetClassIconIndex(name: string): number
+		local metadata = RMD.Classes[name]
+		return if metadata then metadata.ExplorerImageIndex or 0 else 0
+	end
 	function Service.GetClass(name)
 		return API.Classes[name]
 	end

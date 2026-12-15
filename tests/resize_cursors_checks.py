@@ -26,8 +26,9 @@ for direction, digest in [('nwse', '3306219d72cf4e0ce39aa4abe33f03357470d77befed
     png = bytes(int(n) for n in re.findall(r'\\(\d{3})', centered[0]))
     native = Image.open(io.BytesIO(png)).convert("RGBA")
     assert native.size == (48,48) and native.crop((16,16,48,48)).tobytes() == image.tobytes()
-lib = (root / 'src/Shared/Lib.lua').read_text()
-body = lib[lib.index('\t\tlocal function resizeCursorInfo('):lib.index('\n\t\tlocal function currentMousePosition(')]
+from ui_sources import source as ui_source
+lib=ui_source('StudioWindow')
+body = lib[lib.index('\tlocal function resizeCursorInfo('):lib.index('\n\tlocal function currentMousePosition(')]
 body += '''
 for _,dir in {"N","S","V","E","W","H","NE","SW","NW","SE"} do
  local key,rotation,size,x,y=resizeCursorInfo(dir)

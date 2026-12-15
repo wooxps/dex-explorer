@@ -1,8 +1,10 @@
 from pathlib import Path
 import subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[1]
-lib=(ROOT/'src/Shared/Lib.lua').read_text(encoding='utf-8');props=(ROOT/'src/Apps/Properties/Properties.lua').read_text()
-prefix=lib[lib.index('\tLib.StudioFont ='):lib.index('\n\tlocal renderStepped')]
+from ui_sources import mount, source as ui_source
+lib=ui_source('StudioWindow')
+props=(ROOT/'src/Apps/Properties/Properties.lua').read_text()
+prefix=mount('StudioControls')
 search=props[props.index('\tProperties.InitSearch = function()'):props.index('\n\tProperties.InitEntryStuff')]
 fixture=(ROOT/'tests/roblox_mock.luau').read_text()+"""
 function methods:IsFocused() return service.UserInputService.Focus==self end
@@ -53,12 +55,12 @@ assert(button.BackgroundTransparency==1,"leaving while pressed never sticks")
 local anim=Lib.PanelButtonHover(button) anim.Disable() button.MouseEnter:Fire() assert(button.BackgroundTransparency==1) anim.Enable() button.MouseLeave:Fire() assert(button.BackgroundTransparency==1)
 local guiMain={TopBar={ZIndex=1}} for _,name in ipairs({"Close","Minimize"}) do local b=Instance.new("TextButton") local im=Instance.new("ImageLabel",b) im.Name="ImageLabel" guiMain.TopBar[name]=b end
 """
-a=lib.index('\t\t\tfor i, name in ipairs({ "Close", "Minimize" })');b=lib.index('\n\t\t\tguiMain.Outlines',a)
+a=lib.index('\t\tfor i, name in { "Close", "Minimize" }');b=lib.index('\n\t\tguiMain.Outlines',a)
 fixture+=lib[a:b]+"""
 for _,name in ipairs({"Close","Minimize"}) do local b=guiMain.TopBar[name] assert(b.Size.X.Offset==16 and b.ImageLabel.Size.X.Offset==16 and b.ImageLabel.ZIndex>b.ZIndex,"native titlebar button geometry and layering") end
 print("PASS: native filter border/hover/focus/chevron, compact geometry, non-sticky square buttons and titlebar sizing/layers")
 """
-fixture+='local plr=service.Players.LocalPlayer\n'+lib[lib.index('\tLib.ScrollBar = (function()'):lib.index('\n\tLib.Window = (function()')]+"""
+fixture+='local plr=service.Players.LocalPlayer\n'+mount('StudioScrollBar','ScrollBar')+"""
 for _,horizontal in ipairs({false,true}) do
  local bar=Lib.ScrollBar.new(horizontal) bar:UseLegacyStudioStyle()
  local rail,thumb=bar.GuiElems.ScrollThumbFrame,bar.GuiElems.ScrollThumb

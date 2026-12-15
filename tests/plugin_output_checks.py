@@ -8,7 +8,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--luau", default="luau")
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
-lib = (root / "src/Shared/Lib.lua").read_text(encoding="utf-8")
+lib = (root / "src/Shared/UI/StudioControls.lua").read_text(encoding="utf-8")
 studio_text = lib[lib.index("\tLib.StudioText ="):lib.index("\tLib.StudioTooltip =")]
 parts = [(root / "tests/roblox_mock.luau").read_text(encoding="utf-8"),
          "Lib.StudioFont = Enum.Font.BuilderSans\n" + studio_text]

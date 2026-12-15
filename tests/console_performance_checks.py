@@ -5,8 +5,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / 'src/Apps/Console/Console.lua').read_text(encoding='utf-8')
 fixture = (ROOT / 'tests/console_performance_fixture.luau').read_text(encoding='utf-8')
-lib_source = (ROOT / 'src/Shared/Lib.lua').read_text(encoding='utf-8')
-helpers = lib_source[lib_source.index('\tfunction Lib.NumberEnd'):lib_source.index('\tLib.CodeFrame =')]
+from ui_sources import source as ui_source
+helpers = "local highlighter=(function()\n"+ui_source("CodeHighlighter")+"\nend)().Main()\nLib.NumberEnd=highlighter.NumberEnd Lib.LexLine=highlighter.LexLine\n"
 fixture = fixture.replace('module.InitDeps(', 'do local Lib = lib\n' + helpers + 'end\nmodule.InitDeps(')
 with tempfile.TemporaryDirectory() as directory:
     script = Path(directory) / 'check.luau'

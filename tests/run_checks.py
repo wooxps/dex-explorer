@@ -12,6 +12,7 @@ parser.add_argument('--compiler', default='luau-compile')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 subprocess.run([sys.executable,str(root/'tests/deferred_modules_checks.py')],check=True)
+subprocess.run([sys.executable, str(root / 'tests/ui_module_checks.py'), '--luau', args.luau], check=True)
 subprocess.run([sys.executable,str(root/'tests/panel_chrome_checks.py')],check=True)
 subprocess.run([sys.executable,str(root/'tests/properties_view_checks.py')],check=True)
 subprocess.run([sys.executable,str(root/'tests/ui_hit_checks.py')],check=True)
@@ -68,10 +69,13 @@ subprocess.run([sys.executable, str(root/'tests/bytecode_paths_checks.py'), '--l
 subprocess.run([args.luau, str(root / 'tests/history.spec.lua')], check=True)
 subprocess.run([args.luau, str(root / 'tests/editor_document.spec.luau')], check=True)
 subprocess.run([args.luau, str(root / 'tests/editor_undo_stack.spec.luau')], check=True)
+# UI integration tests
+from ui_sources import mount, source as ui_source
+window = ui_source("StudioWindow")
+editor = ui_source("EditorCodeFrame")
+menu = ui_source("PopupMenu")
 lib = (root / 'src/Shared/Lib.lua').read_text(encoding='utf-8')
-start = lib.index('\tLib.StudioFont =')
-end = lib.index('\n\tlocal renderStepped', start)
-parts = [(root / 'tests/roblox_mock.luau').read_text(encoding='utf-8'), (root/'tests/react_host_mock.luau').read_text(encoding='utf-8'), offline_react_source(), lib[start:end],
+parts = [(root / 'tests/roblox_mock.luau').read_text(encoding='utf-8'), (root/'tests/react_host_mock.luau').read_text(encoding='utf-8'), offline_react_source(), mount("StudioControls"),
          'local deps={Main=Main,Lib=Lib,Apps=Apps,Settings=Settings,API=API,RMD=RMD,env={},service=service,plr=service.Players.LocalPlayer,createSimple=createSimple}\n']
 parts += ['do\nlocal Lib={}\n', lib[lib.index('\tLib.Signal ='):lib.index('\tLib.Set =')], r'''
 local signal = Lib.Signal.new()
@@ -100,8 +104,8 @@ Lib.PanelAsset = function(name) return name end
 local funcs = {}
 """, lib[lib.index('\tLib.CheckMouseInGui ='):lib.index('\tLib.IsShiftDown =')],
      lib[lib.index('\tLib.FindAndRemove ='):lib.index('\tLib.AttachTo =')],
-     lib[lib.index('\tLib.Checkbox ='):lib.index('\tLib.BrickColorPicker =')],
-     lib[lib.index('\t\tfuncs.Show = function(self, x, y)', lib.index('\tLib.ContextMenu =')):lib.index('\t\tfuncs.ApplyTheme =', lib.index('\tLib.ContextMenu ='))],
+     mount('StudioCheckbox', 'Checkbox'),
+     menu[menu.index('\tfuncs.Show = function(self, x, y)'):menu.index('\tfuncs.ApplyTheme =')],
      """
 local menuFuncs = funcs
 local funcs, static, visibleWindows = {}, {}, {}
@@ -109,13 +113,14 @@ local leftSide, rightSide = { Windows = {} }, { Windows = {} }
 local sidesGui = Instance.new("ScreenGui")
 local displayOrderStart, rebuilds = 20, 0
 local function updateWindows() rebuilds += 1 end
-""", lib[lib.index('\t\tlocal function moveToTop('):lib.index('\t\tlocal function measureSide(')],
-     lib[lib.index('\t\tfuncs.SetMinimized ='):lib.index('\t\tfuncs.SetSize =',lib.index('\t\tfuncs.SetMinimized ='))],
-     lib[lib.index('\t\tlocal function CloseWindow('):lib.index('\t\tstatic.ToggleSide =')],
+""", window[window.index('\tlocal function moveToTop('):window.index('\tlocal function measureSide(')],
+     window[window.index('\tfuncs.SetMinimized ='):window.index('\tfuncs.SetSize =',window.index('\tfuncs.SetMinimized ='))],
+     window[window.index('\tlocal function CloseWindow('):window.index('\tstatic.ToggleSide =')],
      (root/'tests/widget_lifecycle.spec.luau').read_text(encoding='utf-8'), 'end\n']
-parts.append('local plr=service.Players.LocalPlayer\n' + lib[lib.index('\tLib.ScrollBar = (function()'):lib.index('\n\tLib.Window = (function()')])
-parts.append(lib[lib.index('\tLib.Set = (function()'):lib.index('\tLib.IconMap = (function()')])
-parts.append('do\n' + lib[lib.index('\tlocal PH = newproxy()'):lib.index('\tlocal function getGuiMT')] + lib[lib.index('\tLib.ClickSystem = (function()'):lib.index('\n\treturn Lib\nend')] + '\nend\n')
+parts.append("local plr=service.Players.LocalPlayer\n" + mount("StudioScrollBar", "ScrollBar"))
+parts.append(lib[lib.index('\tLib.Set = (function()'):lib.index('\tLib.IconMap =')])
+parts.append(mount("WidgetControls", "Widgets"))
+parts.append("Lib.ClickSystem = Lib.Widgets.ClickSystem")
 parts.append('do local control=(function()\n'+module_file('StudioPropertiesView').read_text(encoding='utf-8')+'\nend)() Apps.StudioPropertiesView=control.Main() end\n')
 for name in ["ServiceVisibility", "ServiceVisibilityDialog", "RowStatus", "GradualEdgeScroll", "IconAppearance", "WindowLayout", 'React', 'Signal', 'PropertyChanges', 'History', 'SelectionService', 'LocalizationCsv', 'GltfGeometry', 'GltfTerrain', 'GltfFacs', 'GltfTextures', 'GltfExporter', 'ObjExporter', 'StudioPopup', 'ExplorerFileActions', 'SolidModeling', 'ReflectionService', 'EditingService', 'InsertionService', 'SearchNameIndex', 'SearchQuery', 'ExplorerPolicy', 'ExplorerProjection', 'ExplorerSiblingSort', 'SearchBits', 'SearchPostings', 'SearchSnapshot', 'SearchResults', 'SearchTreeResults', 'ExplorerSearch', 'InsertObjectOverlay', 'IndentGuides', 'NodeDetailsPlaceholder', 'UnderlaysRow', 'RenameBox', 'BoxSelectIndicator', 'DragDropIndicator', 'ExplorerNodeRow', 'SearchBar', 'Dropdown', 'SearchBrowserButton', 'TooltipActions', 'SearchBox', 'ContextMenu', 'ScrollingView', 'SessionView', 'InstancePath', 'InsertObjectMenu', 'SelectionGeometryMask', 'SelectionRenderer', 'PropertyValueCodec', 'PropertySchema', 'PropertyVisibility', 'PropertyReader', 'PropertyFontFace', 'PropertyDropdown', 'PropertyValueEditors', 'PropertyValueCell', 'PropertySoundPreview', 'PropertyRow', 'EditorHitTest', 'EditorTabs', 'EditorKeyboardLayout', 'StudioMenuDefinition', 'EditorContextMenu', 'EditorFolding', 'StudioEditorSkin', 'CodeViewport', 'EditorUndoStack', 'EditorDocument', 'EditorSelectionSet', 'EditorRegex', 'EditorGlobalSearch', 'EditorGlobalSearchWidget', 'EditorFindModel', 'EditorFindWidget', 'EditorParserCore', 'EditorParser', 'EditorSymbols', 'EditorHoverTypes', 'EditorModuleTypes', 'EditorBuiltinSignatures', 'EditorApiDocumentation', 'EditorDocumentationText', 'EditorHover', 'EditorCompletion', 'EditorSignature', 'EditorLanguage', 'EditorDefinitions', 'EditorFormatter', 'EditorNavigation', 'EditorController', 'ExplorerInferenceOverlay', 'Explorer', 'ReconstructorEvidence', 'ServerReferenceAnalysis', 'BytecodeStrings', 'BytecodePaths', 'RetainedFunctionEvidence', 'ScriptEvidenceReader', 'ReconstructorSession', 'Reconstructor']:
     source = (module_file(name)).read_text(encoding='utf-8')
@@ -305,12 +310,12 @@ Lib.ContextMenu.new=savedFactory
 print("PASS: actual tag menu suggestions, target capture and new-tag entry")
 end
 """]
-parts += [(root / 'tests/color_picker_mock.luau').read_text(), lib[lib.index('\tLib.ColorPicker ='):lib.index('\n\tLib.NumberSequenceEditor')], (root / 'tests/color_picker.spec.luau').read_text()]
+parts += [(root / 'tests/color_picker_mock.luau').read_text(), mount('ColorPicker','ColorPicker'), (root / 'tests/color_picker.spec.luau').read_text()]
 parts += [(root / 'tests/sequence_editors.spec.luau').read_text(encoding='utf-8').replace(
-    'SEQUENCE_EDITORS_SOURCE()', lib[lib.index('\tLib.NumberSequenceEditor ='):lib.index('\tLib.ViewportTextBox =')])]
+    'SEQUENCE_EDITORS_SOURCE()', mount('NumberSequenceEditor','NumberSequenceEditor') + mount('ColorSequenceEditor','ColorSequenceEditor'))]
 parts += ["""
 BrickColor={new=function() return {Name="Medium stone grey"} end,palette=function(i) assert(i<128,"palette index resets for each picker") return {Color=Color3.fromRGB(i,i,i)} end}
-""",lib[lib.index('\tLib.BrickColorPicker ='):lib.index('\n\tLib.ColorPicker =')],"""
+""",mount('BrickColorPicker','BrickColorPicker'),"""
 local legacy=Lib.BrickColorPicker.new()
 local another=Lib.BrickColorPicker.new()
 assert(#legacy.Swatches==139 and #another.Swatches==139,"complete honeycomb and neutral strip")
@@ -333,13 +338,13 @@ assert(more,"More Colors callback")
 print("PASS: actual legacy picker palettes, repeated construction, selection outline and More Colors handoff")
 """]
 parts += ['local function makeActualEditorInput(frame)\n',
-          lib[lib.index('\t\t\tlocal editBox = Instance.new("TextBox")',lib.index('Lib.CodeFrame =')):lib.index('\n\t\t\telems.LinesFrame =',lib.index('Lib.CodeFrame ='))],
+          editor[editor.index('\t\tlocal editBox = Instance.new("TextBox")'):editor.index('\n\t\telems.LinesFrame =')],
           'return editBox\nend\n']
 parts += [(root / 'tests/editor_mock.luau').read_text(),
-          lib[lib.index('\t\tfuncs.ResetSelection ='):lib.index('\t\tfuncs.ScrollDelta =')],
-          lib[lib.index('\t\tfuncs.ProcessTextChange ='):lib.index('\t\tfuncs.MakeRichTemplates =')],
-          lib[lib.index('\t\tfuncs.MoveCursor ='):lib.index('\t\tfuncs.JumpToCursor =')],
-          lib[lib.index('\t\tfuncs.GetColumnPixelX ='):lib.index('\t\tfuncs.DisplayToSource =')], """
+          editor[editor.index('\tfuncs.ResetSelection ='):editor.index('\tfuncs.ScrollDelta =')],
+          editor[editor.index('\tfuncs.ProcessTextChange ='):editor.index('\tfuncs.MakeRichTemplates =')],
+          editor[editor.index('\tfuncs.MoveCursor ='):editor.index('\tfuncs.JumpToCursor =')],
+          editor[editor.index('\tfuncs.GetColumnPixelX ='):editor.index('\tfuncs.DisplayToSource =')], """
 function funcs:ResetFolds() end
 function funcs:RevealSourceLine() end
 function funcs:SourceToDisplay(y) return y end
@@ -376,14 +381,14 @@ native_menu_fixture=json.loads((root/'tests/fixtures/studio-editor-menu.json').r
 parts += ['do\n(function()\nlocal nativeMenuFixture='+luau_fixture(native_menu_fixture)+'\n',
           (root/'tests/studio_editor_menu.spec.luau').read_text(encoding='utf-8'), 'end)()\nend\n']
 parts += ['do\n(function()\nlocal funcs={}\n',
-          lib[lib.index('\t\tlocal function setupEditBox(obj)'):lib.index('\n\t\tlocal function makeFrame(obj)',lib.index('\t\tlocal function setupMouseSelection(obj)'))],
-          lib[lib.index('\t\tfuncs.GetSelectionText ='):lib.index('\t\tfuncs.ResetSelection = function(self, norefresh)')],
-          lib[lib.index('\t\tfuncs.SetEditing = function(self, on, input)'):lib.index('\t\tfuncs.CursorAnim =')],
+          editor[editor.index('\tlocal function setupEditBox(obj)'):editor.index('\n\tlocal function makeFrame(obj)',editor.index('\tlocal function setupMouseSelection(obj)'))],
+          editor[editor.index('\tfuncs.GetSelectionText ='):editor.index('\tfuncs.ResetSelection = function(self, norefresh)')],
+          editor[editor.index('\tfuncs.SetEditing = function(self, on, input)'):editor.index('\tfuncs.CursorAnim =')],
           (root / 'tests/editor_clipboard.spec.luau').read_text(), 'end)()\nend\n']
 parts += ['do\nlocal static, inputService = {}, service.UserInputService\nlocal resizeCursorOwner, resizeDragOwner\n', """
 local assetRequests = 0
 local Main = { GetStudioAsset = function() assetRequests += 1 return 'mock://text' end }
-""", lib[lib.index('		local cursorOwner, cursorKey'):lib.index('\n		local function registerResizeTarget')], """
+""", window[window.index('	local cursorOwner, cursorKey'):window.index('\n	local function registerResizeTarget')], """
 local previous, previousEnabled = inputService.MouseIcon, inputService.MouseIconEnabled
 local code, other = Instance.new("Frame"), Instance.new("Frame")
 inputService.MouseIcon = "custom://previous"
@@ -419,32 +424,32 @@ inputService.MouseIcon, inputService.MouseIconEnabled = previous, previousEnable
 end
 """]
 parts += [(root / 'tests/docking_mock.luau').read_text(),
-          lib[lib.index('\t\tlocal function measureSide'):lib.index('\t\tlocal function focusInput')],
-          lib[lib.index('\t\tlocal function getSideFramePos('):lib.index('\t\tlocal function updateSideFrames(')],
-          lib[lib.index('\t\tfuncs.SetMinimized ='):lib.index('\t\tfuncs.SetResizeHandleStyle =')],
-          lib[lib.index('\t\tfuncs.SetResizableInternal ='):lib.index('\t\tlocal function CloseWindow(')],
-          lib[lib.index('\t\tfuncs.MoveInBoundary ='):lib.index('\t\tfuncs.Show = function(self, data)')],
+          window[window.index('\tlocal function measureSide'):window.index('\tlocal function focusInput')],
+          window[window.index('\tlocal function getSideFramePos('):window.index('\tlocal function updateSideFrames(')],
+          window[window.index('\tfuncs.SetMinimized ='):window.index('\tfuncs.SetResizeHandleStyle =')],
+          window[window.index('\tfuncs.SetResizableInternal ='):window.index('\tlocal function CloseWindow(')],
+          window[window.index('\tfuncs.MoveInBoundary ='):window.index('\tfuncs.Show = function(self, data)')],
           'local function installDrag(self) local guiTopBar=self.GuiElems.TopBar local guiMain=self.GuiElems.Main\n',
-          lib[lib.index('\t\t\tguiTopBar.InputBegan:Connect'):lib.index('\t\t\tguiTopBar.Close.MouseButton1Click:Connect')],
-          'end\n', lib[lib.index('\t\tlocal function renderSide(side, noTween)'):lib.index('\n\t\tupdateWindows =')], (root / 'tests/docking.spec.luau').read_text()]
+          window[window.index('\t\tguiTopBar.InputBegan:Connect'):window.index('\t\tguiTopBar.Close.MouseButton1Click:Connect')],
+          'end\n', window[window.index('\tlocal function renderSide(side, noTween)'):window.index('\n\tupdateWindows =')], (root / 'tests/docking.spec.luau').read_text()]
 parts += ['do\nlocal updates=0\nlocal leftSide={Hidden=false,Windows={}} local rightSide={Hidden=false,Windows={}}\nlocal static={BeforeSideVisibilityChange=Lib.Signal.new()}\nlocal function updateWindows() updates+=1 end\n',
-          lib[lib.index('\t\tstatic.ToggleSide ='):lib.index('\t\tstatic.Init =')],
+          window[window.index('\tstatic.ToggleSide ='):window.index('\tstatic.Init =')],
           (root/'tests/docking_visibility.spec.luau').read_text(), 'end']
 parts += [(root/'tests/editor_new_script.spec.luau').read_text(encoding='utf-8')]
 viewport=(root/'src/Apps/ScriptViewer/Components/CodeViewport.lua').read_text()
 parts += ['do\nlocal viewportModule=(function()\n'+viewport+'\nend)()\nviewportModule.InitDeps(deps)\nlocal funcs=viewportModule.Main()\n',
-          lib[lib.index('\t\tfuncs.ConnectEditBoxEvent = function(self)',lib.index('Lib.CodeFrame =')):lib.index('\t\tfuncs.DisconnectEditBoxEvent = function(self)')],
-          lib[lib.index('\t\tfuncs.UpdateCursor = function(self, input)',lib.index('Lib.CodeFrame =')):lib.index('\t\tlocal function lexLine(')],
+          editor[editor.index('\tfuncs.ConnectEditBoxEvent = function(self)'):editor.index('\tfuncs.DisconnectEditBoxEvent = function(self)')],
+          editor[editor.index('\tfuncs.UpdateCursor = function(self, input)'):editor.index('\tlocal function lexLine(')],
           (root / 'tests/editor_viewport.spec.luau').read_text(), (root/'tests/editor_geometry.spec.luau').read_text(encoding='utf-8'), (root/'tests/editor_find_render.spec.luau').read_text(encoding='utf-8'),
-          lib[lib.index('\t\tfuncs.ResetSelection ='):lib.index('\t\tfuncs.ScrollDelta =')],
-          lib[lib.index('\t\tfuncs.MoveCursor ='):lib.index('\t\tfuncs.UpdateCursor =')],
-          lib[lib.index('\t\tfuncs.ProcessTextChange ='):lib.index('\t\tfuncs.MakeRichTemplates =')],
-          lib[lib.index('\t\tfuncs.GetSelectionText ='):lib.index('\t\tfuncs.SetCopyableSelection =')],
+          editor[editor.index('\tfuncs.ResetSelection ='):editor.index('\tfuncs.ScrollDelta =')],
+          editor[editor.index('\tfuncs.MoveCursor ='):editor.index('\tfuncs.UpdateCursor =')],
+          editor[editor.index('\tfuncs.ProcessTextChange ='):editor.index('\tfuncs.MakeRichTemplates =')],
+          editor[editor.index('\tfuncs.GetSelectionText ='):editor.index('\tfuncs.SetCopyableSelection =')],
           (root/'tests/editor_caret_follow.spec.luau').read_text(encoding='utf-8'),
           (root/'tests/editor_source_preservation.spec.luau').read_text(encoding='utf-8'), 'end\n']
 parts += ['do\nlocal funcs={}\n',
           (root/'tests/editor_caret_blink.spec.luau').read_text(encoding='utf-8').replace(
-              'installCursorAnim()', lib[lib.index('\t\tfuncs.CursorAnim ='):lib.index('\t\tfuncs.MoveCursor =')]),
+              'installCursorAnim()', editor[editor.index('\tfuncs.CursorAnim ='):editor.index('\tfuncs.MoveCursor =')]),
           'end\n']
 parts += ['do local Explorer=Apps.Explorer local Properties={ComputeConflicts=function() end} local isa=game.IsA local getAttribute=game.GetAttribute local setAttribute=game.SetAttribute\n',
           properties[properties.index('\tProperties.SetProp = function'):properties.index('\n\tProperties.InitInputBox = function')],

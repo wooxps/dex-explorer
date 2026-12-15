@@ -8,10 +8,12 @@ ROOT=Path(__file__).resolve().parents[1]
 cli=argparse.ArgumentParser()
 cli.add_argument('--luau',default=str(ROOT/'.tools/bin/luau.exe'))
 args=cli.parse_args()
-lib=(ROOT/'src/Shared/Lib.lua').read_text()
-frame=lib[lib.index('\tlocal frameTasks, frameConnection ='):lib.index('\n\tLib.StudioText = function')]
-floating=lib[lib.index('\t\tlocal function resizeHook('):lib.index('\n\t\tlocal updateWindows')]
-dock=lib[lib.index('\t\tlocal function sideResizerHook('):lib.index('\n\t\tlocal function renderSide(')]
+from ui_sources import source as ui_source
+lib=ui_source('StudioWindow')
+controls=ui_source('StudioControls')
+frame=controls[controls.index('\tlocal frameTasks, frameConnection ='):controls.index('\n\tLib.StudioText = function')]
+floating=lib[lib.index('\tlocal function resizeHook('):lib.index('\n\tlocal updateWindows')]
+dock=lib[lib.index('\tlocal function sideResizerHook('):lib.index('\n\tlocal function renderSide(')]
 program=(ROOT/'tests/roblox_mock.luau').read_text()+r'''
 service.RunService={RenderStepped=signal()}
 local activeFrameJobs=0
@@ -138,7 +140,7 @@ job:Push(1003) Main.Shutdown() service.RunService.RenderStepped:Fire() assert(ca
 assert(#warnings==0,table.concat(warnings,"\n"))
 print("PASS: eight floating resize directions, touch, 1000-to-one frame updates, final release, dock width/divider, no drag tweens and cleanup")
 '''
-program+=lib[lib.index('\t\tlocal function updateSideSeams('):lib.index('\n\t\tlocal function renderSide(')]+r'''
+program+=lib[lib.index('\tlocal function updateSideSeams('):lib.index('\n\tlocal function renderSide(')]+r'''
 do
  local rail=Instance.new("Frame") rail.Size=UDim2.fromOffset(5,600)
  local line=Instance.new("Frame",rail) line.Name="Line" line.Position=UDim2.fromOffset(4,0) line.BackgroundColor3=Color3.fromRGB(36,36,36)
@@ -162,7 +164,7 @@ do
 end
 print("PASS: open sidebar T-junctions, left/right edge ownership, resize reuse and split removal")
 '''
-program+='\ndo\nlocal function getSideFramePos() return UDim2.new(1,-420,0,0) end\n'+lib[lib.index('\t\tlocal function sideResized('):lib.index('\n\t\tlocal function sideResizerHook(')]+r'''
+program+='\ndo\nlocal function getSideFramePos() return UDim2.new(1,-420,0,0) end\n'+lib[lib.index('\tlocal function sideResized('):lib.index('\n\tlocal function sideResizerHook(')]+r'''
 local divider=Instance.new("Frame") divider.Position=UDim2.fromOffset(-300,200)
 local side={Width=420,Dividers={divider},Windows={{SizeY=310,GuiElems={Main=Instance.new("Frame")}},{SizeY=286,GuiElems={Main=Instance.new("Frame")}}}}
 local applied=0
@@ -179,7 +181,7 @@ sideResized(side)
 assert(applied==1,"unchanged side geometry does not repeat panel resize callbacks")
 end
 '''
-targets=lib[lib.index('\t\tlocal function registerResizeTarget('):lib.index('\n\t\tMain.TrackSignal(inputService.InputChanged,',lib.index('\t\tlocal function registerResizeTarget('))]
+targets=lib[lib.index('\tlocal function registerResizeTarget('):lib.index('\n\tMain.TrackSignal(inputService.InputChanged,',lib.index('\tlocal function registerResizeTarget('))]
 program+=r"""
 do
 local resizeTargets, visibleWindows, static = {}, {}, {}

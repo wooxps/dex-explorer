@@ -179,13 +179,16 @@ def main():
                        f'if control.InitDeps then control.InitDeps({{Apps = Apps}}) end Apps.{name} = control.Main(Apps) end')
     explorer = original_source('Explorer.lua')
     old_lib = original_source('Lib.lua')
-    new_lib = (ROOT / 'src/Shared/Lib.lua').read_text(encoding='utf-8')
-    sources['src/Shared/Lib.lua'] = hashlib.sha256(new_lib.encode()).hexdigest()
+    from ui_sources import source as ui_source
+    highlighter = ui_source('CodeHighlighter')
+    code_frame = ui_source('EditorCodeFrame')
+    sources['src/Shared/CodeHighlighter.lua'] = hashlib.sha256(highlighter.encode()).hexdigest()
+    sources['src/Apps/ScriptViewer/Components/EditorCodeFrame.lua'] = hashlib.sha256(code_frame.encode()).hexdigest()
     replacements = {
         '__MODULES__': '\n'.join(modules),
         '__OLD_SEARCH__': section(explorer, 'local function defaultSearch(root)', '\n\t\t\tif Main.Elevated'),
         '__OLD_COLORS__': section(old_lib, 'funcs.MapNewLines =', '\n\t\tfuncs.HighlightLine ='),
-        '__NEW_COLORS__': 'local Lib={}\n' + section(new_lib, 'function Lib.NumberEnd', '\tLib.CodeFrame =') + section(new_lib, 'local function lexLine(', '\n\t\tfuncs.HighlightLine ='),
+        '__NEW_COLORS__': 'local Lib=(function()\n' + highlighter + '\nend)().Main()\n' + section(code_frame, 'local function lexLine(', '\n\tfuncs.HighlightLine ='),
         '__RUNS__': str(args.runs),
     }
     source = DRIVER

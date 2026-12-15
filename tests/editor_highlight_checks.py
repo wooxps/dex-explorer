@@ -2,10 +2,11 @@
 from pathlib import Path
 import subprocess,tempfile
 root=Path(__file__).resolve().parents[1]
-source=(root/'src/Shared/Lib.lua').read_text()
-start=source.index('\t\tlocal function lexLine(')
-end=source.index('\n\t\tfuncs.HighlightLine =',start)
-program='local Lib={} local funcs={} local tick=os.clock\n'+source[source.index('\tfunction Lib.NumberEnd'):source.index('\tLib.CodeFrame =')]+source[start:end]+'''
+from ui_sources import source as ui_source
+source = ui_source('EditorCodeFrame')
+start=source.index('\tlocal function lexLine(')
+end=source.index('\n\tfuncs.HighlightLine =',start)
+program='local Lib=(function()\n'+ui_source("CodeHighlighter")+'\nend)().Main() local funcs={} local tick=os.clock\n'+source[start:end]+'''
 local function highlight(text)
  local cf={Lines=text:split("\\n")}
  funcs.PreHighlight(cf)

@@ -66,8 +66,9 @@ assert(#Main.GlobalConnections<256 and persistent.Connected,"completed gestures 
 local found=false for _,c in Main.GlobalConnections do if c==persistent then found=true end end assert(found)
 print("PASS: gesture listener compaction retains active subscriptions and bounds disconnected records")
 '''
-lib=(root/'src/Shared/Lib.lua').read_text()
-code+='\nlocal inputService={GetMouseLocation=function() return Vector2.new(412,366) end}\nlocal mouse={X=412,Y=308}\n'+lib[lib.index('\t\tlocal function currentMousePosition('):lib.index('\n\t\tlocal cursorOwner, cursorKey')]+r'''
+from ui_sources import source as ui_source
+lib=ui_source('StudioWindow')
+code+='\nlocal inputService={GetMouseLocation=function() return Vector2.new(412,366) end}\nlocal mouse={X=412,Y=308}\n'+lib[lib.index('\tlocal function currentMousePosition('):lib.index('\n\tlocal cursorOwner, cursorKey')]+r'''
 local pos=currentMousePosition(Vector2.new(412,308))
 assert(pos.X==412 and pos.Y==366,"drag coordinates use the absolute pointer location")
 '''

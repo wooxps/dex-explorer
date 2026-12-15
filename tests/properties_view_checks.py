@@ -1,14 +1,15 @@
 from pathlib import Path
 import subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[1]
-lib=(ROOT/'src/Shared/Lib.lua').read_text()
+from ui_sources import mount, source as ui_source
+lib=ui_source('StudioWindow')
 loader=(ROOT/'main.lua').read_text(encoding='utf-8')
 visibility=(ROOT/'src/Apps/Properties/Util/PropertyVisibility.lua').read_text(encoding='utf-8')
 schema=(ROOT/'src/Apps/Properties/Util/PropertySchema.lua').read_text(encoding='utf-8')
 props=(ROOT/'src/Apps/Properties/Properties.lua').read_text()
 view=(ROOT/'src/Apps/Properties/Components/StudioPropertiesView.lua').read_text()
 preview=(ROOT/'src/Apps/Properties/Components/PropertySoundPreview.lua').read_text()
-program=(ROOT/'tests/roblox_mock.luau').read_text()+lib[lib.index('\tLib.StudioFont ='):lib.index('\n\tlocal renderStepped')]+'\nlocal View=(function()\n'+view+'\nend)().Main()\n'+r'''
+program=(ROOT/'tests/roblox_mock.luau').read_text()+mount('StudioControls')+'\nlocal View=(function()\n'+view+'\nend)().Main()\n'+r'''
 local rows={}
 for i=1,10000 do rows[i]=i%11==1 and {CategoryName="Data"} or {Name="Value"..i,Class="Instance",Tags={},ValueType={Name=i%7==0 and "bool" or "string",Category="Other"}} end
 local layout=View.Layout(rows)
@@ -333,7 +334,7 @@ assert(not cells.EmptyAttributes.Visible and cells.NameFrame.Visible)
 table.clear(viewList) Properties.ViewLayout=View.Layout(viewList) Properties.Refresh()
 assert(#propEntries==0 and not inputBox.Visible,"cleared selection removes rows and the active editor")
 local funcs={}
-'''+lib[lib.index('\t\tfuncs.SetTitleBarHeight = function'):lib.index('\n\t\tfuncs.SetResizeHandleStyle = function')]+lib[lib.index('\t\tfuncs.SetMinimized = function'):lib.index('\n\t\tfuncs.Resize = function',lib.index('\t\tfuncs.SetMinimized = function'))]+r'''
+'''+lib[lib.index('\tfuncs.SetTitleBarHeight = function'):lib.index('\n\tfuncs.SetResizeHandleStyle = function')]+lib[lib.index('\tfuncs.SetMinimized = function'):lib.index('\n\tfuncs.Resize = function',lib.index('\tfuncs.SetMinimized = function'))]+r'''
 Lib.PanelAsset=function(name) return name end
 local w={SizeX=340,SizeY=300,Minimized=false,OnMinimize=signal(),OnRestore=signal(),GuiElems={}}
 for _,name in ipairs({"Main","TopBar","Content","ResizeControls","Close","Minimize"}) do w.GuiElems[name]=Instance.new("Frame") end

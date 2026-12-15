@@ -14,8 +14,9 @@ for token, path in {
 }.items():
     fixture = fixture.replace(token, (root / path).read_text(encoding='utf-8'))
 mock = (root / 'tests/roblox_mock.luau').read_text(encoding='utf-8')
-lib = (root / 'src/Shared/Lib.lua').read_text(encoding='utf-8')
-close_source = lib[lib.index('\t\tlocal function CloseWindow('):lib.index('\t\tfuncs.Destroy =')]
+from ui_sources import source as ui_source
+lib=ui_source('StudioWindow')
+close_source = lib[lib.index('\tlocal function CloseWindow('):lib.index('\tfuncs.Destroy =')]
 sample = '\tlocal sample = {'
 assert fixture.count(sample) == 1
 fixture = fixture.replace(sample, close_source + sample, 1)

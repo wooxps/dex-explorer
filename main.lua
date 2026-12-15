@@ -50,8 +50,8 @@ local Main,
 	ModelViewer,
 	DefaultSettings,
 	Notebook,
-	Serializer,
-	Lib
+	Serializer
+local Lib = {}
 local ggv = getgenv or nil
 local API, RMD
 
