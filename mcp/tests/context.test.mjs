@@ -39,10 +39,26 @@ async function fixture(t,checkpointDir){
  return {broker,client,session,commands,events,call};
 }
 
+test('new connections use normal previews above 8 KiB without a mode call',async t=>{
+ const {session,commands,call}=await fixture(t);
+ assert.equal((await call('dex_resume_session')).detail,'normal');
+ session.reply='x'.repeat(8190);
+ const exact=await call('dex_get_selection');
+ assert.equal(exact.result,session.reply);
+ assert.equal(exact.truncated,undefined);
+ session.reply+='x';
+ const large=await call('dex_get_selection');
+ assert.equal(large.truncated,true);
+ assert.equal(large.originalBytes,8193);
+ assert.equal((await call('dex_read_result',{resultId:large.resultId,detail:'full'})).result,session.reply);
+ assert.equal(commands.length,2);
+});
+
 test('normal and compact previews keep counts, support exact page reads and do not repeat commands',async t=>{
  const {session,commands,call}=await fixture(t);
  const rows=Array.from({length:160},(_,i)=>({id:i,name:'Folder'+i,visible:false,description:'a'.repeat(120)}));
  session.reply={rows,count:160,nextCursor:'next-page'};
+ await call('dex_set_response_mode',{detail:'full'});
  const full=await call('dex_get_selection');
  assert.deepEqual(full.result,session.reply);
  assert.equal(full.resultId,undefined);
@@ -125,7 +141,7 @@ test('session ownership, grants, policy, expiration and reconnects gate result r
  session.connectionId=randomUUID();
  assert.equal((await call('dex_read_result',{resultId:next.resultId})).error.code,'result_unavailable');
  const resumed=await call('dex_resume_session');
- assert.equal(resumed.detail,'full');
+ assert.equal(resumed.detail,'normal');
  assert.equal(resumed.activity.calls,0);
  const views=createResponseViews(broker);
  const input={sessionId:session.id,detail:'normal'};
@@ -192,7 +208,7 @@ test('explicit notes survive a new server for the same user and place without re
 
 test('previews stay bounded for long text, nested objects and unusually long keys',()=>{
  for(const data of ['😀'.repeat(5000),{rows:Array(800).fill({a:'x'.repeat(300),b:'y'.repeat(600)})},{['k'.repeat(5000)]:1}]){
-  const v=preview(data);
+  const v=preview(data,'compact');
   assert.equal(v.truncated,true);
   assert.ok(Buffer.byteLength(JSON.stringify(v))<=2048);
  }

@@ -2,12 +2,13 @@ import {randomUUID} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {digest,fail,LIMITS,toolByName} from './protocol.mjs';
 
+const defaultDetail='normal';
 const budgets={compact:2048,normal:8192};
 const bytes=value=>Buffer.byteLength(JSON.stringify(value));
 const priority=/^(?:id|.*Id|state|status|ok|error|errors|message|code|count|total|returned|partial|truncated|next\w*|summary|name|className|path)$/;
 const escapeKey=key=>key.replaceAll('~','~0').replaceAll('/','~1');
 
-export function preview(value,detail='compact'){
+export function preview(value,detail=defaultDetail){
  const budget=budgets[detail];
  if(!budget||value===undefined)return {result:value};
  const size=bytes(value);
@@ -84,7 +85,7 @@ function changes(before,after){
 }
 
 function page(value,options){
- const {detail='normal',offset=0,limit}=options;
+ const {detail=defaultDetail,offset=0,limit}=options;
  const array=Array.isArray(value);
  const text=typeof value==='string';
  const object=value!==null&&typeof value==='object'&&!array;
@@ -117,7 +118,7 @@ export function createResponseViews(broker){
   if(!session.grants.inspect)fail('permission_denied','Inspect is required');
   let state=states.get(session);
   if(state?.connection!==session.connectionId){
-   state={connection:session.connectionId,detail:'full',results:new Map()};
+   state={connection:session.connectionId,detail:defaultDetail,results:new Map()};
    states.set(session,state);
   }
   return state;

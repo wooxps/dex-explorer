@@ -161,7 +161,7 @@ export function registerContextTools(register,broker,views,history,options){
   if(identity(live(sessionId))!==connection)fail('connection_changed','Refresh the session before resuming');
   return {sessionId,detail:views.mode(session),checkpointStorageAvailable:Boolean(file),checkpoint,activity:history.brief(sessionId,limit)};
  }
- register('dex_set_response_mode','Choose full (default), normal (8 KiB previews) or compact (2 KiB previews) for this connection. Affects supported JSON reads only.',
+ register('dex_set_response_mode','Choose normal (default, 8 KiB previews), compact (2 KiB previews) or full for this connection. Affects supported JSON reads only.',
   z.strictObject({sessionId,detail}),'inspect',views.setMode,'Context');
  register('dex_read_result','Read an earlier result without rerunning anything. Use resultId or a completed read commandId. Path is a JSON Pointer into the payload. Compare with since for changes by key or index.',
   z.strictObject({sessionId,resultId:z.uuid(),detail:detail.optional(),path:z.string().max(512).optional(),

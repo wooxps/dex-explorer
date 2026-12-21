@@ -69,11 +69,11 @@ If several Roblox sessions are paired, use `dex_list_sessions` to choose one bef
 
 ## Keeping a long session manageable
 
-Ask your client to **use normal response mode for this Dex session**. The four tools below take the paired `sessionId` and require Inspect.
+Each connection starts in `normal` mode. The four tools below take the paired `sessionId` and require Inspect.
 
 ### Shorter replies
 
-`dex_set_response_mode` sets `detail` for the current connection. The default is `full`. Choose `normal` for an 8 KiB preview or `compact` for 2 KiB. Supported JSON reads include a `resultId` in these modes. A shortened reply reports its original size and what was omitted. The settings apply to Dex results. Your MCP client manages the chat history.
+`normal` keeps supported JSON results up to 8 KiB intact and previews larger ones. Use `dex_set_response_mode` to change `detail` to `compact` for 2 KiB previews or `full` for complete replies. Both preview modes include a `resultId`. A shortened reply reports its original size and what was omitted. The settings apply to Dex results. Your MCP client manages the chat history.
 
 `dex_read_result` reads a retained reply without sending the command again. Use the `resultId` or a completed native Inspect command's `commandId`.
 
@@ -81,7 +81,7 @@ Ask your client to **use normal response mode for this Dex session**. The four t
 - To read a portion, set `path` to a JSON Pointer such as `/rows`, choose `fields` such as `["name", "className"]`, and set `limit`. Pass `page.nextOffset` as the next `offset` until it is null. Pages count array items, object fields or text characters.
 - To see what changed, pass the older result ID as `since` and the newer one as `resultId`. Both observations must use the same tool and inputs. Changes are reported by key or array index at the selected path.
 
-The broker keeps the last 32 command outcomes. Supported imported reads have a separate 16-result cache in preview modes. Reconnecting clears access to prior result IDs and resets the mode to `full`.
+The broker keeps the last 32 command outcomes. Supported imported reads have a separate 16-result cache in preview modes. Reconnecting clears access to prior result IDs and resets the mode to `normal`.
 
 ### Picking up where you left off
 

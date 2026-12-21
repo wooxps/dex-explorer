@@ -1864,7 +1864,7 @@ local commands = {
 		name = "dex_set_response_mode",
 		category = "Context",
 		grant = "inspect",
-		description = "Choose full (default), normal (8 KiB previews) or compact (2 KiB previews) for this connection.",
+		description = "Choose normal (default, 8 KiB previews), compact (2 KiB previews) or full for this connection.",
 	},
 	{
 		name = "dex_set_selection",
