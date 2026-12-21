@@ -61,6 +61,13 @@ do
 		row.Indent.ZIndex > row.SelectionTop.ZIndex and row.Indent.EntryName.ZIndex > row.SelectionTop.ZIndex,
 		"multi-selection joining strips remain below the entire icon/text branch"
 	)
+	local scrollCommits = view.Commits
+	for _, y in { 40, 0 } do
+		state.position = UDim2.fromOffset(-40, y)
+		view:UpdateRow(row, state)
+		view:EndFrame()
+		assert(row.Position == state.position and view.Commits == scrollCommits, "moving a retained row skips reconciliation")
+	end
 	local label = row.Indent.EntryName
 	local guide = row.Guides:FindFirstChild("1")
 	view:BindNodes({ {} })

@@ -35,13 +35,13 @@ local function CreateModule()
 		local dirty = false
 		local function sameState(a, b)
 			if a == b then return true end
-			for key, value in pairs(a) do
-				if b[key] ~= value then
+			for key, value in a do
+				if b[key] ~= value and key ~= "position" then
 					return false
 				end
 			end
-			for key, value in pairs(b) do
-				if a[key] ~= value then
+			for key in b do
+				if a[key] == nil and key ~= "position" then
 					return false
 				end
 			end
@@ -57,7 +57,7 @@ local function CreateModule()
 			local children = {}
 			for _, slot in slots do
 				if not slot.element then
-					slot.element = React.createElement(Row, { state = slot.state, rowRef = slot.ref })
+					slot.element = React.createElement(Row, { state = slot.state, rowRef = slot.ref, position = slot.position })
 				end
 				children[slot.key] = slot.element
 			end
@@ -82,11 +82,13 @@ local function CreateModule()
 			for index = 1, count do
 				if not slots[index] then
 					nextSlotId += 1
+					local position, move = React.createBinding(UDim2.fromOffset(0, (index - 1) * 20))
 					slots[index] = {
 						key = "Row" .. nextSlotId,
 						ref = React.createRef(),
+						position = position,
+						move = move,
 						state = {
-							position = UDim2.fromOffset(0, (index - 1) * 20),
 							size = UDim2.new(1, 0, 0, 20),
 							depth = 12,
 							height = 20,
@@ -159,6 +161,9 @@ local function CreateModule()
 		end
 		function renderer:UpdateRow(gui, state)
 			local slot = assert(byGui[gui], "Unknown React viewport slot")
+			if slot.position:getValue() ~= state.position then
+				slot.move(state.position)
+			end
 			if sameState(slot.state, state) then
 				return
 			end

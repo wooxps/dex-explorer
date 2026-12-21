@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "b1d18a34ffa8423a6ba6",
+  "release": "d8dd20b1b867091ea0c6",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -409,8 +409,8 @@
     },
     "src/Apps/Explorer/Components/ExplorerNodeRow.lua": {
       "bytes": 3004,
-      "checksum": 2668000934,
-      "sha256": "a59700569e4efca6469bc4ddb41e8eecf03ec31ca141ec8e09437719c5d05a94"
+      "checksum": 1167357625,
+      "sha256": "63892e6c2bb883aeb2bf1b26b5d8a8d64616754637650a404ecd2aa877ce1482"
     },
     "src/Apps/Explorer/Components/GradualEdgeScroll.lua": {
       "bytes": 1637,
@@ -478,9 +478,9 @@
       "sha256": "cdbf7ee4ecddb13803fcf77c22db3729411db177b9e84ba68ddc996c7f6ddaf9"
     },
     "src/Apps/Explorer/Components/SessionView.lua": {
-      "bytes": 7135,
-      "checksum": 2774552068,
-      "sha256": "6a4e588cc4b0ee3528731516c2587669efb4d130bc02cdbad413acf42ed3b857"
+      "bytes": 7349,
+      "checksum": 963285999,
+      "sha256": "e296dae86b3d5abc12f111800dc8f3c8b1c5d27cbc7e142142ac2884faf882f1"
     },
     "src/Apps/Explorer/Components/Underlays/UnderlaysRow.lua": {
       "bytes": 2692,
@@ -488,9 +488,9 @@
       "sha256": "838114f359c27c92df31c614990c5c02f35fc06ebabe9488e4aa6a7143282bb0"
     },
     "src/Apps/Explorer/Explorer.lua": {
-      "bytes": 198384,
-      "checksum": 1041915558,
-      "sha256": "8807c3213f279dff1b85892ff1d43ea5ecdad3ef30e862a72f95443e0c3a1c52"
+      "bytes": 198819,
+      "checksum": 394327974,
+      "sha256": "8af2ff7c2eff448ef29fbc0dbfcefbe23a4506b6ec3ee5091478491739aec6bb"
     },
     "src/Apps/Explorer/ExplorerPolicy.lua": {
       "bytes": 7359,
@@ -608,9 +608,9 @@
       "sha256": "88e117108e4c4f9b9cd202e00bfe87199834f286d92bda02c0e821fc77f6e6fd"
     },
     "src/Apps/Explorer/Services/SearchResults.lua": {
-      "bytes": 43056,
-      "checksum": 699843507,
-      "sha256": "2577c6ac0a66db19267de9ae090c5f7ac75c13a1da832b7e49ac7b7a02d6b73c"
+      "bytes": 44657,
+      "checksum": 1820770455,
+      "sha256": "d34dfeb1fa7e230e10b6301846e35cd06f00e702fb838139da804c5e06a81661"
     },
     "src/Apps/Explorer/Services/SearchSnapshot.lua": {
       "bytes": 16804,

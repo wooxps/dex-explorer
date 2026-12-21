@@ -990,3 +990,41 @@ do
 		revision += 1
 	end
 end
+
+do
+	local roots = { {}, { Obj = { Name = "Part" } } }
+	local context = {
+		Name = function(node) return node.Obj.Name end, Children = function(node) return node end,
+		Visible = function() return true end, WidthRevision = function() return 1 end,
+	}
+	local function check() end
+	local names = { "Part", "Park", "Cart", "Art", "Pat", "Rat", "Trap", "Parrot", "Kit" }
+	for group = 1, 41 do
+		local parent = add(roots[1], "Group" .. group)
+		for i = 1, 55 do
+			local node = add(parent, names[i % #names + 1] .. i)
+			if i == 24 then add(node, "PART89") end
+		end
+	end
+	add(roots[2], "Part89")
+	for _, unique in { false, true } do
+		if unique then
+			for group, parent in roots[1] do
+				for i = 1, #parent do
+					parent[i].Obj.Name ..= string.char(64 + group, 64 + i)
+				end
+			end
+		end
+		local layout = Apps.SearchResults.CreateLayout(roots, context, check)
+		Apps.SearchResults.PrepareCharacters(layout, check, context.WidthRevision)
+		assert((layout.NameForms == nil) == unique)
+		for _, terms in { { "park" }, { "part" }, { "trap" }, { "arr" }, { "8" }, { "art", "9" }, { "ar", "t" } } do
+			local result = Apps.SearchResults.CreateCold(roots, terms, context, check, layout)
+			local reference = Apps.SearchResults.CreateCold(roots, terms, context, check)
+			assert(result.Width == reference.Width and result.Depth == reference.Depth)
+			assert(#result.Rows == #reference.Rows and #result.MatchList == #reference.MatchList)
+			for i = 1, #reference.Rows do assert(result.Rows[i] == reference.Rows[i]) end
+			for i = 1, #reference.MatchList do assert(result.MatchList[i] == reference.MatchList[i]) end
+		end
+	end
+end

@@ -26,7 +26,7 @@ local function CreateModule()
 			Text = "",
 			BorderSizePixel = 0,
 			ClipsDescendants = true,
-			Position = state.position,
+			Position = props.position,
 			Size = state.size,
 			BackgroundColor3 = state.BackgroundColor,
 			BackgroundTransparency = 1,

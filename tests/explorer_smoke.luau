@@ -472,16 +472,26 @@ assert(
 	"collapsed visible ancestor highlights hidden selection"
 )
 do
-	Explorer.Selection:SetTable({ nodes[part], nodes[second] })
 	local original = Explorer.IsNodeVisible
 	local siblingChecks = 0
 	Explorer.IsNodeVisible = function(node)
 		if node == nodes[part] or node == nodes[second] then siblingChecks += 1 end
 		return original(node)
 	end
+	Explorer.Selection:SetTable({ nodes[part], nodes[second] })
+	Explorer.Refresh()
 	Explorer.Refresh()
 	Explorer.IsNodeVisible = original
-	assert(siblingChecks == 1 and visibleParent.SelectionWithin.Visible, "collapsed siblings share a visibility check")
+	assert(siblingChecks == 1 and visibleParent.SelectionWithin.Visible, "collapsed siblings share a visibility check across paints")
+	Explorer.SetExpanded(nodes[folder], true)
+	Explorer.ForceUpdate()
+	assert(not visibleParent.SelectionWithin.Visible, "expanding a selected branch clears the hidden selection marker")
+	Explorer.SetExpanded(nodes[folder], false)
+	Explorer.ForceUpdate()
+	assert(visibleParent.SelectionWithin.Visible, "collapsing the branch restores the hidden selection marker")
+	Explorer.Selection:Clear()
+	Explorer.Refresh()
+	assert(not visibleParent.SelectionWithin.Visible, "clearing the selection removes the marker")
 	Explorer.Selection:Set(nodes[part])
 end
 assert(

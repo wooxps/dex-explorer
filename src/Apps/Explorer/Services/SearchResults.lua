@@ -655,9 +655,64 @@ local function Create(Bits: SearchBits)
 			visited += 1
 			if visited % 64 == 0 then checkpoint() end
 		end
-		local column = layout.Characters[bit32.countrz(lanes) + 1]
-		if column.Match.Count > #layout.Nodes // 8 then return column end
-		return nil
+		return layout.Characters[bit32.countrz(lanes) + 1]
+	end
+
+	local function matchColumns(layout, terms, matchesName, checkpoint): ({ buffer }?, boolean)
+		if #terms > 8 then return nil, false end
+		local columns = layout.Characters
+		local operands = {}
+		if #terms > 1 then
+			for _, term in terms do
+				local column = #term == 1 and columns and columns[charLanes[string.byte(term)]]
+				local bits = column and column.Match
+				if not bits then
+					for _, entry in layout.LiteralResults or {} do
+						if #entry.Terms == 1 and entry.Terms[1] == term then
+							bits = entry.Match
+							break
+						end
+					end
+				end
+				if not bits then break end
+				operands[#operands + 1] = bits.Data
+			end
+			if #operands == #terms then return operands, true end
+			table.clear(operands)
+		end
+		if not columns then return nil, false end
+		local lanes, seen = {}, {}
+		for _, term in terms do
+			for i = 1, math.min(#term, 128) do
+				local lane = charLanes[string.byte(term, i)]
+				if lane and not seen[lane] then
+					seen[lane] = true
+					lanes[#lanes + 1] = lane
+				end
+			end
+		end
+		if #lanes == 0 then return nil, false end
+		table.sort(lanes, function(a, b)
+			return columns[a].Match.Count < columns[b].Match.Count
+		end)
+		for i = 1, math.min(#lanes, 6) do
+			operands[i] = columns[lanes[i]].Match.Data
+		end
+		if canCompareForms(layout, terms) then
+			local visited, required = 0, 0
+			for i = 1, #operands do
+				required = bit32.bor(required, bit32.lshift(1, lanes[i] - 1))
+			end
+			for form, letters in layout.NameForms do
+				if (bit32.band(letters, required) == required) ~= matchesName(form) then
+					return operands, false
+				end
+				visited += 1
+				if visited % 64 == 0 then checkpoint() end
+			end
+			return operands, true
+		end
+		return operands, false
 	end
 
 	local function sameFormMatches(forms, terms, matchesName, checkpoint)
@@ -675,6 +730,19 @@ local function Create(Bits: SearchBits)
 			if visited % 64 == 0 then checkpoint() end
 		end
 		return true
+	end
+
+	local function resultWidth(layout, result, source, revision, checkpoint): number
+		if revision ~= nil and result.WidthRevision == revision and result.WidthSource == source then
+			return result.Width
+		end
+		local width = 0
+		local nodes, names = layout.Nodes, layout.Names
+		result.Context:Each(function(i)
+			width = math.max(width, nodes[i].NameWidth or math.min(100, #names[i]) * 14)
+		end, checkpoint)
+		result.Width, result.WidthRevision, result.WidthSource = width, revision, source
+		return width
 	end
 
 	local function sparseNameView(layout, terms, context, checkpoint, matchesName, widthRevision)
@@ -706,14 +774,7 @@ local function Create(Bits: SearchBits)
 				reuse = sameFormMatches(layout.NameForms, entry.Terms, matchesName, checkpoint)
 			end
 			if reuse then
-				local width = entry.Width
-				if widthRevision == nil or entry.WidthRevision ~= widthRevision or entry.WidthSource ~= context.WidthRevision then
-					width = 0
-					entry.Context:Each(function(i)
-						width = math.max(width, nodes[i].NameWidth or math.min(100, #names[i]) * 14)
-					end, checkpoint)
-					entry.Width, entry.WidthRevision, entry.WidthSource = width, widthRevision, context.WidthRevision
-				end
+				local width = resultWidth(layout, entry, context.WidthRevision, widthRevision, checkpoint)
 				return createView(layout, context, checkpoint, layout.Positions or entry.Positions, entry.Top,
 					entry.Match, entry.Context, width, entry.Depth)
 			end
@@ -721,6 +782,13 @@ local function Create(Bits: SearchBits)
 				and impliesTerms(terms, entry.Terms) then
 				subset = entry.Match
 			end
+		end
+		local column = comparable and equivalentColumn(layout, matchesName, checkpoint)
+		if column then
+			local top = columnRoots(layout, column, checkpoint)
+			local width = resultWidth(layout, column, context.WidthRevision, widthRevision, checkpoint)
+			return literalView(layout, terms, context, checkpoint, layout.Positions, top, column.Match, column.Context,
+				width, column.Depth, widthRevision)
 		end
 		local candidates
 		if subset then
@@ -927,41 +995,7 @@ local function Create(Bits: SearchBits)
 		if layout then
 			local sparse = sparseNameView(layout, terms, context, checkpoint, matchesName, widthRevision)
 			if sparse then return sparse end
-			local column = canCompareForms(layout, terms) and equivalentColumn(layout, matchesName, checkpoint)
-			if column then
-				local top = columnRoots(layout, column, checkpoint)
-				local columnWidth = column.Width
-				if widthRevision == nil or column.WidthSource ~= context.WidthRevision or column.WidthRevision ~= widthRevision then
-					columnWidth = 0
-					column.Context:Each(function(at)
-						columnWidth = math.max(columnWidth, nodes[at].NameWidth or math.min(100, #names[at]) * 14)
-					end, checkpoint)
-					column.Width, column.WidthSource, column.WidthRevision = columnWidth, context.WidthRevision, widthRevision
-				end
-				return literalView(layout, terms, context, checkpoint, fullPositions, top, column.Match, column.Context,
-					columnWidth, column.Depth, widthRevision)
-			end
-			local operands
-			if #terms > 1 and #terms <= 8 then
-				operands = {}
-				for _, term in ipairs(terms) do
-					local column = #term == 1 and layout.Characters and layout.Characters[charLanes[string.byte(term)]]
-					local bits = column and column.Match
-					if not bits then
-						for _, entry in ipairs(layout.LiteralResults or {}) do
-							if #entry.Terms == 1 and entry.Terms[1] == term then
-								bits = entry.Match
-								break
-							end
-						end
-					end
-					if not bits then
-						operands = nil
-						break
-					end
-					table.insert(operands, bits.Data)
-				end
-			end
+			local operands, exact = matchColumns(layout, terms, matchesName, checkpoint)
 			local nextMatch = math.huge
 			local matchWord, contextWord = 0, 0
 			local matchedBits, contextBits = Bits.Dense(#nodes), Bits.Dense(#nodes)
@@ -975,9 +1009,11 @@ local function Create(Bits: SearchBits)
 					packed = buffer.readu32(operands[1], word * 4)
 					for i = 2, #operands do
 						packed = bit32.band(packed, buffer.readu32(operands[i], word * 4))
+						if packed == 0 then break end
 					end
 				end
-				local allHit = block and (if packed then packed == bit32.rshift(0xffffffff, 31 - (last - first)) else matchesName(block.Prefix))
+				local allHit = block and packed ~= 0
+					and (if exact then packed == bit32.rshift(0xffffffff, 31 - (last - first)) else matchesName(block.Prefix))
 				if allHit then
 					matchWord = bit32.rshift(0xffffffff, 31 - (last - first))
 					contextWord = matchWord
@@ -992,11 +1028,25 @@ local function Create(Bits: SearchBits)
 						block.WidthSource, block.WidthRevision = context.WidthRevision, widthRevision
 					end
 					width, maxDepth = math.max(width, block.Width), math.max(maxDepth, block.Depth)
-				elseif not block or (not block.Uniform and packed ~= 0) then
+				elseif block and packed then
+					local pending = if block.Uniform then 0 else packed
+					while pending ~= 0 do
+						local at = first + bit32.countrz(pending)
+						if exact or matchesName(names[at]) then
+							matchWord = bit32.bor(matchWord, bit32.band(pending, -pending))
+							width = math.max(width, nodes[at].NameWidth or math.min(100, #names[at]) * 14)
+							maxDepth = math.max(maxDepth, depths[at])
+						end
+						pending = bit32.band(pending, pending - 1)
+					end
+					contextWord = matchWord
+					if matchWord ~= 0 then nextMatch = first + bit32.countrz(matchWord) end
+				elseif not block or not block.Uniform then
 					for position = last, first, -1 do
 						local node, name = nodes[position], names[position]
 						local rowBit = bit32.lshift(1, (position - 1) % 32)
-						local hit = if packed then bit32.band(packed, rowBit) ~= 0 else node ~= roots[2] and matchesName(name)
+						local candidate = if packed then bit32.band(packed, rowBit) ~= 0 else node ~= roots[2]
+						local hit = candidate and (exact or matchesName(name))
 						if hit then
 							matchWord = bit32.bor(matchWord, rowBit)
 							nextMatch = position

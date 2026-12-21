@@ -170,9 +170,11 @@ local function CreateModule(): any
 		return not Explorer.SearchInputPending and not Explorer.SearchBusy
 	end
 	local branchViews = {}
+	local hiddenSelection
 	local defaultNodeSorter
 	local sortedSearchChildren = setmetatable({}, { __mode = "k" })
 	local function invalidateBranch(node, marked)
+		hiddenSelection = nil
 		if projection and not marked then
 			projection:Mark(node)
 		end
@@ -1122,6 +1124,7 @@ local function CreateModule(): any
 	local updateTree = Explorer.Update
 	Explorer.Update = function(...)
 		local began = os.clock()
+		hiddenSelection = nil
 		updateTree(...)
 		if Main.Performance then
 			Main.Performance.Record("explorer/update", os.clock() - began)
@@ -1935,12 +1938,17 @@ local function CreateModule(): any
 			end
 			return result
 		end
-		local hiddenSelectionParents = {}
 		local hoverNode, hoveredWithin
 		if not hoverBlocked then
 			hoverNode, hoveredWithin = Explorer.ResolveHoveredNode(Explorer.HoveredObject)
 		end
-		if Settings.Explorer.ExpandHierarchy == false then
+		local hiddenSelectionParents
+		if Settings.Explorer.ExpandHierarchy ~= false or not hasSelection then
+			hiddenSelection = nil
+		elseif hiddenSelection and hiddenSelection.List == selection.List and hiddenSelection.Expanded == expanded then
+			hiddenSelectionParents = hiddenSelection.Parents
+		else
+			hiddenSelectionParents = {}
 			local siblingVisibility = {}
 			for _, selectedNode in ipairs(selection.List) do
 				local parent = selectedNode.Parent
@@ -1952,6 +1960,7 @@ local function CreateModule(): any
 				end
 				if ancestor then hiddenSelectionParents[ancestor] = true end
 			end
+			hiddenSelection = { List = selection.List, Expanded = expanded, Parents = hiddenSelectionParents }
 		end
 		local treeSize = treeFrame.AbsoluteSize
 		local scrollIndex, rowHeight = Explorer.Index, Explorer.RowHeight
@@ -2051,7 +2060,7 @@ local function CreateModule(): any
 					state.expanded = expanded[node] and expanded[node] ~= 0
 					state.hasChildren = Explorer.HasChildren(node)
 					state.renaming = node == renamingNode
-					state.selectedWithin = hiddenSelectionParents[node] and true or false
+					state.selectedWithin = hiddenSelectionParents and hiddenSelectionParents[node] or false
 					state.hoveredWithin = hoveredWithin and hoverNode == node or false
 					state.insertVisible = (not node.Inferred or node.Materialized)
 						and node ~= nilNode
