@@ -42,8 +42,9 @@ def main():
     if (ROOT/'mcp/package.json').exists():
         mcp_tests=sorted((ROOT/'mcp/tests').glob('*.test.mjs'))
         assert mcp_tests, 'Missing Dex MCP tests'
+        subprocess.run(['node','scripts/generate-tool-catalog.mjs','--check'],cwd=ROOT/'mcp',check=True)
+        subprocess.run(['node','scripts/build-native.mjs','--test'],cwd=ROOT/'mcp',check=True)
         subprocess.run(['node','--test',*[str(path) for path in mcp_tests]],cwd=ROOT/'mcp',check=True)
-        subprocess.run(['node','scripts/build.mjs'],cwd=ROOT/'mcp',check=True)
     credentials = subprocess.run(['git','credential','fill'],input='protocol=https\nhost=github.com\n\n',
                                  env=env,text=True,capture_output=True,check=True)
     fields = dict(line.split('=',1) for line in credentials.stdout.splitlines() if '=' in line)

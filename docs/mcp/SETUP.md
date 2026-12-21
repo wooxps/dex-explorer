@@ -8,7 +8,7 @@ Use Dex from Codex or another MCP client on the same PC as Roblox.
 
 ## 1. Build the server
 
-Install [Node.js](https://nodejs.org/) 22 or newer and clone the repo:
+Install [Rust and Cargo](https://rustup.rs/) and [Node.js](https://nodejs.org/) 22 or newer. On Windows, use the MSVC toolchain with the Visual Studio C++ build tools. Clone the repo and build both parts of the server.
 
 ```powershell
 git clone https://github.com/wooxps/dex-explorer.git
@@ -17,13 +17,15 @@ npm ci --ignore-scripts
 npm run build
 ```
 
-If you already have the repo, start in its `mcp` folder and run the two npm commands. The server builds to `mcp/dist/dex-mcp.mjs`.
+If you already have the repo, start in its `mcp` folder and run the two npm commands. Rust handles MCP over stdio, including initialization, the tool catalog, request IDs and cancellation. A single Node worker runs the existing tool handlers, validates their inputs and manages the local connection to Dex.
+
+Keep `mcp/dist/dex-mcp.exe` and the matching `dex-tools-*.mjs` worker together. The build prints the worker filename. On macOS and Linux the binary is `dex-mcp`. You can still build the original Node server alone with `npm run build:node` and launch it with `node dist/dex-mcp.mjs`.
 
 ## 2. Configure your MCP client
 
 Add `dex_mcp` as a stdio server. Your MCP client starts it.
 
-Replace `C:\Tools\dex-explorer` with your repo folder. Change the Node path if needed.
+Replace `C:\Tools\dex-explorer` with your repo folder. Change the Node path if needed. If Node is on your MCP client's PATH, you can omit the entire `args` setting.
 
 <details>
 <summary>Codex</summary>
@@ -32,8 +34,8 @@ Add this to `%USERPROFILE%\.codex\config.toml`.
 
 ```toml
 [mcp_servers.dex_mcp]
-command = 'C:\Program Files\nodejs\node.exe'
-args = ['C:\Tools\dex-explorer\mcp\dist\dex-mcp.mjs']
+command = 'C:\Tools\dex-explorer\mcp\dist\dex-mcp.exe'
+args = ['--node', 'C:\Program Files\nodejs\node.exe']
 ```
 
 </details>
@@ -47,8 +49,8 @@ Open `%APPDATA%\Claude\claude_desktop_config.json` and add the `dex_mcp` entry u
 {
   "mcpServers": {
     "dex_mcp": {
-      "command": "C:\\Program Files\\nodejs\\node.exe",
-      "args": ["C:\\Tools\\dex-explorer\\mcp\\dist\\dex-mcp.mjs"]
+      "command": "C:\\Tools\\dex-explorer\\mcp\\dist\\dex-mcp.exe",
+      "args": ["--node", "C:\\Program Files\\nodejs\\node.exe"]
     }
   }
 }
@@ -119,13 +121,13 @@ Dex connects over localhost. Your MCP client may send tool results to its model 
 
 | Problem | Check |
 | :--- | :--- |
-| Dex tools do not appear | Confirm the Node and `dex-mcp.mjs` paths, then restart or reload your MCP client. |
+| Dex tools do not appear | Confirm the executable and Node paths. Rebuild if the worker file is missing, then reload your MCP client. |
 | Dex cannot connect | Confirm the server is running through your MCP client and your executor supports HTTP and WebSockets. Request a fresh pairing code. |
 | A command is denied | Check its switch under **Commands** and its required permission under **Connection**. |
 
 ## Updating
 
-Pull the latest repo changes, then run these commands from `mcp`:
+Stop Dex MCP before replacing an active Windows executable. Pull the latest repo changes and run these commands from `mcp`.
 
 ```powershell
 npm ci --ignore-scripts
@@ -133,6 +135,8 @@ npm run build
 ```
 
 Reload the MCP server in your client and pair Dex again. Run `npm test` from `mcp` to check the server.
+
+Use `npm run benchmark` to compare the Rust and Node hosts. It alternates fresh processes, reports the median of seven runs and uses a local mock client for Explorer selection. It does not measure Roblox rendering or network latency.
 
 Adapted tools retain the [Executor MCP license](../../mcp/third-party/executor-mcp/LICENSE).
 

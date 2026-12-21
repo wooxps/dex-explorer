@@ -7,6 +7,7 @@ react_vendor.lua
 vendor/
 preview-upstream.png
 node_modules/
+/mcp/native/target/
 .private/
 .env
 .env.local

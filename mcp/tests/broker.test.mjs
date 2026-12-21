@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {request as httpRequest} from 'node:http';
 import {spawn} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
+import {node,rust} from '../scripts/hosts.mjs';
 import {randomUUID} from 'node:crypto';
 import {WebSocket} from 'ws';
 import {Client} from '@modelcontextprotocol/client';
@@ -116,9 +116,13 @@ test('claimed deadline blocks subsequent sends until late result resolves uncert
  assert.equal(broker.getCommand(session.sessionId,first.commandId).state,'completed');assert.equal(broker.summaries()[0].blocked,false);
 });
 
-test('official MCP client exercises stdio -> pairing HTTP -> WebSocket -> typed tool result',async t=>{
- const entry=fileURLToPath(new URL('../dist/dex-mcp.mjs',import.meta.url));
- const transport=new StdioClientTransport({command:process.execPath,args:[entry],stderr:'pipe'});const client=new Client({name:'dex-bridge-test',version:'1.0.0'});t.after(()=>client.close());
+function testHosts(title,run){
+ test('Node '+title,t=>run(t,node));
+ test('Rust '+title,t=>run(t,rust));
+}
+
+testHosts('official MCP client exercises stdio -> pairing HTTP -> WebSocket -> typed tool result',async(t,host)=>{
+ const transport=new StdioClientTransport({...host,stderr:'pipe'});const client=new Client({name:'dex-bridge-test',version:'1.0.0'});t.after(()=>client.close());
  await client.connect(transport);
  const listed=await client.listTools();assert.ok(listed.tools.some(t=>t.name==='dex_create_pairing'));assert.ok(listed.tools.some(t=>t.name==='dex_set_properties'));assert.equal(listed.tools.length,365);assert.ok(listed.tools.some(t=>t.name==='dex_find_references'));assert.ok(listed.tools.some(t=>t.name==='dex_watch_instance'));assert.ok(listed.tools.some(t=>t.name==='dex_export_capture'));assert.ok(listed.tools.some(t=>t.name==='dex_capture_system'));
  const listedNames=new Set(listed.tools.map(tool=>tool.name));
@@ -155,9 +159,8 @@ test('official MCP client exercises stdio -> pairing HTTP -> WebSocket -> typed 
  assert.equal(peer.commands.length,3);
 });
 
-test('Dex MCP advertises every command and records blocked and completed calls without leaking credentials',async t=>{
- const entry=fileURLToPath(new URL('../dist/dex-mcp.mjs',import.meta.url));
- const transport=new StdioClientTransport({command:process.execPath,args:[entry],stderr:'pipe'});
+testHosts('Dex MCP advertises every command and records blocked and completed calls without leaking credentials',async(t,host)=>{
+ const transport=new StdioClientTransport({...host,stderr:'pipe'});
  const client=new Client({name:'dex-policy-test',version:'1.0.0'});
  t.after(()=>client.close());
  await client.connect(transport);
@@ -228,8 +231,8 @@ test('policy updates cancel queued commands and preserve per-session settings ac
  otherPeer.socket.terminate();
 });
 
-test('stdio EOF exits promptly without an orphan broker',async()=>{
- const entry=fileURLToPath(new URL('../dist/dex-mcp.mjs',import.meta.url));const child=spawn(process.execPath,[entry],{stdio:['pipe','pipe','pipe'],windowsHide:true});
+testHosts('stdio EOF exits promptly without an orphan broker',async(t,host)=>{
+ const child=spawn(host.command,host.args,{stdio:['pipe','pipe','pipe'],windowsHide:true});
  let stderr='';child.stderr.on('data',d=>stderr+=d);await new Promise((resolve,reject)=>{const end=Date.now()+5000;const poll=()=>{if(stderr.includes('Ready.'))resolve();else if(Date.now()>end)reject(Error('Bridge did not start'));else setTimeout(poll,10);};poll();});
  child.stdin.end();const exit=await Promise.race([once(child,'exit'),new Promise((_,reject)=>setTimeout(()=>{child.kill();reject(Error('Broker survived stdin EOF'));},3000).unref())]);assert.equal(exit[0],0);
 });

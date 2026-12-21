@@ -1,13 +1,16 @@
 {
   "name": "dex-plus-local-mcp",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node scripts/generate-tool-catalog.mjs --check && node scripts/build.mjs && node --test tests/*.test.mjs",
+    "test": "node scripts/generate-tool-catalog.mjs --check && node scripts/build-native.mjs --test && node --test tests/*.test.mjs",
     "catalog": "node scripts/generate-tool-catalog.mjs",
-    "build": "node scripts/build.mjs",
-    "start": "node src/stdio.mjs"
+    "build": "node scripts/build-native.mjs",
+    "build:node": "node scripts/build.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
+    "start": "node scripts/start.mjs",
+    "start:node": "node src/stdio.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
