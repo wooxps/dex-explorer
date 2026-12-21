@@ -67,6 +67,30 @@ Save the config, then restart your MCP client or reload its servers. Dex tools s
 
 If several Roblox sessions are paired, use `dex_list_sessions` to choose one before running commands.
 
+## Keeping a long session manageable
+
+Ask your client to **use normal response mode for this Dex session**. The four tools below take the paired `sessionId` and require Inspect.
+
+### Shorter replies
+
+`dex_set_response_mode` sets `detail` for the current connection. The default is `full`. Choose `normal` for an 8 KiB preview or `compact` for 2 KiB. Supported JSON reads include a `resultId` in these modes. A shortened reply reports its original size and what was omitted. The settings apply to Dex results. Your MCP client manages the chat history.
+
+`dex_read_result` reads a retained reply without sending the command again. Use the `resultId` or a completed native Inspect command's `commandId`.
+
+- For the complete retained payload, request `detail` of `full`. This cannot recover data the original tool omitted.
+- To read a portion, set `path` to a JSON Pointer such as `/rows`, choose `fields` such as `["name", "className"]`, and set `limit`. Pass `page.nextOffset` as the next `offset` until it is null. Pages count array items, object fields or text characters.
+- To see what changed, pass the older result ID as `since` and the newer one as `resultId`. Both observations must use the same tool and inputs. Changes are reported by key or array index at the selected path.
+
+The broker keeps the last 32 command outcomes. Supported imported reads have a separate 16-result cache in preview modes. Reconnecting clears access to prior result IDs and resets the mode to `full`.
+
+### Picking up where you left off
+
+`dex_resume_session` returns recent activity and any saved checkpoint. Dex groups consecutive calls with matching inputs and outcomes, keeping the latest counts, errors and available result IDs. The summary keeps up to 32 groups and reports how many calls are outside the requested window. The detailed session log keeps 64 calls.
+
+Ask your client to **save a Dex checkpoint with the goal, verified findings, assumptions, finished work and next steps**. Use `dex_session_checkpoint` with `operation` set to `save`, an `objective` and optional lists named `verified`, `assumptions`, `completed` and `remaining`. Each save replaces the previous notes for the paired Roblox user and place under `~/.dex-explorer/checkpoints/`. Keep credentials out of notes. Use `clear` to delete the checkpoint.
+
+After pairing again, ask your client to **resume this Dex session**. When `needsRevalidation` is true, verify the saved findings and get fresh object IDs before acting. Only explicitly saved notes carry over between connections.
+
 ## Permissions and activity
 
 | Permission | Access | Default |

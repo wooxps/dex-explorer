@@ -1,9 +1,9 @@
 import {randomUUID} from 'node:crypto';
 
-const sensitiveKey=/token|password|credential|secret|authorization|^(api|access|pairing)?key$|pairingcode/i;
+export const sensitiveKey=/token|password|credential|secret|authorization|^(api|access|pairing)?key$|pairingcode/i;
 const secretText=/(?:\d{4,5}\.)?dx(?:pair|wt|p|b|a)_[\w-]{16,}|\bBearer\s+[\w.+=/-]{16,}/gi;
 
-function cleanText(value,limit){
+export function cleanText(value,limit){
  return value.slice(0,limit+256).replace(secretText,'[redacted]').slice(0,limit).toWellFormed();
 }
 
@@ -40,19 +40,21 @@ export function createToolActivity(broker){
   const targets=broker.policyTargets(owner?{sessionId:owner}:args);
   const session=targets.length===1&&targets[0].toolControls?targets[0]:undefined;
   const socket=session?.socket;
+  const privateNotes=name==='dex_session_checkpoint'||name==='dex_resume_session';
+  const request=()=>activityPreview(privateNotes?{operation:args.operation}:args);
   const id=socket&&randomUUID(),time=Date.now();
   const emit=(state,details)=>{
    if(socket&&session.socket===socket)broker.send(socket,{type:'tool_activity',id,name,state,time,...details});
   };
   try{
    broker.assertToolEnabled(name,targets);
-   if(socket)emit('running',{request:activityPreview(args)});
+   if(socket)emit('running',{request:request()});
    const response=await invoke();
    if(socket){
     const data=response.structuredContent;
     const problem=data?.error??(response.isError?data?.result?.error:undefined);
     emit(response.isError?'failed':'completed',{
-     duration:Date.now()-time,result:activityPreview(data),
+     duration:Date.now()-time,result:activityPreview(privateNotes?{saved:data?.saved,cleared:data?.cleared}:data),
      error:typeof problem==='string'?cleanText(problem,350):typeof problem?.message==='string'?cleanText(problem.message,350):undefined,
      commandId:data?.commandId,
     });
@@ -60,7 +62,7 @@ export function createToolActivity(broker){
    return response;
   }catch(error){
    if(socket)emit(['command_disabled','bridge_paused'].includes(error.code)?'blocked':'failed',{
-    duration:Date.now()-time,request:activityPreview(args),
+    duration:Date.now()-time,request:request(),
     error:cleanText(String(error.message||'Command failed'),350),
    });
    throw error;

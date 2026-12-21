@@ -120,9 +120,10 @@ test('official MCP client exercises stdio -> pairing HTTP -> WebSocket -> typed 
  const entry=fileURLToPath(new URL('../dist/dex-mcp.mjs',import.meta.url));
  const transport=new StdioClientTransport({command:process.execPath,args:[entry],stderr:'pipe'});const client=new Client({name:'dex-bridge-test',version:'1.0.0'});t.after(()=>client.close());
  await client.connect(transport);
- const listed=await client.listTools();assert.ok(listed.tools.some(t=>t.name==='dex_create_pairing'));assert.ok(listed.tools.some(t=>t.name==='dex_set_properties'));assert.equal(listed.tools.length,361);assert.ok(listed.tools.some(t=>t.name==='dex_find_references'));assert.ok(listed.tools.some(t=>t.name==='dex_watch_instance'));assert.ok(listed.tools.some(t=>t.name==='dex_export_capture'));assert.ok(listed.tools.some(t=>t.name==='dex_capture_system'));
+ const listed=await client.listTools();assert.ok(listed.tools.some(t=>t.name==='dex_create_pairing'));assert.ok(listed.tools.some(t=>t.name==='dex_set_properties'));assert.equal(listed.tools.length,365);assert.ok(listed.tools.some(t=>t.name==='dex_find_references'));assert.ok(listed.tools.some(t=>t.name==='dex_watch_instance'));assert.ok(listed.tools.some(t=>t.name==='dex_export_capture'));assert.ok(listed.tools.some(t=>t.name==='dex_capture_system'));
  const listedNames=new Set(listed.tools.map(tool=>tool.name));
- assert.equal(listedNames.size,361);
+ assert.equal(listedNames.size,365);
+ for(const name of ['dex_set_response_mode','dex_read_result','dex_session_checkpoint','dex_resume_session'])assert.ok(listedNames.has(name),name);
  for(const name of ['dex_script','dex_script_fanout','dex_playbook_run','dex_session_replay','dex_semantic_search_scripts','dex_smart_task','dex_teach_mode','dex_assert_state'])assert.ok(listedNames.has(name),name);
  for(const name of ['dex_ensure_remote_spy','dex_remote_spy','dex_configure_remote_spy','dex_block_remote','dex_ignore_remote','dex_get_remote_spy_logs','dex_clear_remote_spy_logs'])assert.ok(!listedNames.has(name),name);
  const logTool=listed.tools.find(t=>t.name==='dex_get_logs'),clearTool=listed.tools.find(t=>t.name==='dex_clear_logs');
@@ -141,6 +142,8 @@ test('official MCP client exercises stdio -> pairing HTTP -> WebSocket -> typed 
  });t.after(()=>peer.socket.terminate());
  const result=await client.callTool({name:'dex_get_selection',arguments:{sessionId:session.sessionId}});
  assert.equal(result.isError,undefined);assert.deepEqual(result.structuredContent.result.values,[false,{type:'nil'},0]);
+ const original=await client.callTool({name:'dex_read_result',arguments:{sessionId:session.sessionId,resultId:result.structuredContent.commandId,detail:'full'}});
+ assert.deepEqual(original.structuredContent.result,result.structuredContent.result);
  const failed=await client.callTool({name:'dex_get_instance',arguments:{sessionId:session.sessionId,instanceId:'stale'}});
  assert.equal(failed.isError,true);
  assert.equal(failed.structuredContent.state,'failed');

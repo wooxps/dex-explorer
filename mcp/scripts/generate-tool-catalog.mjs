@@ -17,7 +17,7 @@ const source=[
  ...rows,
  '}',
  '',
- 'return { InitDeps = function() end, InitAfterMain = function() end, Main = function() return commands end }',
+ 'return { Main = function() return commands end }',
  '',
 ].join('\n');
 const file=new URL('../../src/Apps/AIBridge/Services/BridgeCommandCatalog.lua',import.meta.url);

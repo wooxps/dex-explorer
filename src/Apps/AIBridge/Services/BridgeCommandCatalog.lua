@@ -1525,6 +1525,12 @@ local commands = {
 		description = "Evaluate a single Luau expression and report exactly what lives at that slot — without mutating anything.",
 	},
 	{
+		name = "dex_read_result",
+		category = "Context",
+		grant = "inspect",
+		description = "Read an earlier result without rerunning anything.",
+	},
+	{
 		name = "dex_read_script",
 		category = "Dex",
 		grant = "inspect",
@@ -1589,6 +1595,12 @@ local commands = {
 		category = "Metatables & Closures",
 		grant = "execute",
 		description = "WRITES LIVE GAME STATE.",
+	},
+	{
+		name = "dex_resume_session",
+		category = "Context",
+		grant = "inspect",
+		description = "Read the current compact activity summary and saved notes.",
 	},
 	{
 		name = "dex_reveal_instance",
@@ -1747,6 +1759,12 @@ local commands = {
 		description = "WRITES LIVE GAME STATE — transmits a raw packet.",
 	},
 	{
+		name = "dex_session_checkpoint",
+		category = "Context",
+		grant = "inspect",
+		description = "Save or clear a local handoff for the paired user and place.",
+	},
+	{
 		name = "dex_session_replay",
 		category = "Diagnostics",
 		grant = "execute",
@@ -1841,6 +1859,12 @@ local commands = {
 		category = "Metatables & Closures",
 		grant = "execute",
 		description = "WRITES LIVE GAME STATE.",
+	},
+	{
+		name = "dex_set_response_mode",
+		category = "Context",
+		grant = "inspect",
+		description = "Choose full (default), normal (8 KiB previews) or compact (2 KiB previews) for this connection.",
 	},
 	{
 		name = "dex_set_selection",

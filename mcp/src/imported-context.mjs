@@ -4,6 +4,7 @@ import {promisify} from 'node:util';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {BridgeError,validateJson} from './protocol.mjs';
+import {createSessionHistory} from './session-context.mjs';
 import {FsSavedScriptsStore,InMemorySemanticIndex,HttpEmbeddingsProvider} from '../third-party/executor-mcp/tools.mjs';
 
 const digest=key=>createHash('sha256').update(key).digest('hex');
@@ -68,7 +69,7 @@ end})
 export function createImportedContext(broker,catalog,inventory,run,options={}){
  const aliases=new Map(inventory.tools.filter(item=>item.dex).map(item=>[item.upstream,item.dex]));
  const resolveName=name=>aliases.get(name)||('dex_'+String(name).replaceAll('-','_').replace(/^dex_/,''));
- const traces=new Map(),tickets=new Map();
+ const history=createSessionHistory(broker,catalog),tickets=new Map();
  const playbooks=options.playbooks||new FsSavedScriptsStore(join(homedir(),'.dex-explorer','playbooks'));
  const semantic=options.semantic||new InMemorySemanticIndex({embeddings:new HttpEmbeddingsProvider({embeddingsUrl:null,embeddingsModel:'local-hash'})});
  let selection={};
@@ -102,41 +103,15 @@ export function createImportedContext(broker,catalog,inventory,run,options={}){
  }));
  const lookup=name=>directory().find(tool=>tool.name===resolveName(name));
  const tools={list:directory,find:lookup};
- const sessionLogger={
-  async read(id,{from=0,to=Infinity}={}){
-   return (traces.get(id)?.records||[]).filter(record=>record.seq>=from&&record.seq<=to);
-  },
- };
- const keep=(value,max)=>{
-  const json=JSON.stringify(value);
-  return json&&Buffer.byteLength(json)<=max?JSON.parse(json):{truncated:true};
- };
- const redact=value=>{
-  if(Array.isArray(value))return value.map(redact);
-  if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([key,item])=>[
-   key,/token|password|credential|secret|authorization|^key$/i.test(key)?'[redacted]':redact(item),
-  ]));
-  return value;
- };
- function trace(name,args,result,started,error){
-  const id=args?.sessionId||broker.defaultSessionId||resolveClient().client?.id;
-  if(!id||internal.has(name)||name==='dex_session_show')return;
-  if(!traces.has(id)){
-   if(traces.size>=16)traces.delete(traces.keys().next().value);
-   traces.set(id,{seq:0,records:[]});
-  }
-  const log=traces.get(id);
-  const input=keep(redact(args),8192);
-  delete input.sessionId;
-  delete input.commandId;
-  const failure=error||result?.error||result?.state&&result.state!=='completed'&&{message:'Command failed'};
-  log.records.push({seq:++log.seq,at:Date.now(),tool:name,input,elapsedMs:Date.now()-started,clientId:id,sessionId:id,
-   ...(failure?{error:{message:String(failure.message||failure).slice(0,800)}}:{result:keep(redact(result),8192)})});
-  if(log.records.length>64)log.records.shift();
+ const sessionLogger={async read(id,range){return history.read(id,range);}};
+ function trace(name,args,result,started,error,resultId){
+  const id=args?.targetSessionId||args?.sessionId||broker.defaultSessionId||resolveClient().client?.id;
+  if(!id||internal.has(name)||name==='dex_session_show'||name==='dex_agent_context'||catalog.get(name)?.category==='Context')return;
+  history.record(id,name,args,result,started,error,resultId);
  }
  async function invoke(name,args,target,signal,allowMutations=false,script=false){
   const actual=resolveName(name),tool=catalog.get(actual);
-  if(!tool||internal.has(actual)||actual==='dex_teach_mode'&&script)throw denied('This tool cannot be called from another Dex tool');
+  if(!tool||tool.category==='Context'||internal.has(actual)||actual==='dex_teach_mode'&&script)throw denied('This tool cannot be called from another Dex tool');
   if((tool.mutatesState??tool.grant!=='inspect')&&!allowMutations)throw denied('This workflow does not allow mutations');
   if(script&&!target)throw denied('Script callback has no paired client');
   if(broker.assertToolEnabled)broker.assertToolEnabled(actual,target?[broker.resolve(target)]:broker.policyTargets());
@@ -228,5 +203,5 @@ export function createImportedContext(broker,catalog,inventory,run,options={}){
     }},
   };
  }
- return {context,trace,close(){tickets.clear();broker.scriptCall=undefined;broker.resolveDefaultSession=undefined;broker.defaultSessionId=undefined;}};
+ return {context,trace,history,close(){history.clear();tickets.clear();broker.scriptCall=undefined;broker.resolveDefaultSession=undefined;broker.defaultSessionId=undefined;}};
 }
