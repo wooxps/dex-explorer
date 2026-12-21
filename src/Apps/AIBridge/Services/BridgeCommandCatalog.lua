@@ -489,7 +489,7 @@ local commands = {
 		name = "dex_find_instances",
 		category = "Dex",
 		grant = "inspect",
-		description = "Search client-visible instance names/classes without changing Explorer search.",
+		description = "Search Explorer without changing its filter using name or className for the first page and cursor for later pages.",
 	},
 	{
 		name = "dex_find_instances_with_connections",
@@ -935,7 +935,7 @@ local commands = {
 		name = "dex_get_properties",
 		category = "Dex",
 		grant = "inspect",
-		description = "Read properties with typed Roblox values and per-property errors.",
+		description = "Read typed properties for one instance by instanceId and report per-property errors.",
 	},
 	{
 		name = "dex_get_recording",
@@ -1007,7 +1007,7 @@ local commands = {
 		name = "dex_get_selection",
 		category = "Dex",
 		grant = "inspect",
-		description = "Read the actual Explorer selection.",
+		description = "Get the instances currently selected in Explorer and their IDs.",
 	},
 	{
 		name = "dex_get_semantic_index_stats",
@@ -1068,7 +1068,7 @@ local commands = {
 		name = "dex_get_tree",
 		category = "Dex",
 		grant = "inspect",
-		description = "Read a bounded hierarchy page; instance IDs survive rename and reparent.",
+		description = "List children of an instance and page through the Explorer hierarchy.",
 	},
 	{
 		name = "dex_get_ui_at_point",
@@ -1352,7 +1352,7 @@ local commands = {
 		name = "dex_list_tools",
 		category = "Dex",
 		grant = "inspect",
-		description = "Browse Dex commands by category or keyword, with pagination.",
+		description = "Browse the Dex tool catalog by keyword or category with pagination.",
 	},
 	{
 		name = "dex_list_watches",
@@ -1762,7 +1762,7 @@ local commands = {
 		name = "dex_session_checkpoint",
 		category = "Context",
 		grant = "inspect",
-		description = "Save or clear a local handoff for the paired user and place.",
+		description = "Save a handoff with a required objective or clear the saved notes for the paired user and place.",
 	},
 	{
 		name = "dex_session_replay",
@@ -1948,7 +1948,7 @@ local commands = {
 		name = "dex_suggest_tools",
 		category = "Dex",
 		grant = "inspect",
-		description = "Find Dex tools by keyword, prioritizing matching command names.",
+		description = "Find the best Dex tools for a task in plain language or by command name.",
 	},
 	{
 		name = "dex_summarize_hidden_surfaces",

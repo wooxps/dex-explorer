@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "2ea93bb53a534ebd15a3",
+  "release": "178d7c092c12f6ba1857",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -263,9 +263,9 @@
       "sha256": "3b424653e3f021527cabd698b3eed9965ec3b14ea79cf89f04e0d9f0a3ff1796"
     },
     "src/Apps/AIBridge/Services/BridgeCommandCatalog.lua": {
-      "bytes": 69647,
-      "checksum": 2475944824,
-      "sha256": "b8848f52dda4ae2d96defa9e475f000710d992ea770bedc54b92746584ee159a"
+      "bytes": 69779,
+      "checksum": 2386827849,
+      "sha256": "cc7e44507796ea767aab6127176d0c09b95d2c82b04e3c49f5debd9d143b4a70"
     },
     "src/Apps/AIBridge/Services/BridgeCommandRouter.lua": {
       "bytes": 32431,

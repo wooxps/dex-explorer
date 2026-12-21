@@ -67,6 +67,16 @@ Save the config, then restart your MCP client or reload its servers. Dex tools s
 
 If several Roblox sessions are paired, use `dex_list_sessions` to choose one before running commands.
 
+## Finding a tool
+
+When the right command is unclear, ask the client to call `dex_suggest_tools` with a short task in `search`, such as “show properties of the selected object”. Suggestions for common tasks include a brief description and the names of required and optional inputs. Optional session and command IDs are left out of those hints.
+
+- Pass `sessionId` to narrow suggestions to the paired session's grants, enabled tools and advertised commands. The filter updates when these change.
+- Use `dex_tool_schema` for the exact input types and constraints of one command. For common tools, `getSelection`, `get-selection` and `dex_get_selection` all resolve to the same command.
+- Use `dex_list_tools` for a paginated keyword search or the full catalog. Both search tools accept `category`, `sessionId` and `limit`.
+
+Discovery runs locally and never executes a suggested command. Your MCP client's own tool search may rank tools differently.
+
 ## Keeping a long session manageable
 
 Each connection starts in `normal` mode. The four tools below take the paired `sessionId` and require Inspect.
