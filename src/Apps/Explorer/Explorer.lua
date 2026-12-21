@@ -844,7 +844,7 @@ local function CreateModule(): any
 				return siblingSort.Compare(a, b, names, true)
 			end
 			if #items >= 16 and #items <= 512 then
-				siblingSort.SortNamed(items, names, less, siblingSort.ColdName)
+				siblingSort.SortNamed(items, names, less, siblingSort.ColdName, check)
 				check()
 				return remember(items)
 			end
@@ -5225,7 +5225,7 @@ return search]==]
 				local context = characterSearch.Context
 				context.Estimate = Explorer.InitialObjectCount
 				local ok, view = pcall(function()
-					if not layout and visited and #terms[1] > 1 then
+					if not layout and visited then
 						scan.BranchesOnly = true
 						local selective = Apps.SearchResults.TrySelectiveCold(roots, terms, context, checkpoint, visited)
 						if selective then return selective end

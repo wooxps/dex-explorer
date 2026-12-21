@@ -963,6 +963,47 @@ do
 end
 
 do
+	local roots = { {} }
+	local group = add(roots[1], "Group")
+	local context = {
+		Name = function(node) return node.Obj.Name end, Children = function(node) return node end,
+		VisibleOnly = true, Visible = function() return true end,
+		OrderMatches = function(_, kept) return kept end,
+	}
+	for i = 1, 521 do add(group, "Object" .. i) end
+	group[3].Obj.Name, group[4].Obj.Name = "Nee", "dle"
+	group[127].Obj.Name, group[128].Obj.Name = "Needle_日本", "NEEDLE"
+	group[129].Obj.Name, group[130].Obj.Name = "", "Nee\0dle"
+	group[257].Obj.Name, group[257].Del = "Needle", true
+	local nested = add(group[260], "Needle_日本")
+	group[521].Obj.Name = "Needle"
+	local function check() end
+	for _, case in {
+		{ { "needle" }, { group[127], group[128], nested, group[521] } },
+		{ { "日本", "needle" }, { group[127], nested } },
+		{ { "nee\0dle" }, { group[130] } },
+		{ { "object1object2" }, {} },
+	} do
+		local terms, expected = case[1], case[2]
+		local selective = assert(Apps.SearchResults.TrySelectiveCold(roots, terms, context, check, {}))
+		local full = Apps.SearchResults.CreateCold(roots, terms, context, check, nil, {})
+		assert(#selective.MatchList == #expected and #full.MatchList == #expected)
+		for i, node in expected do assert(selective.MatchList[i] == node and full.MatchList[i] == node) end
+		assert(#selective.Rows == #full.Rows and selective.Width == full.Width and selective.Depth == full.Depth)
+		for i = 1, #full.Rows do assert(selective.Rows[i] == full.Rows[i]) end
+	end
+	local reads, cancelled = 0, {}
+	context.PeekName = function(node)
+		reads += 1
+		return node.Obj.Name
+	end
+	local ok, err = pcall(Apps.SearchResults.TrySelectiveCold, roots, { "absent" }, context, function()
+		error(cancelled, 0)
+	end, {})
+	assert(not ok and err == cancelled and reads == 128, "a cold probe yields after one block")
+end
+
+do
 	local root, nilRoot = {}, { Obj = { Name = "abc" } }
 	local branch = add(root, "Branch")
 	for i = 1, 3073 do

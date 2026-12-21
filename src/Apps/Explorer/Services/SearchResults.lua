@@ -342,6 +342,32 @@ local function Create(Bits: SearchBits)
 		)
 	end
 
+	local function longestTerm(terms: { string }): string
+		local needle = terms[1]
+		for i = 2, #terms do
+			if #terms[i] > #needle then needle = terms[i] end
+		end
+		return needle
+	end
+
+	local function findNameRows(text: string, needle: string, names: { string }, first: number, last: number, rows: { number })
+		table.clear(rows)
+		local at = string.find(text, needle, 1, true)
+		local row, start = first, 1
+		while at do
+			local finish = start + #names[row] - 1
+			while at > finish and row < last do
+				start = finish + 2
+				row += 1
+				finish = start + #names[row] - 1
+			end
+			if at >= start and at + #needle - 1 <= finish then
+				rows[#rows + 1] = row
+			end
+			at = string.find(text, needle, if at < start then start else finish + 2, true)
+		end
+	end
+
 	local function scanNameBlocks(layout, terms, checkpoint, matchesName)
 		local names, nodes = layout.Names, layout.Nodes
 		local sampledHits = 0
@@ -352,14 +378,11 @@ local function Create(Bits: SearchBits)
 				if sampledHits == 4 then return nil end
 			end
 		end
-		local needle = terms[1]
-		for i = 2, #terms do
-			if #terms[i] > #needle then needle = terms[i] end
-		end
+		local needle = longestTerm(terms)
 		local blocks = layout.NameBlocks or {}
 		layout.NameBlocks = blocks
 		if #needle == 0 then return nil end
-		local candidates = {}
+		local candidates, rows = {}, {}
 		local limit = math.max(32, #nodes // 32)
 		for first = 1, #nodes, 128 do
 			local last = math.min(first + 127, #nodes)
@@ -369,23 +392,11 @@ local function Create(Bits: SearchBits)
 				text = string.lower(table.concat(names, "\0", first, last))
 				blocks[block] = text
 			end
-			local at = string.find(text, needle, 1, true)
-			if at then
-				local row, start = first, 1
-				while at do
-					local finish = start + #names[row] - 1
-					while at > finish and row < last do
-						start = finish + 2
-						row += 1
-						finish = start + #names[row] - 1
-					end
-					if at >= start and at + #needle - 1 <= finish then
-						if nodes[row] ~= layout.NilRoot and (#terms == 1 or matchesName(names[row])) then
-							candidates[#candidates + 1] = row
-							if #candidates > limit then return nil end
-						end
-					end
-					at = string.find(text, needle, if at < start then start else finish + 2, true)
+			findNameRows(text, needle, names, first, last, rows)
+			for _, row in rows do
+				if nodes[row] ~= layout.NilRoot and (#terms == 1 or matchesName(names[row])) then
+					candidates[#candidates + 1] = row
+					if #candidates > limit then return nil end
 				end
 			end
 			if block % 4 == 0 then checkpoint() end
@@ -832,8 +843,13 @@ local function Create(Bits: SearchBits)
 		local children, visibility = {}, {}
 		local readName = context.PeekName or context.Name
 		local scanned, retained = 0, 0
+		local limit = 4096
+		local density = math.max(1 / 8, 2 * limit / math.max(1, context.Estimate or 0))
+		local nextCheck = 128
 		local broad = false
 		local first = terms[1]
+		local needle = longestTerm(terms)
+		local names, rows = table.create(128), {}
 		local lastName, lastHit
 		local function matches(name)
 			if name == lastName then return lastHit end
@@ -854,29 +870,60 @@ local function Create(Bits: SearchBits)
 			if visited then visited[parent] = true end
 			local kept
 			local items = table.move(parent, 1, #parent, 1, table.create(#parent))
-			for _, node in ipairs(items) do
+			local checkVisibility = parent == roots[1] and context.VisibleOnly
+			local batch = not checkVisibility and #needle > 0 and #items >= 16
+			local i = 0
+			while i < #items do
+				if scanned >= nextCheck then
+					nextCheck += 128
+					checkpoint()
+				end
+				i += 1
+				local node = items[i]
 				if node.Del or node.Parent ~= parent then continue end
-				if parent == roots[1] and context.VisibleOnly then
+				if checkVisibility then
 					local shown = context.Visible(node)
 					visibility[node] = shown
 					if not shown then continue end
 				end
-				scanned += 1
-				if scanned % 128 == 0 then checkpoint() end
-				if visited and #node > 0 then visited[node] = true end
-				local hit = matches(readName(node))
-				if #node > 0 then
-					scan(node)
-					if broad then return end
-				end
-				if hit or children[node] then
-					kept = kept or {}
-					kept[#kept + 1] = node
-					retained += 1
-					if retained > 4096 or (scanned <= 1024 and retained >= 64 and retained * 4 > scanned) then
-						broad = true
-						return
+				if batch and #node == 0 and i + 15 <= #items and #items[i + 1] == 0 then
+					local count = 1
+					names[1] = readName(node)
+					for at = i + 1, math.min(i + nextCheck - scanned - 1, #items) do
+						local leaf = items[at]
+						if #leaf > 0 or leaf.Del or leaf.Parent ~= parent then break end
+						count += 1
+						names[count] = readName(leaf)
 					end
+					local text = string.lower(table.concat(names, "\0", 1, count))
+					findNameRows(text, needle, names, 1, count, rows)
+					for _, row in rows do
+						if #terms == 1 or matches(names[row]) then
+							kept = kept or {}
+							kept[#kept + 1] = items[i + row - 1]
+							retained += 1
+						end
+					end
+					scanned += count
+					i += count - 1
+				else
+					scanned += 1
+					if visited and #node > 0 then visited[node] = true end
+					local hit = matches(readName(node))
+					if #node > 0 then
+						scan(node)
+						if broad then return end
+					end
+					if hit or children[node] then
+						kept = kept or {}
+						kept[#kept + 1] = node
+						retained += 1
+					end
+				end
+				if retained > limit or (scanned <= 1024 and retained >= 64 and (#needle == 1 or retained * 4 > scanned))
+					or (scanned >= 1024 and scanned <= 2048 and retained > scanned * density) then
+					broad = true
+					return
 				end
 			end
 			children[parent] = kept
@@ -956,9 +1003,40 @@ local function Create(Bits: SearchBits)
 			end
 		end
 		local nodeCount = #nodes
+		local function includeRow(position: number, hit: boolean)
+			local node, name, depth = nodes[position], names[position], depths[position]
+			if not visited then positions[node] = position end
+			local word = (position - 1) // 32
+			local rowBit = bit32.lshift(1, (position - 1) % 32)
+			local words = if hit then matchWords else contextWords
+			words[word] = bit32.bor(words[word] or 0, rowBit)
+			if parents[position] == 0 then top[#top + 1] = position end
+			if depth > maxDepth then maxDepth = depth end
+			local nameWidth = node.NameWidth or math.min(100, #name) * 14
+			if nameWidth > width then width = nameWidth end
+		end
+		local batchRows = {}
+		local function matchLeaves(first: number, last: number): boolean
+			if last - first < 8 then
+				local found = false
+				for at = first, last do
+					if matchesName(names[at]) then
+						includeRow(at, true)
+						found = true
+					end
+				end
+				return found
+			end
+			local text = string.lower(table.concat(names, "\0", first, last))
+			findNameRows(text, firstTerm, names, first, last, batchRows)
+			for _, row in batchRows do includeRow(row, true) end
+			return #batchRows > 0
+		end
 		local function visitChildren(owner, children, parent, depth)
 			local prefix = owner and #children > 512 and context.SharedPrefix and context.SharedPrefix(owner, children)
 			local allHit = prefix and matchesName(prefix)
+			local batch = owner ~= nil and not allHit and termCount == 1 and #firstTerm > 1 and #children >= 16
+			local pending
 			local hasMatches = false
 			for _, node in ipairs(children) do
 				if owner == roots[1] and rootVisibility then
@@ -974,22 +1052,29 @@ local function Create(Bits: SearchBits)
 				local name = readName(node)
 				nodes[position], names[position] = node, name
 				depths[position], parents[position] = depth, parent
+				if batch then
+					if #node == 0 then
+						ends[position] = position
+						pending = pending or position
+						if position - pending == 127 then
+							hasMatches = matchLeaves(pending, position) or hasMatches
+							pending = nil
+						end
+						continue
+					elseif pending then
+						hasMatches = matchLeaves(pending, position - 1) or hasMatches
+						pending = nil
+					end
+				end
 				local hit = allHit or (owner ~= nil and coldMatch(name))
 				local childMatch = #node > 0 and visitChildren(node, snapshotChildren(node, readChildren, checkpoint), position, depth + 1)
 				ends[position] = nodeCount
 				if hit or childMatch then
 					hasMatches = true
-					if not visited then positions[node] = position end
-					local word = (position - 1) // 32
-					local rowBit = bit32.lshift(1, (position - 1) % 32)
-					local words = if hit then matchWords else contextWords
-					words[word] = bit32.bor(words[word] or 0, rowBit)
-					if parent == 0 then top[#top + 1] = position end
-					if depth > maxDepth then maxDepth = depth end
-					local nameWidth = node.NameWidth or math.min(100, #name) * 14
-					if nameWidth > width then width = nameWidth end
+					includeRow(position, hit)
 				end
 			end
+			if pending then hasMatches = matchLeaves(pending, nodeCount) or hasMatches end
 			return hasMatches
 		end
 		if layout then

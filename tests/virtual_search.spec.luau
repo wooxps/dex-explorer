@@ -143,6 +143,19 @@ do
 	for i, object in ipairs(mediumRows) do nodes[object].Id = i end
 	Explorer.SetHistoryOrder(mediumRows[32], nil)
 	checkMediumOrder()
+	local mixedParent = Instance.new("Folder", host)
+	local mixedOrder = {}
+	for i = 1, 96 do
+		local object = Instance.new(if i % 3 == 0 then "Part" else "Folder", mixedParent)
+		object.Name = "ColdMixed" .. (97 - i)
+		Explorer.SyncHistoryObject(object)
+		mixedOrder[i] = nodes[object]
+	end
+	table.sort(mixedOrder, Explorer.NodeSorter)
+	Explorer.SearchEngine.Snapshots.State = nil
+	assert(Explorer.DoSearch("ColdMixed") and #Explorer.MatchList == #mixedOrder)
+	for i, node in mixedOrder do assert(Explorer.MatchList[i] == node, "cold grouping changed class or name order") end
+	Explorer.ClearSearch()
 	local expected = {}
 	for i = 1200, 1, -1 do
 		local object = Instance.new("Folder", host)
@@ -311,6 +324,10 @@ do
 
 	assert(Explorer.DoSearch("q") and Explorer.Matches[nodes[match]], "first search before preparation must remain exact")
 	assert(indexedCalls == 0, "incomplete index must not be published")
+	local filtered = Explorer.SearchView.FilteredLayout
+	assert(filtered and Explorer.DoSearch("quer") and Explorer.SearchView.FilteredLayout == filtered)
+	assert(Explorer.Matches[nodes[match]] and not Explorer.Matches[nodes[replacement]])
+	assert(Explorer.DoSearch("moth") and Explorer.Matches[nodes[replacement]], "unrelated searches start from the full tree")
 	Explorer.ClearSearch()
 	for _ = 1, 6 do
 		flushTasks()

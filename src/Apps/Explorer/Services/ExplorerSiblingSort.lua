@@ -13,12 +13,12 @@ type SortState = {
 	Compare: (Node, Node, Names?, boolean?) -> boolean,
 	DefaultSorter: Comparator,
 	ColdName: (Node) -> string,
-	SortNamed: (Nodes, Names, Comparator, ((Node) -> string)?) -> (),
+	SortNamed: (Nodes, Names, Comparator, ((Node) -> string)?, Checkpoint?) -> (),
 	Sort: (Nodes, Comparator) -> (),
 	SortItems: (Nodes, Comparator, Checkpoint) -> Nodes,
 	AlreadyOrdered: (Nodes, Checkpoint) -> boolean,
 	SortNumbered: (Nodes, Checkpoint) -> boolean,
-	SortColdNames: (Nodes, Checkpoint, boolean?) -> (boolean, string?, string?),
+	SortColdNames: (Nodes, Checkpoint, boolean?, boolean?) -> (boolean, string?, string?),
 }
 
 ------------------------------ Module ------------------------------
@@ -109,7 +109,7 @@ local function Create(classes: Classes, explorerOrders: { [string]: number }): S
 		end
 		return name
 	end
-	local function SortNamed(children: Nodes, namesByNode: Names, sort: Comparator, readName: ((Node) -> string)?): ()
+	local function SortNamed(children: Nodes, namesByNode: Names, sort: Comparator, readName: ((Node) -> string)?, check: Checkpoint?): ()
 		local class
 		local names = table.create(#children)
 		local byName = {}
@@ -124,6 +124,7 @@ local function Create(classes: Classes, explorerOrders: { [string]: number }): S
 			end
 			local nodeClass = node.Class or node.Obj.ClassName
 			if class and nodeClass ~= class then
+				if check and state.SortColdNames(children, check, false, true) then return end
 				fallback = true
 				break
 			end
@@ -336,7 +337,7 @@ local function Create(classes: Classes, explorerOrders: { [string]: number }): S
 		return true
 	end
 
-	local function SortColdNames(items: Nodes, check: Checkpoint, sameOrder: boolean?): (boolean, string?, string?)
+	local function SortColdNames(items: Nodes, check: Checkpoint, sameOrder: boolean?, uniqueOnly: boolean?): (boolean, string?, string?)
 		local class = items[1].Class or items[1].Obj.ClassName
 		local names, byName = table.create(#items), {}
 		local duplicates = {}
@@ -368,7 +369,7 @@ local function Create(classes: Classes, explorerOrders: { [string]: number }): S
 				table.sort(orders)
 				for _, order in orders do
 					local group = groups[order]
-					if #group > 1 and not SortColdNames(group, check, true) then return false, nil, nil end
+					if #group > 1 and not SortColdNames(group, check, true, uniqueOnly) then return false, nil, nil end
 				end
 				local at = 1
 				for _, order in orders do
@@ -382,6 +383,7 @@ local function Create(classes: Classes, explorerOrders: { [string]: number }): S
 			local name = ColdName(node)
 			local previous = byName[name]
 			if previous then
+				if uniqueOnly then return false, nil, nil end
 				local group = duplicates[name]
 				if not group then
 					group = { previous }
