@@ -324,3 +324,83 @@ end))
 	env.loadstring = originalLoad
 	print("PASS: plugin action registration, guards, cleanup, captured print, warnings, errors, and source lines")
 end
+
+local function verifyPluginExtensions()
+	local originalLoad = env.loadstring
+	env.loadstring = loadstring
+	local id = "test.extensions"
+	local source = [[local plugin = ...
+local commands = plugin.Apps.TerminalCommands.new(function() end, function() end)
+local search = plugin.Apps.SearchQuery
+local removeCommand = plugin:RegisterCommand({
+	Name = "test-echo", Description = "Echo text", Arguments = "<message>",
+}, function(text) return text end)
+local removeFilter = plugin:RegisterSearchFilter({
+	Name = "exact_name", Values = { "Blue Box", "Ball", "Ball" },
+}, function(object, value) return object.Name == value end)
+assert(#commands.Suggest("/test-echo") == 0 and not search.Compile("exact_name:Ball"))
+assert(not pcall(plugin.RegisterCommand, plugin, { Name = "help" }, function() end))
+assert(not pcall(plugin.RegisterCommand, plugin, { Name = "test-echo" }, function() end))
+assert(not pcall(plugin.RegisterSearchFilter, plugin, { Name = "tag" }, function() end))
+assert(not pcall(plugin.RegisterSearchFilter, plugin, { Name = "exact_name" }, function() end))
+plugin:RegisterCommand({ Name = "test_remove" }, function()
+	removeFilter()
+	removeCommand()
+	removeCommand()
+	return false
+end)
+plugin:RegisterCommand({ Name = "test_fail" }, function() error("broken command") end)
+plugin:RegisterSearchFilter({ Name = "test-bad" }, function() error("broken filter") end)
+plugin:RegisterSearchFilter({ Name = "test-yield" }, function() coroutine.yield() end)
+]]
+	local function install(key, code)
+		local package = assert(runtime.Parse(encode(http, { schema = 1, id = key, name = "Tools", version = "1", source = code })))
+		assert(runtime.Install(package) and runtime.SetEnabled(key, true))
+	end
+	local commands = Apps.TerminalCommands.new(function() end, function() end)
+	local query = Apps.SearchQuery
+	install(id, source)
+	assert(not query.Compile("exact_name:Ball") and #commands.Suggest("/test-echo") == 0)
+	assert(runtime.Reload(id))
+	assert(commands.Run("/TEST-ECHO   Blue Box ") == "Blue Box")
+	assert(commands.Run("/help /test-echo") == "/test-echo <message>  Echo text")
+	assert(commands.Run("/help"):find("/test-echo", 1, true))
+	assert(commands.Suggest("/help test-e")[1].Insert == "/help test-echo")
+	assert(not pcall(commands.Run, "/test_remove extra"))
+	assert(query.Suggest("is:Part and exa").Choices[1] == "exact_name:")
+	assert(query.Suggest("exact_name:b").Choices[2] == '"Blue Box"')
+	assert(query.Suggest('exact_name:"bl').Choices[1] == '"Blue Box"')
+	assert(query.UsesFilter('is:Part AND EXACT_NAME : "Blue Box"', "exact_name"))
+	assert(not query.UsesFilter('name:"exact_name:Ball"', "exact_name"))
+	local part = Instance.new("Part")
+	part.Name = "Blue Box"
+	local matches = assert(query.Compile('is:Part and EXACT_NAME:"Blue Box"'))
+	assert(matches(part) and not matches({ Name = part.Name, IsA = function() return true end }))
+	part.Name = "Blue box"
+	assert(not matches(part))
+	part.Name = "Blue Box"
+	local bad = assert(query.Compile("test-bad:x"))
+	local yielding = assert(query.Compile("test-yield:x"))
+	assert(not bad(part) and not bad(part) and not yielding(part) and not yielding(part))
+	assert(not pcall(commands.Run, "/test_fail") and #runtime.GetOutput(id) == 3)
+	assert(matches(part) and commands.Run("/test_remove") == "false")
+	assert(not matches(part) and not query.Compile("exact_name:Ball") and not query.Suggest("exact_name:"))
+	assert(not pcall(commands.Run, "/test-echo test"))
+	assert(runtime.Reload(id))
+	local previous = assert(query.Compile('exact_name:"Blue Box"'))
+	assert(previous(part) and runtime.Reload(id) and not previous(part))
+	assert(#commands.Suggest("/test-echo") == 1)
+	install("test.conflict", [[local plugin = ...
+plugin:RegisterCommand({Name = "temporary"}, function() end)
+plugin:RegisterSearchFilter({Name = "temporary"}, function() return true end)
+plugin:RegisterCommand({Name = "test-echo"}, function() end)]])
+	assert(not runtime.Reload("test.conflict"))
+	assert(not query.Compile("temporary:test") and #commands.Suggest("/temporary") == 0)
+	assert(runtime.Remove("test.conflict") and commands.Run("/test-echo OK") == "OK")
+	assert(runtime.SetEnabled(id, false) and #commands.Suggest("/test-echo") == 0)
+	assert(not query.Compile("exact_name:Ball") and runtime.SetEnabled(id, true) and runtime.Reload(id))
+	assert(runtime.Remove(id) and #query.FilterNames("") == 0 and not pcall(commands.Run, "/test-echo"))
+	part:Destroy()
+	env.loadstring = originalLoad
+	print("PASS: plugin search filters and Terminal commands share startup, validation, errors and cleanup")
+end

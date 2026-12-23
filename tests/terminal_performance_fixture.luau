@@ -234,7 +234,7 @@ end
 function menu:Destroy()
 	self.destroyed = true
 end
-local apps = { PluginRuntime = { OutputChanged = signal() }, ContextMenu = {
+local apps = { PluginRuntime = { OutputChanged = signal(), ExtensionsChanged = signal() }, ContextMenu = {
 	CreateCompact = function()
 		return menu
 	end,
@@ -641,6 +641,24 @@ do
 	main.MenuApps["New Panel"] = nil
 	assert(#api.Suggest("/open new") == 0 and not pcall(api.Run, "/open new panel"))
 	print("PASS: Terminal discovers launcher panels on demand and shares their open, focus and close behavior")
+end
+do
+	typeText("/example-")
+	assert(not popup.Visible)
+	local remove = apps.TerminalCommands.RegisterPlugin({
+		Name = "example-cmd", Description = "Echo the argument", Arguments = "<message>", Active = true,
+		Run = function(argument) return "Echo " .. argument end,
+	})
+	apps.PluginRuntime.ExtensionsChanged:Fire("Command", "example-cmd")
+	assert(popup.Visible and choice.Text == "/example-cmd <message>" and not named("Description").Visible)
+	completeTab("/example-cmd ", "\t", false)
+	assert(submit("/example-cmd Moon Base"):find("Echo Moon Base", 1, true))
+	typeText("/help example-")
+	assert(popup.Visible and choice.Text == "/example-cmd <message>")
+	remove()
+	apps.PluginRuntime.ExtensionsChanged:Fire("Command", "example-cmd")
+	assert(not popup.Visible and submit("/example-cmd"):find("Unknown command", 1, true))
+	print("PASS: plugin commands refresh live Terminal suggestions, complete with Tab and disappear from help")
 end
 typeText("/")
 window.GuiElems.Content.AbsoluteSize = vector(284, 140)

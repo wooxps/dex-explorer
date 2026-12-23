@@ -12,6 +12,27 @@ end
 
 local function Main()
 	local Search = {}
+	local filters = {}
+	local reserved = { name = true, classname = true, is = true, tag = true, ["and"] = true, ["or"] = true }
+
+	function Search.RegisterPlugin(filter: any): () -> ()
+		local name = filter.Name
+		assert(not reserved[name] and not filters[name], `Search filter "{name}:" is already registered.`)
+		filters[name] = filter
+		return function(): ()
+			if filters[name] == filter then filters[name] = nil end
+		end
+	end
+
+	function Search.FilterNames(prefix: string): { string }
+		local names = {}
+		for name, filter in filters do
+			if filter.Active and name:sub(1, #prefix) == prefix then table.insert(names, name .. ":") end
+		end
+		table.sort(names)
+		return names
+	end
+
 	local function searchObject(node)
 		local virtual = { Name = node.Obj.Name, ClassName = node.InferredClass or "Unknown" }
 		virtual.Parent = node.Parent and node.Parent.Obj
@@ -170,6 +191,17 @@ local function Main()
 		return string.find(string.lower(tostring(value)), lowerQuery, 1, true) ~= nil
 	end
 
+	function Search.UsesFilter(query: string, name: string): boolean
+		if not query:lower():find(name, 1, true) then return false end
+		local ok, tokens = pcall(tokenize, query)
+		if not ok then return false end
+		for i = 1, #tokens - 1 do
+			if not tokens[i].quoted and tokens[i].value:lower() == name
+				and not tokens[i + 1].quoted and tokens[i + 1].value == ":" then return true end
+		end
+		return false
+	end
+
 	Search.Suggest = function(query, cursor)
 		cursor = math.clamp(cursor or (#query + 1), 1, #query + 1)
 		local before = query:sub(1, cursor - 1)
@@ -187,14 +219,25 @@ local function Main()
 		local key, op, prefix
 		local quoted = quoteStart ~= nil
 		if quoted then
-			key, op = before:sub(1, quoteStart - 1):match("([%w_]+)%s*([:=]+)%s*$")
-			if not key or key:lower() ~= "tag" then
-				return nil
-			end
+			key, op = before:sub(1, quoteStart - 1):match("%f[%w_%-]([%w_%-]+)%s*([:=]+)%s*$")
 			prefix = before:sub(quoteStart + 1):gsub("\\(.)", "%1")
 		else
-			key, op, prefix = before:match("([%w_]+)%s*([:=]+)%s*([%w_%.%-]*)$")
+			key, op, prefix = before:match("%f[%w_%-]([%w_%-]+)%s*([:=]+)%s*([%w_%.%-]*)$")
+			if not key and next(filters) then
+				local first, part = before:match("%f[%w_%-]()([%w_%-]+)$")
+				if first and (first == 1 or before:sub(first - 1, first - 1):match("[%s(]")) then
+					local names = Search.FilterNames(part:lower())
+					if #names > 0 then
+						local tail = query:sub(cursor):match("^[%w_%-]*:?") or ""
+						return { Choices = names, First = first, Last = cursor + #tail - 1, FilterNames = true }
+					end
+				end
+			end
 		end
+		if not key then return nil end
+		local filter = op == ":" and filters[key:lower()]
+		local dynamic = key:lower() == "tag" or (filter and filter.Active)
+		if quoted and not dynamic then return nil end
 		local cacheKey = key and (key:lower() .. op)
 		local cached = cacheKey and candidateCache[cacheKey]
 		local candidates, seen = {}, {}
@@ -240,6 +283,8 @@ local function Main()
 					end
 				end
 			end
+		elseif filter and filter.Active then
+			for _, value in filter.Values do add(value) end
 		elseif key and key:lower() == "tag" and op == ":" then
 			local readable, tags = pcall(function()
 				return service.CollectionService:GetAllTags()
@@ -259,7 +304,7 @@ local function Main()
 				return a:lower() < b:lower()
 			end)
 		end
-		if cacheKey and key:lower() ~= "tag" and not cached then
+		if cacheKey and not dynamic and not cached then
 			candidateCache[cacheKey] = candidates
 		end
 		local lowerCandidates = cached and candidateLower[cacheKey] or {}
@@ -267,7 +312,7 @@ local function Main()
 			for i, value in ipairs(candidates) do
 				lowerCandidates[i] = value:lower()
 			end
-			if cacheKey and key:lower() ~= "tag" then
+			if cacheKey and not dynamic then
 				candidateLower[cacheKey] = lowerCandidates
 			end
 		end
@@ -275,7 +320,7 @@ local function Main()
 		local prefixLower = prefix:lower()
 		for i, value in ipairs(candidates) do
 			if lowerCandidates[i]:sub(1, #prefix) == prefixLower then
-				if key:lower() == "tag" and (quoted or value:find("[^%w_%.%-]")) then
+				if dynamic and (quoted or value:find("[^%w_%.%-]")) then
 					value = '"' .. value:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
 				end
 				choices[#choices + 1] = value
@@ -495,7 +540,13 @@ local function Main()
 							return service.CollectionService:HasTag(obj, value)
 						end
 					elseif op == ":" and key ~= "name" and key ~= "classname" then
-						error("Use name:, classname:, is:, or tag:", 0)
+						local filter = filters[key]
+						if not filter or not filter.Active then
+							error(`Unknown search filter "{key}:".`, 0)
+						end
+						return function(obj)
+							return filter.Active and typeof(obj) == "Instance" and filter.Match(obj, value)
+						end
 					end
 					local propertyCache, propertyTypes = {}, {}
 					local function property(obj)

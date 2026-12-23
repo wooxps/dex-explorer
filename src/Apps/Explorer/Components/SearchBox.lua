@@ -432,6 +432,8 @@ local function CreateModule()
 		end
 		local suggestion, suggestionRows, selected = nil, {}, 1
 		local suggestionIndices, suggestionFilters = {}, false
+		local filterIcons = { "anchor", "lock", "transparency", "material", "mesh", "texture", "tag" }
+		local filterAssets, filterImages = {}, {}
 		local suggestionQuery, suggestionCursor
 		local updateSuggestions
 		local completing = false
@@ -440,19 +442,22 @@ local function CreateModule()
 			if openKind ~= "Autocomplete" or not suggestion then
 				return
 			end
-			local first = suggestionFilters and 1
-				or math.clamp(
-					math.floor((list.CanvasPosition.Y - 4) / 27) + 1,
-					1,
-					math.max(1, #suggestion.Choices - #suggestionRows + 1)
-				)
+			local top = suggestionFilters and 32 or 4
+			local first = math.clamp(
+				math.floor((list.CanvasPosition.Y - top) / 27) + 1,
+				1,
+				math.max(1, #suggestion.Choices - #suggestionRows + 1)
+			)
 			if scrolling and suggestionIndices[1] == first then
 				return
 			end
 			for slot, row in suggestionRows do
 				local index = first + slot - 1
 				suggestionIndices[slot] = index
-				row.Position = UDim2.fromOffset(8, (index - 1) * 27 + 4 + (suggestionFilters and 28 or 0))
+				row.Position = UDim2.fromOffset(8, (index - 1) * 27 + top)
+				if suggestionFilters and filterImages[slot] then
+					filterImages[slot].Image = filterAssets[index] or ""
+				end
 				row:FindFirstChildOfClass("TextLabel").Text = suggestion.Choices[index]
 				row.BackgroundTransparency = index == selected and 0.92 or 1
 			end
@@ -517,8 +522,10 @@ local function CreateModule()
 			end
 			local nextSuggestion
 			if filters then
+				local choices = { "anchored=", "locked=", "transparency=", "material=", "meshId=", "textureId=", "tag:" }
+				for _, name in Apps.SearchQuery.FilterNames("") do table.insert(choices, name) end
 				nextSuggestion = {
-					Choices = { "anchored=", "locked=", "transparency=", "material=", "meshId=", "textureId=", "tag:" },
+					Choices = choices,
 					First = 1,
 					Last = 0,
 				}
@@ -554,17 +561,18 @@ local function CreateModule()
 			suggestionQuery, suggestionCursor = searchBox.Text, cursor
 			Apps.Dropdown.Clear(renderer, list)
 			suggestionRows, suggestionIndices = {}, {}
+			table.clear(filterImages)
 			list.CanvasPosition = Vector2.new(0, 0)
 			openKind = "Autocomplete"
-			for i = 1, math.min(#suggestion.Choices, 7) do
+			for i = 1, math.min(#suggestion.Choices, if filters then 10 else 7) do
 				local value = suggestion.Choices[i]
 				local row = button(value, (i - 1) * 27, filters and 30 or 8)
 				row.Size = UDim2.new(1, -8, 0, 22)
 				row:FindFirstChildOfClass("TextLabel").TextSize = 14
 				row.Position = UDim2.fromOffset(8, (i - 1) * 27 + 4 + (filters and 28 or 0))
-				if filters then
-					local keys = { "anchor", "lock", "transparency", "material", "mesh", "texture", "tag" }
-					local asset = Main.GetStudioIcon and Main.GetStudioIcon("native/filter/" .. keys[i])
+				if filters and filterIcons[i] then
+					local asset = Main.GetStudioIcon and Main.GetStudioIcon("native/filter/" .. filterIcons[i])
+					filterAssets[i] = asset
 					local icon = createPortal("Frame", {
 						Name = "FilterIcon",
 						Parent = row,
@@ -573,7 +581,7 @@ local function CreateModule()
 						Size = UDim2.fromOffset(16, 16),
 					})
 					if asset then
-						createPortal("ImageLabel", {
+						filterImages[i] = createPortal("ImageLabel", {
 							Name = "Native",
 							Parent = icon,
 							BackgroundTransparency = 1,
@@ -663,10 +671,10 @@ local function CreateModule()
 					link.CursorPosition = #url + 1
 				end)
 			end
-			popupHeight = filters and (44 + #suggestion.Choices * 27)
+			popupHeight = filters and (44 + math.min(7, #suggestion.Choices) * 27)
 				or (8 + math.min(130, math.max(0, #suggestion.Choices * 27 - 5)))
 			list.CanvasSize = UDim2.fromOffset(0, 8 + #suggestion.Choices * 27 + (filters and 28 or 0))
-			if filters then
+			if filters or suggestion.FilterNames then
 				selected = 0
 				renderSuggestions()
 			else
@@ -777,6 +785,7 @@ local function CreateModule()
 				return
 			end
 			if input.KeyCode == Enum.KeyCode.Tab then
+				if selected == 0 and suggestion.FilterNames then selected = 1 end
 				acceptSuggestion()
 			end
 		end)
@@ -826,26 +835,38 @@ local function CreateModule()
 			end
 		end)
 		Explorer.SearchRevision = 0
-		searchBox:GetPropertyChangedSignal("Text"):Connect(function()
-			local query = searchBox.Text
+		local function scheduleSearch(query: string): ()
 			Explorer.SearchInputPending = true
 			Explorer.SearchRevision += 1
 			local revision = Explorer.SearchRevision
-			if query ~= completedQuery then
-				completedQuery = nil
-			end
-			closePopup()
-			updateSuggestions()
 			task.delay(0.18, function()
 				if
-					revision == Explorer.SearchRevision
+					Main.Alive ~= false
+					and revision == Explorer.SearchRevision
 					and Explorer.SearchInputPending
 					and Explorer.Window:IsVisible()
 				then
 					Explorer.DoSearch(query)
 				end
 			end)
+		end
+		searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+			local query = searchBox.Text
+			scheduleSearch(query)
+			if query ~= completedQuery then completedQuery = nil end
+			closePopup()
+			updateSuggestions()
 		end)
+		if Apps.PluginRuntime then
+			Main.TrackSignal(Apps.PluginRuntime.ExtensionsChanged, function(kind: string, name: string): ()
+				if kind ~= "Filter" then return end
+				if not openKind or openKind == "Autocomplete" then updateSuggestions(openKind == "Autocomplete") end
+				local query = searchBox.Text
+				if not (Main.Elevated and query:match("^%s*/")) and Apps.SearchQuery.UsesFilter(query, name) then
+					scheduleSearch(query)
+				end
+			end)
+		end
 		searchBox.FocusLost:Connect(function(enterPressed, causedBy)
 			stopHold()
 			if enterPressed and headerEnterConsumed then

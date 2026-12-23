@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "bbe3ae16ecf9490b0fcf",
+  "release": "ed5786651b1da0e829af",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -466,9 +466,9 @@
       "sha256": "b85e4894cb25e3f35444e5fa5e9be2ff32a2e635d544e451b9350f81131f0017"
     },
     "src/Apps/Explorer/Components/SearchBox.lua": {
-      "bytes": 27332,
-      "checksum": 721280404,
-      "sha256": "3fddd7eb77aa8c4fb04319c8dbf71782c77d85b7194caa16d2fa510f843bb0ef"
+      "bytes": 28390,
+      "checksum": 1900757036,
+      "sha256": "73a2fb8d30f79a7a5793af9b8f0398433ce9d8316bc541c1c1bab184ef1cc1bd"
     },
     "src/Apps/Explorer/Components/ServiceVisibilityDialog.lua": {
       "bytes": 7679,
@@ -696,9 +696,9 @@
       "sha256": "4d92e9139c4cc2ea4796967cc438bc9aead09b6d33e8e186993f045b633508f7"
     },
     "src/Apps/Plugins/PluginRuntime.lua": {
-      "bytes": 30223,
-      "checksum": 2608195706,
-      "sha256": "113919cf911b827c69d9bb78bc210fd55d251773acec0958986500652b2b333c"
+      "bytes": 35124,
+      "checksum": 2596808276,
+      "sha256": "7b64c8a1eda56f957bbc578aa42f2f77625869afc6d9c4a7a244ebc5a53bd681"
     },
     "src/Apps/Plugins/PluginToolbar.lua": {
       "bytes": 8451,
@@ -1041,14 +1041,14 @@
       "sha256": "0c0b159dde948ec0061877139fef09c9d6b08b20126b528c6e958bf927bd8ff8"
     },
     "src/Apps/Terminal/TerminalCommands.lua": {
-      "bytes": 7946,
-      "checksum": 2163195602,
-      "sha256": "10fec0185c322752851e5af048d1750c820a47d7c1d5afd20e86340cce06f805"
+      "bytes": 8825,
+      "checksum": 2383078391,
+      "sha256": "397789a874dcabde9b14d37f430edb9f44463cda673496fc825cbdc1896b763f"
     },
     "src/Apps/Terminal/TerminalInput.lua": {
-      "bytes": 10311,
-      "checksum": 3385306729,
-      "sha256": "54f8e039fb1e24d4f99b60baade18f6c2451bd8bcb8d4c920e27fdefb12469fe"
+      "bytes": 10661,
+      "checksum": 3779403215,
+      "sha256": "941de569f928fbafb521a06d7477452fbd81b8f2061b66334984744279f09ce8"
     },
     "src/Apps/TransformTools/GuiAlignment.lua": {
       "bytes": 4952,
@@ -1171,9 +1171,9 @@
       "sha256": "3ce954abc5ccdad3ead6d19a593abd14decc7e3dcba675d7a5a9b2afc4ce9dbb"
     },
     "src/Shared/SearchQuery.lua": {
-      "bytes": 20742,
-      "checksum": 397912466,
-      "sha256": "d19d457d3f3ab1b8a54e12b2326941ac6ea9d9999c2089040912bfb5a68c4aa3"
+      "bytes": 22711,
+      "checksum": 261758531,
+      "sha256": "8db1ab722c86febe7531c135ad321338972ff87c97cb8535130e7921d4de1bc6"
     },
     "src/Shared/Signal.lua": {
       "bytes": 1986,

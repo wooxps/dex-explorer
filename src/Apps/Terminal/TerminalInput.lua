@@ -151,7 +151,7 @@ local function CreateModule(apps: any): any
 			list.CanvasSize = UDim2.fromOffset(0, #choices * RowHeight)
 			empty.Visible = #choices == 0
 			for i = 1, #choices do
-				rows[i].Detail.Visible = width >= 284 and choices[i].Detail ~= ""
+				rows[i].Detail.Visible = width >= 284 and choices[i].Detail ~= "" and #choices[i].Text <= 17
 			end
 			if selected > 0 then Highlight(selected, true) end
 		end
@@ -228,6 +228,16 @@ local function CreateModule(apps: any): any
 		end)
 		controls.Run.Activated:Connect(Submit)
 		command:GetPropertyChangedSignal("Text"):Connect(Suggest)
+		if apps.PluginRuntime then
+			Main.TrackSignal(apps.PluginRuntime.ExtensionsChanged, function(kind: string): ()
+				if kind ~= "Command" or showingHistory or not command:IsFocused() then return end
+				if popup.Visible then
+					Show(Commands().Suggest(command.Text), false)
+				else
+					Suggest()
+				end
+			end)
+		end
 		command.Focused:Connect(function()
 			if not showingHistory then Suggest() end
 		end)

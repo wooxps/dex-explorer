@@ -34,6 +34,13 @@ local function label(value, limit, multiline)
 	return trimmed ~= "" and trimmed or nil
 end
 
+local function ExtensionName(definition: any): string
+	local name = type(definition) == "table" and definition.Name
+	assert(type(name) == "string" and #name <= 32 and name:match("^[a-z][a-z0-9_%-]*$"),
+		"Use a lowercase name starting with a letter, up to 32 letters, digits, underscores or hyphens.")
+	return name
+end
+
 local function icon(value)
 	if type(value) == "string" and #value <= 64 then
 		local id = value:match("^rbxassetid://(%d+)$") or value:match("^(%d+)$")
@@ -168,7 +175,7 @@ local function capturedError(problem)
 end
 
 local function CreateModule()
-	local runtime = { Changed = Lib.Signal.new(), OutputChanged = Lib.Signal.new() }
+	local runtime = { Changed = Lib.Signal.new(), OutputChanged = Lib.Signal.new(), ExtensionsChanged = Lib.Signal.new() }
 	local records, sessions = {}, {}
 	local output, actionViews = {}, {}
 	local outputSequence = 0
@@ -444,10 +451,23 @@ local function CreateModule()
 		table.clear(session.Cleanup)
 	end
 
+	local function removeExtension(session: any, entry: any): ()
+		local remove = session.Extensions[entry]
+		if not remove then return end
+		session.Extensions[entry] = nil
+		session.ExtensionCount -= 1
+		local active = entry.Active
+		entry.Active = false
+		remove()
+		entry.Match, entry.Run = nil, nil
+		if active and not stopped then runtime.ExtensionsChanged:Fire(entry.Kind, entry.Name) end
+	end
+
 	local function stop(id)
 		local session = sessions[id]
 		if session then
 			sessions[id] = nil
+			for entry in session.Extensions do removeExtension(session, entry) end
 			table.clear(actionViews)
 			if
 				session.Initializer
@@ -607,6 +627,94 @@ local function CreateModule()
 				if current() and table.find(session.Cleanup, remove) then refresh() end
 			end
 		end
+		local function registerExtension(entry: any, register: (any) -> (() -> ())): () -> ()
+			assert(current(), "This plugin is no longer running.")
+			assert(session.ExtensionCount < maxActions, "A plugin can register up to 40 commands and filters.")
+			entry.Active = not session.Loading
+			session.Extensions[entry] = register(entry)
+			session.ExtensionCount += 1
+			if entry.Active then runtime.ExtensionsChanged:Fire(entry.Kind, entry.Name) end
+			return function(): ()
+				removeExtension(session, entry)
+			end
+		end
+
+		function plugin:RegisterCommand(definition: any, callback: (string) -> any): () -> ()
+			local name = ExtensionName(definition)
+			assert(type(callback) == "function", "A command needs a callback.")
+			local description = if definition.Description == nil then record.Name else label(definition.Description, 160)
+			assert(description, "A command description must be 1 to 160 characters.")
+			local arguments = label(definition.Arguments, 80)
+			assert(definition.Arguments == nil or arguments, "Command usage must be 1 to 80 characters.")
+			local entry: any = { Kind = "Command", Name = name, Description = description, Arguments = arguments }
+			local busy = false
+			function entry.Run(argument: string): string?
+				if not current() or not entry.Active then return nil end
+				if busy then error(`/{name} is already running.`, 0) end
+				busy = true
+				local ok, result = xpcall(callback, capturedError, argument)
+				busy = false
+				if not current() then return nil end
+				if not ok then
+					logError(record, result, `/{name}: `)
+					error(displayText(result.Message, 500), 0)
+				end
+				return if result ~= nil then displayText(result, 8000) else nil
+			end
+			return registerExtension(entry, Apps.TerminalCommands.RegisterPlugin)
+		end
+
+		function plugin:RegisterSearchFilter(definition: any, callback: (Instance, string) -> boolean): () -> ()
+			local name = ExtensionName(definition)
+			assert(type(callback) == "function", "A search filter needs a match callback.")
+			local values = {}
+			if definition.Values ~= nil then
+				assert(type(definition.Values) == "table" and #definition.Values <= 128, "Provide up to 128 suggestions.")
+				for i, value in definition.Values do
+					assert(type(i) == "number" and i % 1 == 0 and i >= 1 and i <= #definition.Values,
+						"Filter suggestions must be an array.")
+					values[i] = assert(label(value, 128), "A suggestion must be 1 to 128 characters.")
+				end
+			end
+			local entry: any = { Kind = "Filter", Name = name, Values = values }
+			local completed = {}
+			local worker: thread?
+			local reported, invalid = false, false
+			local function evaluate(): ()
+				local ok, result: any = true, false
+				while true do
+					local object, value = coroutine.yield(completed, ok, result)
+					ok, result = xpcall(callback, if reported then tostring else capturedError, object, value)
+				end
+			end
+			function entry.Match(object: Instance, value: string): boolean
+				if invalid or not current() or not entry.Active then return false end
+				if not worker then
+					worker = coroutine.create(evaluate)
+					coroutine.resume(worker)
+				elseif coroutine.status(worker) ~= "suspended" then
+					return false
+				end
+				local resumed, marker, ok, result = coroutine.resume(worker, object, value)
+				if not resumed or marker ~= completed then
+					invalid = true
+					if not pcall(task.cancel, worker) then coroutine.close(worker) end
+					emit(record, "Error", `Search filter "{name}:" must not yield.`)
+				elseif ok and type(result) == "boolean" then
+					return entry.Active and result
+				elseif not reported then
+					reported = true
+					if ok then
+						emit(record, "Error", `Search filter "{name}:" must return a boolean.`)
+					else
+						logError(record, result, `Search filter "{name}:": `)
+					end
+				end
+				return false
+			end
+			return registerExtension(entry, Apps.SearchQuery.RegisterPlugin)
+		end
+
 		function plugin:RegisterButton(definition, callback)
 			assert(current(), "This plugin is no longer running.")
 			assert(type(callback) == "function", "A button callback is required.")
@@ -763,6 +871,8 @@ local function CreateModule()
 			Order = {},
 			Actions = {},
 			ActionOrder = {},
+			Extensions = {},
+			ExtensionCount = 0,
 		}
 		for _, button in ipairs(record.Buttons) do
 			session.Buttons[button.ID] = { Details = button, Active = false }
@@ -813,6 +923,10 @@ local function CreateModule()
 			return nil, record.Error
 		end
 		session.Loading = false
+		for entry in session.Extensions do
+			entry.Active = true
+			runtime.ExtensionsChanged:Fire(entry.Kind, entry.Name)
+		end
 		table.clear(actionViews)
 		notify(id)
 		return session

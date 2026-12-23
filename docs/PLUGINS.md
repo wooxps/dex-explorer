@@ -2,9 +2,9 @@
 
 # Plugins
 
-A `.dexplugin` file contains the plugin's details and Luau source. Its buttons appear under **Plugins** in the Dex menu. Plugins can also add menu actions and shortcuts.
+A `.dexplugin` file contains the plugin's details and Luau source. Its buttons appear under **Plugins** in the Dex menu. Plugins can also add menu actions, shortcuts, Explorer filters, Terminal commands and Properties rows.
 
-[Install](#install-a-plugin) · [Create a plugin](#create-a-plugin) · [Package fields](#package-fields) · [API](#plugin-api) · [Actions](#menu-actions-and-shortcuts)
+[Install](#install-a-plugin) · [Create a plugin](#create-a-plugin) · [Package fields](#package-fields) · [API](#plugin-api) · [Filters and commands](#explorer-filters-and-terminal-commands) · [Actions](#menu-actions-and-shortcuts)
 
 ## Install a plugin
 
@@ -106,6 +106,8 @@ Use `local plugin = ...` to get the plugin API.
 | `plugin:RegisterButton(idOrDefinition, callback)` | Register a callback for a declared button, or pass a definition to add or update a button after loading. |
 | `plugin:SetButtonActive(id, active)` | Changes whether a toolbar button looks selected. |
 | `plugin:RegisterAction(definition, callback)` | Adds a menu action or shortcut. Returns a function that removes it. |
+| `plugin:RegisterSearchFilter(definition, match)` | Adds a `name:value` filter to Explorer. Returns a function that removes it. |
+| `plugin:RegisterCommand(definition, callback)` | Adds a slash command to Terminal, autocomplete and `/help`. Returns a function that removes it. |
 | `plugin:CreateWindow(title, width, height)` | Returns a Dex window and its content frame. Call `window:Show()` to open it. Dex closes and cleans up the window when the plugin stops. |
 | `plugin:Track(resource)` | Destroy an instance, disconnect a connection, or run a cleanup function when the plugin stops. Returns the resource. The entry script can also return a cleanup function. |
 | `plugin:GetSetting(key, fallback)` | Read a saved setting, or return the fallback. |
@@ -115,6 +117,43 @@ Use `local plugin = ...` to get the plugin API.
 A button definition accepts `ID`, `Name`, `Icon`, and `Tooltip`. Declare buttons in the package's `buttons` list if they should appear before the plugin loads.
 
 `plugin.Main`, `plugin.Apps`, `plugin.Lib`, and `plugin.Settings` are Dex's internal objects. You can use them, but they may change between releases.
+
+## Explorer filters and Terminal commands
+
+Set `startup` to `true` in the package to make these available as soon as the plugin is enabled. This example finds instances by their `Zone` attribute and adds a command to count the children of the selected instance.
+
+```luau
+local plugin = ...
+
+local removeZone = plugin:RegisterSearchFilter({
+    Name = "zone",
+    Values = { "Lobby", "Main Hall" },
+}, function(object, value)
+    return object:GetAttribute("Zone") == value
+end)
+
+local removeCount = plugin:RegisterCommand({
+    Name = "count-children",
+    Arguments = "[class]",
+    Description = "Count children of the selected instance, optionally by class",
+}, function(class)
+    local selection = plugin.Apps.Explorer.Selection.List
+    if #selection ~= 1 then return "Select one instance in Explorer." end
+    local count = 0
+    for _, child in selection[1].Obj:GetChildren() do
+        if class == "" or child:IsA(class) then count += 1 end
+    end
+    return count
+end)
+```
+
+In Explorer, try `is:Part and zone:"Main Hall"`. The filter appears in **Suggested Filters** and Tab completes its name. Optional `Values` provide up to 128 suggestions. Users can still type any value. The callback receives a real instance and the unquoted text with its original capitalization. Keep it fast and return a boolean without yielding. An error skips that instance and is reported once in **Plugin Output**. A yield stops the filter from matching until it is registered again.
+
+In Terminal, try `/count-children Part` or `/help count-children`. Set `Arguments` to show a usage hint and accept the trailing text as one trimmed string. The callback gets `""` when that text is empty. Omit `Arguments` to reject extra text. Return a value to print it, or `nil` for no output. Command errors appear in Terminal and **Plugin Output**.
+
+Use a lowercase letter followed by lowercase letters, digits, underscores or hyphens, up to 32 characters total. Leave the slash and colon out of `Name`. Commands and filters have separate names. Each must be unique within its own list, including built-ins. A plugin can register up to 40 commands and filters combined.
+
+Registrations become visible after the entry script succeeds. Call `removeZone()` or `removeCount()` to withdraw one early. Dex removes both automatically on disable, reload or uninstall.
 
 ## Properties panel rows
 

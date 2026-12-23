@@ -2,11 +2,13 @@
 
 ------------------------------ Types ------------------------------
 
+type Controls = { Clear: () -> (), ClearHistory: () -> () }
 type Command = {
 	Name: string,
 	Arguments: string?,
 	Description: string,
-	Run: (string) -> string?,
+	Run: (string, Controls) -> string?,
+	Active: boolean?,
 }
 type Choice = { Text: string, Detail: string, Insert: string }
 
@@ -50,10 +52,31 @@ end
 ------------------------------ Module ------------------------------
 
 local function CreateModule(apps: any): any
-	local function New(clearOutput: () -> (), clearHistory: () -> ()): any
+	local commands: { Command } = {}
+	local byName: { [string]: Command } = {}
+
+	local function Register(command: Command): ()
+		assert(not byName[command.Name], `/{command.Name} is already registered.`)
+		byName[command.Name] = command
+		table.insert(commands, command)
+	end
+
+	local function RegisterPlugin(command: Command): () -> ()
+		Register(command)
+		return function(): ()
+			if byName[command.Name] ~= command then return end
+			byName[command.Name] = nil
+			table.remove(commands, assert(table.find(commands, command)))
+		end
+	end
+
+	local function Find(name: string): Command?
+		local command = byName[name]
+		return if command and command.Active ~= false then command else nil
+	end
+
+	do
 		local explorer = apps.Explorer
-		local commands: { Command } = {}
-		local byName: { [string]: Command } = {}
 
 		local function Selected(): Instance
 			local selection = explorer.Selection.List
@@ -74,22 +97,19 @@ local function CreateModule(apps: any): any
 			return `Selected {object:GetFullName()}`
 		end
 
-		local function Register(command: Command): ()
-			byName[command.Name] = command
-			table.insert(commands, command)
-		end
-
 		Register({
 			Name = "help", Arguments = "[command]", Description = "List commands or explain one",
 			Run = function(argument: string): string
 				if argument ~= "" then
-					local command = byName[string.gsub(string.lower(argument), "^/", "")]
+					local command = Find((string.gsub(string.lower(argument), "^/", "")))
 					if not command then error(`Unknown command "{argument}". Try /help.`, 0) end
 					return Usage(command) .. "  " .. command.Description
 				end
-				return List("Terminal commands", #commands, function(i: number): string
-					return Usage(commands[i]) .. "  " .. commands[i].Description
-				end)
+				local lines = { "Terminal commands" }
+				for _, command in commands do
+					if command.Active ~= false then table.insert(lines, Usage(command) .. "  " .. command.Description) end
+				end
+				return table.concat(lines, "\n")
 			end,
 		})
 		Register({
@@ -106,15 +126,15 @@ local function CreateModule(apps: any): any
 		})
 		Register({
 			Name = "clear", Description = "Clear terminal output",
-			Run = function(): string?
-				clearOutput()
+			Run = function(_: string, controls: Controls): string?
+				controls.Clear()
 				return nil
 			end,
 		})
 		Register({
 			Name = "clearhistory", Description = "Forget this session's command history",
-			Run = function(): string
-				clearHistory()
+			Run = function(_: string, controls: Controls): string
+				controls.ClearHistory()
 				return "Command history cleared."
 			end,
 		})
@@ -177,10 +197,13 @@ local function CreateModule(apps: any): any
 				end)
 			end,
 		})
+	end
 
+	local function New(clearOutput: () -> (), clearHistory: () -> ()): any
+		local controls = { Clear = clearOutput, ClearHistory = clearHistory }
 		local function Suggest(text: string): { Choice }
 			local choices = {}
-			local prefix, space, argument = string.match(string.lower(text), "^%s*/(%w*)(%s*)(.*)$")
+			local prefix, space, argument = string.match(string.lower(text), "^%s*/([%w_%-]*)(%s*)(.*)$")
 			if not prefix then return choices end
 			if space ~= "" and prefix == "open" then
 				for title in apps.Launcher.GetPanels() do
@@ -195,7 +218,7 @@ local function CreateModule(apps: any): any
 			if not help and (space ~= "" or argument ~= "") then return choices end
 			local start = if help then string.gsub(argument, "^/", "") else prefix
 			for _, command in commands do
-				if string.find(command.Name, start, 1, true) ~= 1 then continue end
+				if command.Active == false or string.find(command.Name, start, 1, true) ~= 1 then continue end
 				table.insert(choices, {
 					Text = Usage(command), Detail = command.Description,
 					Insert = if help then "/help " .. command.Name
@@ -207,16 +230,16 @@ local function CreateModule(apps: any): any
 
 		local function Run(text: string): string?
 			local name, argument = string.match(text, "^%s*/(%S*)%s*(.-)%s*$")
-			local command = byName[if name == "" then "help" else string.lower(name)]
+			local command = Find(if name == "" then "help" else string.lower(name))
 			if not command then error(`Unknown command "/{name}". Try /help.`, 0) end
 			if not command.Arguments and argument ~= "" then error(`Usage: /{name}`, 0) end
-			return command.Run(argument)
+			return command.Run(argument, controls)
 		end
 
 		return table.freeze({ Run = Run, Suggest = Suggest })
 	end
 
-	return table.freeze({ new = New })
+	return table.freeze({ new = New, RegisterPlugin = RegisterPlugin })
 end
 
 return table.freeze({ Main = CreateModule })

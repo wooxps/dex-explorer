@@ -461,6 +461,7 @@ main_source=(root / 'main.lua').read_text(encoding='utf-8')
 parts += ['do\n', (root / 'tests/main_menu.spec.luau').read_text(),
           'local pluginToolbarControl=(function()\n'+module_file('PluginToolbar').read_text(encoding='utf-8')+'\nend)()\n',
           'local pluginRuntimeControl=(function()\n'+module_file('PluginRuntime').read_text(encoding='utf-8')+'\nend)()\n',
+          'Apps.TerminalCommands=(function()\n'+ui_source('TerminalCommands')+'\nend)().Main(Apps)\n',
           'local pluginActionsControl=(function()\n'+module_file('PluginActions').read_text(encoding='utf-8')+'\nend)()\n',
           'local pluginManagerControl=(function()\n'+module_file('PluginManager').read_text(encoding='utf-8')+'\nend)()\n',
           'local pluginUIControl=(function()\n'+module_file('BridgeUI').read_text(encoding='utf-8')+'\nend)()\n',
@@ -475,6 +476,7 @@ Settings.Explorer.HighlightFields={Name=true,Class=true,Position=false,Size=fals
 Main.CreateMainGui()
 verifyPlugins()
 verifyPluginActionsAndOutput()
+verifyPluginExtensions()
 local menu=Main.MainGui.OpenButton.MainFrame
 assert(Main.AppsContainerGrid.CellSize==UDim2.fromOffset(44,42) and Main.AppsContainerGrid.FillDirectionMaxCells==5,"five-column tool grid")
 Main.SetMainGuiOpen(true)

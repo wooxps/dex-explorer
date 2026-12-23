@@ -1,6 +1,7 @@
 --!strict
 
 Explorer.UpdateSelectionVisuals = function() end -- 3D adornments are outside this UI smoke test
+Apps.PluginRuntime = { ExtensionsChanged = Lib.Signal.new() }
 Explorer.Init()
 do
 	local gui, style = Explorer.Window.GuiElems, Apps.WindowLayout.PanelStyle
@@ -572,6 +573,43 @@ service.UserInputService.InputBegan:Fire(click, false)
 search.InputBegan:Fire(click)
 flushTasks()
 assert(popup.Visible, "initial focus click does not count as outside dismissal")
+do
+	local changed = Apps.PluginRuntime.ExtensionsChanged
+	local removals = {}
+	for i = 1, 20 do
+		removals[i] = Apps.SearchQuery.RegisterPlugin({ Name = string.format("area%02d", i), Active = true, Values = {} })
+	end
+	changed:Fire("Filter", "area20")
+	assert(#popup.Items:GetChildren() == 12, "suggested filters reuse a bounded number of rows")
+	popup.Items.CanvasPosition = Vector2.new(0, 1000)
+	popup.Items:GetPropertyChangedSignal("CanvasPosition"):Fire()
+	local last = popup.Items:GetChildren()[10]
+	assert(last:FindFirstChildOfClass("TextLabel").Text == "area20:", "scroll reaches the last custom filter")
+	for _, unregister in removals do unregister() end
+	local filter = { Name = "zone", Values = { "Main Hall" }, Active = true, Match = function() return true end }
+	local remove = Apps.SearchQuery.RegisterPlugin(filter)
+	changed:Fire("Filter", "zone")
+	assert(#popup.Items:GetChildren() == 10, "live plugin added under suggested filters")
+	popup.Items:GetChildren()[8].Activated:Fire()
+	assert(search.Text == "zone:" and popup.Visible)
+	typeQuery("zo")
+	search.FocusLost:Fire(true)
+	assert(search.Text == "zo" and not popup.Visible, "plugin prefixes do not steal ordinary Enter searches")
+	typeQuery("zo")
+	service.UserInputService.InputBegan:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode.Tab }, true)
+	assert(search.Text == "zone:" and popup.Visible, "Tab inserts the plugin filter")
+	popup.Items:GetChildren()[1].Activated:Fire()
+	assert(search.Text == 'zone:"Main Hall"' and not Explorer.SearchError)
+	local revision = Explorer.SearchRevision
+	filter.Active = false
+	remove()
+	changed:Fire("Filter", "zone")
+	assert(Explorer.SearchRevision > revision and Explorer.SearchInputPending)
+	flushTasks()
+	assert(Explorer.SearchError, "removing a filter invalidates its active results")
+	Apps.PluginRuntime = nil
+	print("PASS: Explorer plugin filter menu, keyboard completion, quoted values and active search invalidation")
+end
 search.Text = "door"
 search:GetPropertyChangedSignal("Text"):Fire()
 assert(not popup.Visible, "typing dismisses filters")
