@@ -307,16 +307,26 @@ ChangeBalance(3)]])
 	do
 		local runtimeScript = Instance.new("LocalScript", workspace)
 		runtimeScript.Name = "RuntimeFixture"
+		local callbackOwner = Instance.new("BindableFunction", workspace)
+		callbackOwner.Name = "RuntimeCallback"
 		local runtimeThread = coroutine.create(function() coroutine.yield() end)
 		assert(coroutine.resume(runtimeThread))
 		local otherThread = coroutine.create(function() coroutine.yield() end)
 		assert(coroutine.resume(otherThread))
 		local function runtimeClosure() end
+		local function gcClosure() end
 		local runtimeEnvironment = { LiveScore = 73 }
-		local functionEnvironment = { Secret = 17 }
+		local functionEnvironment = { Secret = 17, script = runtimeScript }
+		local owner, path = Apps.InspectorGame.ScriptFromEnvironment(functionEnvironment)
+		assert(owner == runtimeScript and path == runtimeScript:GetFullName())
+		local previousMetatableReader = deps.env.getrawmetatable
+		deps.env.getrawmetatable = getmetatable
+		local inherited = setmetatable({}, { __index = { script = runtimeScript } })
+		assert(Apps.InspectorGame.ScriptFromEnvironment(inherited) == runtimeScript)
+		deps.env.getrawmetatable = previousMetatableReader
 		local runtimeKeys = { "getrunningscripts", "getloadedmodules", "getsenv", "getscriptclosure",
 			"getscriptthread", "getallthreads", "getscriptfromthread", "getconstants", "getupvalues",
-			"gettenv", "decompile" }
+			"gettenv", "decompile", "getcallbackvalue", "filtergc" }
 		local previousRuntime = {}
 		local previousEnvironmentReader = Apps.InspectorFunctionEnvironment
 		Apps.InspectorFunctionEnvironment = { Read = function(value)
@@ -333,11 +343,35 @@ ChangeBalance(3)]])
 		deps.env.getscriptfromthread = function(thread)
 			return if thread == runtimeThread then runtimeScript else nil
 		end
-		deps.env.getconstants = function(value) assert(value == runtimeClosure) return { "RuntimeToken" } end
-		deps.env.getupvalues = function(value) assert(value == runtimeClosure) return { 73 } end
+		deps.env.getconstants = function(value)
+			if value == gcClosure then return { "GCUnique" } end
+			assert(value == runtimeClosure)
+			return { "RuntimeToken" }
+		end
+		deps.env.getupvalues = function(value)
+			if value == gcClosure then return { "GCValue" } end
+			assert(value == runtimeClosure)
+			return { 73 }
+		end
+		deps.env.filtergc = function(kind, options)
+			return if kind == "function" and options.IgnoreExecutor then { gcClosure } else {}
+		end
 		deps.env.gettenv = function(value) assert(value == runtimeThread) return { ThreadScore = 5 } end
-		deps.env.decompile = function(value) assert(value == runtimeClosure) return "return 'DecompiledRuntime'" end
+		deps.env.decompile = function(value)
+			if value == runtimeClosure then return "return 'DecompiledRuntime'" end
+			assert(value == runtimeScript)
+			return "return 'DecompiledScript'"
+		end
+		deps.env.getcallbackvalue = function(object, property)
+			return if object == callbackOwner and property == "OnInvoke" then runtimeClosure else nil
+		end
 		game.DescendantAdded:Fire(runtimeScript)
+		game.DescendantAdded:Fire(callbackOwner)
+		local callbackNodes = Apps.Explorer.GetNodes()
+		local previousCallbackNode = callbackNodes[callbackOwner]
+		callbackNodes[callbackOwner] = { Obj = callbackOwner }
+		local callbacks = Apps.InspectorGame.CallbackOwners(runtimeClosure, function() return true end)
+		assert(#callbacks == 1 and callbacks[1].Object == callbackOwner)
 		app.Open()
 		flushTasks()
 		tab("Search").Activated:Fire()
@@ -348,14 +382,34 @@ ChangeBalance(3)]])
 		flushTasks()
 		assert(row(results, "1") and row(results, "1").Cell2.Text:find("DecompiledRuntime"))
 		assert(row(body.Details.Rows, "Environment"))
+		toolbar.Find.Activated:Fire()
+		flushTasks()
+		assert(row(results, "OnInvoke"))
+		tab("Closure").Activated:Fire()
 		local environmentName = row(body.Details.Rows, "Environment").Cell2.Text
 		row(body.Details.Rows, "Environment").Activated:Fire()
 		flushTasks()
 		assert(row(results, "Secret").Cell3.Text == "17")
 		tab("Search").Activated:Fire()
+		toolbar.Filters.Activated:Fire()
+		command("Constants").OnClick()
+		menu:Hide()
+		flushTasks()
+		query("gcunique")
+		for _ = 1, 20 do
+			if not content.Status.Text:find("reading runtime functions", 1, true) then break end
+			flushTasks()
+		end
+		assert(content.Status.Text:find("1 match") and row(body.Details.Rows, "Name").Cell2.Text:find("Function"))
+		toolbar.SearchField.Clear.Activated:Fire()
 		query("livescore")
 		assert(row(results, "Environment.LiveScore").Cell2.Text == "Number")
 		assert(row(body.Details.Rows, "Value").Cell2.Text == "73")
+		doubleClick(row(results, "RuntimeFixture"))
+		flushTasks()
+		assert(row(results, "1") and row(results, "1").Cell2.Text:find("DecompiledScript"))
+		tab("Search").Activated:Fire()
+		tab("RuntimeFixture").Close.Activated:Fire()
 		tab("Threads").Activated:Fire()
 		flushTasks()
 		assert(row(results, "RuntimeFixture").Cell3.Text == "Suspended")
@@ -365,13 +419,17 @@ ChangeBalance(3)]])
 		assert(row(body.Details.Rows, "Thread environment"))
 		tab("Search").Activated:Fire()
 		tab("Closure").Close.Activated:Fire()
+		tab("Refs: Closure").Close.Activated:Fire()
 		tab("RuntimeFixture").Close.Activated:Fire()
 		tab(environmentName).Close.Activated:Fire()
 		app.Hide()
 		for _, key in runtimeKeys do deps.env[key] = previousRuntime[key] end
 		Apps.InspectorFunctionEnvironment = previousEnvironmentReader
 		game.DescendantRemoving:Fire(runtimeScript)
+		game.DescendantRemoving:Fire(callbackOwner)
+		callbackNodes[callbackOwner] = previousCallbackNode
 		runtimeScript:Destroy()
+		callbackOwner:Destroy()
 		flushTasks()
 		print("PASS: runtime scripts, closure values, environments and VM threads")
 	end

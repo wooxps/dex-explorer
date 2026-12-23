@@ -187,6 +187,9 @@ assert(data.FindRuntimeReferences(runtime, closure, current, id))
 assert(#closure.References == beforeReferences + 3)
 assert(data.FindRuntimeReferences(runtime, closure, current, id))
 assert(#closure.References == beforeReferences + 3)
+apps.InspectorGame.CallbackOwners = function() return {}, "Callback search unavailable" end
+local complete, status = data.FindRuntimeReferences(runtime, closure, current, id)
+assert(complete and status and status:find("Callback search unavailable", 1, true))
 local environment = child(runningRoot, "Environment")
 local metaOwner = setmetatable({}, environment.Raw)
 apps.InspectorGame.GetMetatable = getmetatable
@@ -205,6 +208,38 @@ assert(data.ExpandRuntime(runtime, gcOwner, current))
 assert(not gcOwner.GCShallow and child(gcOwner, "Function").Target == closure)
 closure.DecompiledSource = "local result = 1\nreturn result"
 assert(#rows.Source(closure) == 2)
+local function gcClosure() end
+apps.InspectorGame.GetConstants = function(value)
+	return if value == gcClosure then { "GCUnique" } else { "LiveToken" }
+end
+apps.InspectorGame.GetUpvalues = function(value)
+	return if value == gcClosure then { "GCValue" } else { 93 }
+end
+local gcIndex = assert(data.Build({}, {}, current))
+assert(data.AddGCFunction(gcIndex, gcClosure, id, current))
+assert(not data.AddGCFunction(gcIndex, gcClosure, id, current))
+local gcEntry = gcIndex.ByValue[gcClosure]
+assert(gcEntry.GCShallow and data.Match(gcEntry, "gcunique", "Constants"))
+assert(data.Match(gcEntry, "gcvalue", "Upvalues"))
+local gcRows = rows.Search(gcIndex, { Mode = "Search", Filter = "Constants", Query = "gcunique",
+	Collapsed = {}, Expanded = {} }, current)
+assert(gcRows.Count == 1 and #gcRows.Items == 1)
+assert(data.ExpandRuntime(gcIndex, gcEntry, current) and #gcIndex.Functions == 1)
+local function incompleteClosure() end
+apps.InspectorGame.GetConstants = function(value)
+	return if value == incompleteClosure then nil else { "GCUnique" }
+end
+apps.InspectorGame.GetUpvalues = function(value)
+	return if value == incompleteClosure then nil else { "GCValue" }
+end
+local incompleteIndex = assert(data.Build({}, { { Name = "Incomplete", Id = "incomplete",
+	Runtime = "Running", Value = { Closure = incompleteClosure } } }, current))
+local incompleteEntry = child(incompleteIndex.Roots[1], "Closure")
+assert(not incompleteEntry.Constants and #incompleteIndex.Functions == 0)
+apps.InspectorGame.GetConstants = function() return { "RecoveredConstant" } end
+apps.InspectorGame.GetUpvalues = function() return { "RecoveredValue" } end
+assert(data.AddGCFunction(incompleteIndex, incompleteClosure, id, current))
+assert(incompleteEntry.Constants[1] == "RecoveredConstant" and #incompleteIndex.Functions == 1)
 apps.InspectorGame = previousGame
 print("PASS: closed script source, top-level literals, nested captures, access failures, independent limits and cancellation")
 print("PASS: large shared tables keep document and plugin inspection available")

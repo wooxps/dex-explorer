@@ -73,6 +73,10 @@ globals:
     any: true
   getrawmetatable:
     any: true
+  getcallbackvalue:
+    any: true
+  getcallbackmember:
+    any: true
   setreadonly:
     any: true
   isreadonly:

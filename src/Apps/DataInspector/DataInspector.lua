@@ -62,7 +62,8 @@ local function CreateModule(): any
 		local root = item.Root
 		local viewer = Apps.ScriptViewer
 		if not root.Source then
-			if root.Runtime and typeof(root.Object) == "Instance" then viewer.ViewScript(root.Object) end
+			local object = item.ScriptObject or root.Object
+			if root.Runtime and typeof(object) == "Instance" then viewer.ViewScript(object) end
 			return
 		end
 		local doc = viewer.OpenDocument(if root.Document then root.Document.id else root.Object,
@@ -164,8 +165,10 @@ local function CreateModule(): any
 		elseif isThread then
 			Message(Count(count, "thread"))
 		elseif sources then
-			local suffix = if active.Signature then " for " .. active.SignatureName else " in " .. Count(groupCount, "script")
-			local status = Count(count, "match", "matches") .. suffix
+			local status = Count(count, "match", "matches")
+			if active.Signature then status ..= " for " .. active.SignatureName end
+			if index.GCStatus == "Reading" then status ..= " (reading runtime functions)"
+			elseif index.GCStatus == "Unavailable" then status ..= " (runtime function scan unavailable)" end
 			if not active.Scope and index.Project then
 				if index.Project.Limited or index.Project.Skipped > 0 then
 					status ..= " (source limit reached)"
@@ -197,7 +200,8 @@ local function CreateModule(): any
 		local source = item and (item.Root.Source ~= nil or item.DecompiledSource ~= nil)
 		local preview = active.Mode == "Inspect" and source and item.Kind ~= "Table"
 			and (item ~= item.Root or item.DecompiledSource ~= nil)
-		active.Source = source or (item and item.Root.Runtime and typeof(item.Root.Object) == "Instance")
+		active.Source = source or (item and item.Root.Runtime
+			and (typeof(item.ScriptObject) == "Instance" or typeof(item.Root.Object) == "Instance"))
 		local scope = index.ById[active.Scope]
 		active.ScopeName = scope and ("Search " .. scope.Name)
 		view.Tabs(tabs, active)
@@ -324,9 +328,11 @@ local function CreateModule(): any
 		end
 		Activate(tab)
 		local function LoadDetails(): ()
-			if item.FunctionDetailsAttempted or not item.Function and item.Kind ~= "Thread" then return end
+			local scriptObject = item == item.Root and item.Root.Runtime and typeof(item.Object) == "Instance"
+				and item.Object:IsA("LuaSourceContainer")
+			if item.FunctionDetailsAttempted or not item.Function and item.Kind ~= "Thread" and not scriptObject then return end
 			item.FunctionDetailsAttempted = true
-			Message(if item.Function then "Reading function..." else "Reading thread...")
+			Message(if item.Function then "Reading function..." elseif scriptObject then "Reading script..." else "Reading thread...")
 			local snapshot = revision
 			task.defer(function()
 				task.wait()
@@ -338,8 +344,14 @@ local function CreateModule(): any
 					local ok, environment = pcall(Apps.InspectorFunctionEnvironment.Read, item.Function)
 					if ok and type(environment) == "table" and open and snapshot == revision then
 						item.FunctionEnvironment = Apps.InspectorData.AttachRuntime(index, environment, Identity)
+						if not item.Root.Location then
+							item.ScriptObject, item.ScriptPath = gameSource.ScriptFromEnvironment(environment)
+						end
 					end
 					local success, source = pcall(gameSource.Decompile, item.Function)
+					if success and source and source ~= "" then item.DecompiledSource = source end
+				elseif scriptObject then
+					local success, source = pcall(gameSource.Decompile, item.Object)
 					if success and source and source ~= "" then item.DecompiledSource = source end
 				elseif item.Kind == "Thread" and item.Raw then
 					local ok, environment = pcall(gameSource.GetThreadEnvironment, item.Raw)
@@ -715,6 +727,39 @@ local function CreateModule(): any
 				if not root then Message("Source unavailable. Open the script in Script Editor first.") end
 			else
 				Render()
+			end
+			if active == search and rows.SourceSearch(active) and not active.Scope
+				and gameSource.CanScanFunctions() then
+				result.GCStatus = "Reading"
+				task.defer(function()
+					local deadline, lastRender = os.clock() + 0.004, os.clock()
+					local function Current(): boolean
+						if os.clock() >= deadline then
+							task.wait()
+							deadline = os.clock() + 0.004
+						end
+						return open and ticket == revision and index == result
+					end
+					if not Current() then return end
+					local valid, functions = pcall(gameSource.FunctionCandidates)
+					if not Current() then return end
+					if not valid or type(functions) ~= "table" then
+						result.GCStatus = "Unavailable"
+						if active == search then Render() end
+						return
+					end
+					for _, value in functions do
+						if not Current() then return end
+						Apps.InspectorData.AddGCFunction(result, value, Identity, Current)
+						if os.clock() - lastRender >= 0.25 and active == search then
+							Render()
+							lastRender = os.clock()
+						end
+					end
+					if not Current() then return end
+					result.GCStatus = nil
+					if active == search then Render() end
+				end)
 			end
 		end)
 	end

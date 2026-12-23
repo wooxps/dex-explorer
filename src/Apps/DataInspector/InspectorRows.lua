@@ -93,7 +93,7 @@ local function CreateModule(apps: any): any
 				groups[root] = true
 				result.Groups += 1
 			end
-			if not tab.Collapsed[root.Id] then Append(item) end
+			if item ~= root and not tab.Collapsed[root.Id] then Append(item) end
 		end
 		return result
 	end
@@ -190,6 +190,7 @@ local function CreateModule(apps: any): any
 			if item.Root.Runtime then Field("Data", "Runtime") end
 			if item.Runtime then Field("Status", item.Runtime) end
 			if item.Root.Runtime and item.Root.Location then Field("Path", item.Root.Location) end
+			if item.ScriptPath then Field("Path", item.ScriptPath) end
 			if item.FunctionEnvironment then
 				Field("Environment", item.FunctionEnvironment.Path, item.FunctionEnvironment)
 			elseif item.Function then

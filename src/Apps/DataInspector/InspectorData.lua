@@ -5,6 +5,7 @@
 local MaxDocument = 524288
 local MaxSource = 2097152
 local MaxScripts = 2048
+local Empty = table.freeze({})
 local LiteralTypes = {
 	ExprConstantString = "String", ExprConstantNumber = "Number", ExprConstantInteger = "Number",
 	ExprConstantBool = "Boolean", ExprConstantNil = "Nil", ExprTable = "Table", ExprFunction = "Function",
@@ -525,6 +526,47 @@ local function CreateModule(apps: any): any
 		end
 		return query == "" or entry.Search:find(query, 1, true) ~= nil, nil
 	end
+	local function AddGCFunction(index: any, value: any, identity: (any) -> string,
+		checkpoint: () -> boolean): boolean
+		if type(value) ~= "function" then return false end
+		local existing = index.ByValue[value]
+		if existing and (not existing.Function or existing.Constants and existing.Upvalues) then return false end
+		local reader = apps.InspectorGame
+		local validConstants, constants = pcall(reader.GetConstants, value)
+		if not checkpoint() then return false end
+		local validUpvalues, upvalues = pcall(reader.GetUpvalues, value)
+		if not checkpoint() then return false end
+		if not validConstants or type(constants) ~= "table" then constants = nil end
+		if not validUpvalues or type(upvalues) ~= "table" then upvalues = nil end
+		if not constants and not upvalues then return false end
+		if (not constants or #constants == 0) and (not upvalues or next(upvalues) == nil) then return false end
+		local root = existing
+		if not root then
+			local id = identity(value)
+			root = Root(index, { Id = "gc/" .. id, Name = "Function " .. id,
+				Kind = "Function", Runtime = "GC" })
+			root.Raw, root.Function, root.GCShallow = value, value, true
+			index.ByValue[value] = root
+			index.Functions[#index.Functions + 1] = root
+		end
+		if not existing or not root.Constants or #root.Constants == 0 then
+			local values = if constants and #constants > 0 then table.create(#constants) else Empty
+			for _, constant in constants or {} do values[#values + 1] = Text(constant) end
+			root.Constants = values
+		end
+		if not existing or not root.Upvalues or #root.Upvalues == 0 then
+			local values = if upvalues and next(upvalues) then {} else Empty
+			for key, upvalue in upvalues or {} do
+				values[#values + 1] = {
+					Name = "Upvalue " .. tostring(key), Kind = typeof(upvalue), Value = Text(upvalue),
+				}
+			end
+			root.Upvalues = values
+		end
+		root.Search = string.lower(table.concat({ root.Name, "Function", table.concat(root.Constants, "\n") }, "\n"))
+		if existing and not table.find(index.Functions, root) then index.Functions[#index.Functions + 1] = root end
+		return true
+	end
 	local function FindRuntimeReferences(index: any, item: any, checkpoint: () -> boolean,
 		identity: (any) -> string): (boolean, string?)
 		local target = item.Raw
@@ -580,6 +622,12 @@ local function CreateModule(apps: any): any
 				end
 			end
 		end
+		if type(target) == "function" and apps.InspectorGame.CallbackOwners then
+			local valid, callbacks, callbackWarning = pcall(apps.InspectorGame.CallbackOwners, target, checkpoint)
+			if not valid or not callbacks then return false, nil end
+			for _, callback in callbacks do AddReference(callback.Object, callback.Property) end
+			if callbackWarning then warning = if warning then warning .. "; " .. callbackWarning else callbackWarning end
+		end
 		if not checkpoint() then return false, nil end
 		local existing = {}
 		for _, reference in item.References do
@@ -594,9 +642,17 @@ local function CreateModule(apps: any): any
 			if not entry then
 				local kind = typeof(owner)
 				local id = identity(owner)
-				local name = kind:sub(1, 1):upper() .. kind:sub(2) .. " " .. id
+				local name = string.upper(string.sub(kind, 1, 1)) .. string.sub(kind, 2) .. " " .. id
+				local location
+				if kind == "Instance" then
+					name = owner.Name
+					local valid, path = pcall(function() return owner:GetFullName() end)
+					if valid then location = path end
+				end
 				entry = Root(index, { Id = "gc/" .. id, Name = name,
-					Kind = kind:sub(1, 1):upper() .. kind:sub(2), Runtime = "GC" })
+					Kind = if kind == "Instance" then owner.ClassName else string.upper(string.sub(kind, 1, 1)) .. string.sub(kind, 2),
+					Object = if kind == "Instance" then owner else nil, Location = location, Runtime = "GC" })
+				if location then entry.Path = location end
 				entry.Raw, entry.Value, entry.GCShallow = owner, Text(owner), true
 				index.ByValue[owner] = entry
 			end
@@ -637,7 +693,10 @@ local function CreateModule(apps: any): any
 			end
 		end
 		for _, entry in staged.Functions do
-			index.Functions[#index.Functions + 1] = if entry == root then item else entry
+			local functionEntry = if entry == root then item else entry
+			if functionEntry ~= item or not table.find(index.Functions, item) then
+				index.Functions[#index.Functions + 1] = functionEntry
+			end
 		end
 		for _, entry in staged.Threads do
 			index.Threads[#index.Threads + 1] = if entry == root then item else entry
@@ -661,7 +720,8 @@ local function CreateModule(apps: any): any
 		return entry
 	end
 	return table.freeze({ Build = Build, Project = Project, Attach = Attach, Match = Match, Text = Text,
-		FindRuntimeReferences = FindRuntimeReferences, ExpandRuntime = ExpandRuntime, AttachRuntime = AttachRuntime })
+		FindRuntimeReferences = FindRuntimeReferences, ExpandRuntime = ExpandRuntime, AttachRuntime = AttachRuntime,
+		AddGCFunction = AddGCFunction })
 end
 
 return table.freeze({ Main = CreateModule })

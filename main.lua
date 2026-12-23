@@ -714,6 +714,7 @@ Main = (function()
 		env.checkcaller = checkcaller
 		env.getreg = getreg
 		env.getrawmetatable = getrawmetatable or debug.getmetatable
+		env.getcallbackvalue = getcallbackvalue or getcallbackmember
 		env.getgc = getgc
 		if type(filtergc) == "function" then
 			env.filtergc = filtergc

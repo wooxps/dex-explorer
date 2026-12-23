@@ -279,7 +279,7 @@ local function ActiveClosures(value: (...any) -> ...any, checkpoint: () -> boole
 	return active
 end
 
-local function Decompile(value: (...any) -> ...any): string?
+local function Decompile(value: any): string?
 	if type(env.decompile) ~= "function" then return nil end
 	local source = env.decompile(value)
 	return if type(source) == "string" then source else nil
@@ -288,6 +288,15 @@ end
 local function GetGC(): any
 	if type(env.getgc) ~= "function" then return nil end
 	return env.getgc(true)
+end
+
+local function FunctionCandidates(): any
+	if type(env.filtergc) ~= "function" then return nil end
+	return env.filtergc("function", { IgnoreExecutor = true }, false)
+end
+
+local function CanScanFunctions(): boolean
+	return type(env.filtergc) == "function"
 end
 
 local function ReferenceCandidates(value: any): any
@@ -317,7 +326,13 @@ local function ReferenceCandidates(value: any): any
 			end
 		end
 	end
-	if not candidates then candidates = GetGC() end
+	if not candidates then
+		candidates = GetGC()
+		if not candidates then
+			candidates = {}
+			warning = "GC search unavailable"
+		end
+	end
 	if type(candidates) == "table" and type(env.getreg) == "function" then
 		local ok, registry = pcall(env.getreg)
 		if ok and type(registry) == "table" then candidates[#candidates + 1] = registry end
@@ -335,15 +350,45 @@ local function GetMetatable(value: any): any
 	return env.getrawmetatable(value)
 end
 
+local function ScriptFromEnvironment(environment: any): (Instance?, string?)
+	local object = rawget(environment, "script")
+	if typeof(object) ~= "Instance" then
+		local ok, metatable = pcall(GetMetatable, environment)
+		local inherited = ok and type(metatable) == "table" and rawget(metatable, "__index")
+		if type(inherited) == "table" then object = rawget(inherited, "script") end
+	end
+	if typeof(object) ~= "Instance" or not object:IsA("LuaSourceContainer") then return nil, nil end
+	local ok, path = pcall(function() return object:GetFullName() end)
+	return object, if ok then path else object.Name
+end
+
+local function CallbackOwners(target: (...any) -> ...any, checkpoint: () -> boolean): any
+	if type(env.getcallbackvalue) ~= "function" then return {}, "Callback search unavailable" end
+	local found, scanned = {}, 0
+	for object, node in Apps.Explorer.GetNodes() do
+		scanned += 1
+		if scanned % 128 == 0 and not checkpoint() then return nil end
+		if node.Del or node.Inferred or not node.Obj or node.Obj ~= object then continue end
+		local property = if object.ClassName == "BindableFunction" then "OnInvoke"
+			elseif object.ClassName == "RemoteFunction" then "OnClientInvoke" else nil
+		if not property then continue end
+		local ok, callback = pcall(env.getcallbackvalue, object, property)
+		if ok and callback == target then found[#found + 1] = { Object = object, Property = property } end
+	end
+	return found
+end
+
 local function CreateModule(): any
 	return table.freeze({
 		Scan = Scan, SharedInput = SharedInput, Watch = Watch, Sync = Sync, CopyPath = CopyPath,
 		Scripts = Scripts, SourceReader = SourceReader, RuntimeInputs = RuntimeInputs,
 		GetConstants = GetConstants, GetUpvalues = GetUpvalues,
 		ActiveClosures = ActiveClosures, Decompile = Decompile, GetGC = GetGC,
+		FunctionCandidates = FunctionCandidates, CanScanFunctions = CanScanFunctions,
 		ReferenceCandidates = ReferenceCandidates,
 		GetThreadEnvironment = GetThreadEnvironment,
-		GetMetatable = GetMetatable,
+		GetMetatable = GetMetatable, ScriptFromEnvironment = ScriptFromEnvironment,
+		CallbackOwners = CallbackOwners,
 	})
 end
 
