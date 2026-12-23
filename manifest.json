@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "063b5a577ec51590cb06",
+  "release": "707a77246669ca91720b",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -392,19 +392,19 @@
       "sha256": "64bbbf5cd46bd80021ece447c7aaa3d7ea495ad43919e99ca41decbb066bc70c"
     },
     "src/Apps/DataInspector/DataInspector.lua": {
-      "bytes": 26634,
-      "checksum": 2395362641,
-      "sha256": "45bfb2b5cd031a51e5e42cc1cb343e779a3467c03cf6ec52d88f6b84bd5cca1a"
+      "bytes": 27249,
+      "checksum": 25699472,
+      "sha256": "a67c2fcf2b227d4a205a9fd69293f75e6db8b2109906f50bdfdd175903e7eded"
     },
     "src/Apps/DataInspector/InspectorData.lua": {
-      "bytes": 18903,
-      "checksum": 144094453,
-      "sha256": "896fed1f5c2130943365ffabfce1e0f41e0ed8ea125979c1a21b4a04d366de4e"
+      "bytes": 20006,
+      "checksum": 811931716,
+      "sha256": "80cdd2cd93ef38e71f6641a03d67e563449030d4d9b6e8208bd92dfeb3f6e73a"
     },
     "src/Apps/DataInspector/InspectorGame.lua": {
-      "bytes": 7641,
-      "checksum": 353030370,
-      "sha256": "b00159633004d038ec88ab9d1c519b2f8a16275b0bb4bae1922a0c206b4028d1"
+      "bytes": 10605,
+      "checksum": 3834421111,
+      "sha256": "0913976b58ba8f4422bd2ae8d04780de82284220083b185ba3e967a4bcd7935f"
     },
     "src/Apps/DataInspector/InspectorGrid.lua": {
       "bytes": 13085,
@@ -412,9 +412,9 @@
       "sha256": "50e30d3b1988973e951e41546e0a3f3b6499512078990249f91b3c5c7c1332b0"
     },
     "src/Apps/DataInspector/InspectorRows.lua": {
-      "bytes": 9429,
-      "checksum": 965137241,
-      "sha256": "3d1e712be030baf28b5dfc74c0c01deb2a91ecc784e63ce8411d8b63ea4e5a18"
+      "bytes": 9635,
+      "checksum": 2601654115,
+      "sha256": "e61972daa22a4fab1553db07ca050313c84e004ea525dd86008774f89e050477"
     },
     "src/Apps/DataInspector/InspectorView.lua": {
       "bytes": 15534,
@@ -812,9 +812,9 @@
       "sha256": "683b71d7f2a4ec5c060ce19b6366b3fbe8fe4cc32be4ffc12c7848ca036f39ad"
     },
     "src/Apps/Properties/Util/PropertyVisibility.lua": {
-      "bytes": 26301,
-      "checksum": 2150722069,
-      "sha256": "a06abb0626740dde3a33eb017947630366756587efa0b845abf2c62363772545"
+      "bytes": 26327,
+      "checksum": 3260576875,
+      "sha256": "936fa6d8ec499b30f0a9d4b2ee4104ca017088982d64f22ddbc30b15c94b7612"
     },
     "src/Apps/Reconstructor/Adapters/ExplorerInferenceOverlay.lua": {
       "bytes": 5215,
@@ -1382,9 +1382,9 @@
       "sha256": "403ef993a4be8ed8c91cb5e06c8ede1aa38fceb9f6532a3c830abf086b0961a0"
     },
     "main.lua": {
-      "bytes": 28011,
-      "checksum": 3884858023,
-      "sha256": "32085bfa006deb8f416149bc69c388559dd407d8300453a4428094703b18dbf3"
+      "bytes": 28269,
+      "checksum": 1457232035,
+      "sha256": "cba976d80a71c0f55be67d49abfba4e1f38fa1eb9542970e21ba82a3b646d250"
     },
     "studio_assets.lua": {
       "bytes": 1162248,

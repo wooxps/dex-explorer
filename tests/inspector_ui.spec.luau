@@ -305,6 +305,51 @@ ChangeBalance(3)]])
 	app.Hide()
 	assert(window.Closed and not viewer.InspectorRun)
 	do
+		local runtimeScript = Instance.new("LocalScript", workspace)
+		runtimeScript.Name = "RuntimeFixture"
+		local runtimeThread = coroutine.create(function() coroutine.yield() end)
+		assert(coroutine.resume(runtimeThread))
+		local otherThread = coroutine.create(function() coroutine.yield() end)
+		assert(coroutine.resume(otherThread))
+		local function runtimeClosure() end
+		local runtimeEnvironment = { LiveScore = 73 }
+		local runtimeKeys = { "getrunningscripts", "getloadedmodules", "getsenv", "getscriptclosure",
+			"getscriptthread", "getallthreads", "getscriptfromthread", "getconstants", "getupvalues" }
+		local previousRuntime = {}
+		for _, key in runtimeKeys do previousRuntime[key] = deps.env[key] end
+		deps.env.getrunningscripts = function() return { runtimeScript } end
+		deps.env.getloadedmodules = function() return {} end
+		deps.env.getsenv = function(script) assert(script == runtimeScript) return runtimeEnvironment end
+		deps.env.getscriptclosure = function(script) assert(script == runtimeScript) return runtimeClosure end
+		deps.env.getscriptthread = function(script) assert(script == runtimeScript) return runtimeThread end
+		deps.env.getallthreads = function() return { runtimeThread, otherThread } end
+		deps.env.getscriptfromthread = function(thread)
+			return if thread == runtimeThread then runtimeScript else nil
+		end
+		deps.env.getconstants = function(value) assert(value == runtimeClosure) return { "RuntimeToken" } end
+		deps.env.getupvalues = function(value) assert(value == runtimeClosure) return { 73 } end
+		game.DescendantAdded:Fire(runtimeScript)
+		app.Open()
+		flushTasks()
+		tab("Search").Activated:Fire()
+		toolbar.SearchField.Clear.Activated:Fire()
+		query("runtimetoken")
+		assert(row(results, "Closure") and row(body.Details.Rows, "Data").Cell2.Text == "Runtime")
+		query("livescore")
+		assert(row(results, "Environment.LiveScore").Cell2.Text == "Number")
+		assert(row(body.Details.Rows, "Value").Cell2.Text == "73")
+		tab("Threads").Activated:Fire()
+		flushTasks()
+		assert(row(results, "RuntimeFixture").Cell3.Text == "Suspended")
+		assert(content.Status.Text == "2 threads")
+		app.Hide()
+		for _, key in runtimeKeys do deps.env[key] = previousRuntime[key] end
+		game.DescendantRemoving:Fire(runtimeScript)
+		runtimeScript:Destroy()
+		flushTasks()
+		print("PASS: runtime scripts, closure values, environments and VM threads")
+	end
+	do
 		local originalService, originalEditor = service.RunService, service.ScriptEditorService
 		local closed = Instance.new("LocalScript", workspace)
 		local other = Instance.new("ModuleScript", folder)

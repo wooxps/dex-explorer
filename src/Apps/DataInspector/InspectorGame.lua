@@ -1,9 +1,9 @@
 --!strict
 
-local Main, Game, Apps, service
+local Main, Game, Apps, service, env
 
 local function InitDeps(deps: any): ()
-	Main, Game, Apps, service = deps.Main, deps.Game or game, deps.Apps, deps.service
+	Main, Game, Apps, service, env = deps.Main, deps.Game or game, deps.Apps, deps.service, deps.env
 end
 
 local Excluded = { CorePackages = true, CoreGui = true, RobloxReplicatedStorage = true, RobloxPluginGuiService = true }
@@ -178,6 +178,66 @@ local function SharedInput(): any
 	}
 end
 
+local function RuntimeInputs(checkpoint: () -> boolean, identity: (any) -> string, includeThreads: boolean,
+	includeModules: boolean): any
+	local inputs, seenScripts, seenThreads = {}, {}, {}
+	local function AddScripts(read: any, state: string): boolean
+		if type(read) ~= "function" then return true end
+		local ok, scripts = pcall(read)
+		if not ok or type(scripts) ~= "table" then return true end
+		for i, object in scripts do
+			if i % 32 == 0 and not checkpoint() then return false end
+			if typeof(object) ~= "Instance" or seenScripts[object] then continue end
+			seenScripts[object] = true
+			local fields = { Status = state }
+			if type(env.getsenv) == "function" then
+				local success, value = pcall(env.getsenv, object)
+				if success and type(value) == "table" then fields.Environment = value end
+			end
+			if type(env.getscriptclosure) == "function" then
+				local success, value = pcall(env.getscriptclosure, object)
+				if success and type(value) == "function" then fields.Closure = value end
+			end
+			if type(env.getscriptthread) == "function" then
+				local success, value = pcall(env.getscriptthread, object)
+				if success and type(value) == "thread" then
+					fields.Thread = value
+					seenThreads[value] = true
+				end
+			end
+			local success, location = pcall(object.GetFullName, object)
+			table.insert(inputs, {
+				Name = object.Name, Kind = object.ClassName, Id = "runtime/" .. identity(object),
+				Object = object, Location = if success then location else object.Name,
+				Runtime = state, Value = fields,
+			})
+		end
+		return true
+	end
+	if not AddScripts(env.getrunningscripts, "Running") then return nil end
+	if includeModules and not AddScripts(env.getloadedmodules, "Loaded module") then return nil end
+	if includeThreads and type(env.getallthreads) == "function" then
+		local ok, threads = pcall(env.getallthreads)
+		if ok and type(threads) == "table" then
+			for i, thread in threads do
+				if i % 32 == 0 and not checkpoint() then return nil end
+				if type(thread) ~= "thread" or seenThreads[thread] then continue end
+				local object
+				if type(env.getscriptfromthread) == "function" then
+					local success, script = pcall(env.getscriptfromthread, thread)
+					if success and typeof(script) == "Instance" then object = script end
+				end
+				table.insert(inputs, {
+					Name = if object then object.Name else "Thread " .. identity(thread),
+					Kind = "Thread", Id = "thread/" .. identity(thread), Object = object,
+					Runtime = "Thread", Value = thread,
+				})
+			end
+		end
+	end
+	return inputs
+end
+
 local function Watch(item: any, changed: () -> ()): () -> ()
 	local object = item.Object
 	local signal = if item.Attribute then object:GetAttributeChangedSignal(item.Attribute)
@@ -194,10 +254,21 @@ local function CopyPath(item: any): string
 	return Apps.Explorer.GetInstancePath(item.Object, true) .. (item.Suffix or "")
 end
 
+local function GetConstants(value: (...any) -> ...any): any
+	if type(env.getconstants) ~= "function" then return nil end
+	return env.getconstants(value)
+end
+
+local function GetUpvalues(value: (...any) -> ...any): any
+	if type(env.getupvalues) ~= "function" then return nil end
+	return env.getupvalues(value)
+end
+
 local function CreateModule(): any
 	return table.freeze({
 		Scan = Scan, SharedInput = SharedInput, Watch = Watch, Sync = Sync, CopyPath = CopyPath,
-		Scripts = Scripts, SourceReader = SourceReader,
+		Scripts = Scripts, SourceReader = SourceReader, RuntimeInputs = RuntimeInputs,
+		GetConstants = GetConstants, GetUpvalues = GetUpvalues,
 	})
 end
 

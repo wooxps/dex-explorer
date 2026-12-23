@@ -58,9 +58,13 @@ local function CreateModule(): any
 		return index and (index.ById[active.Selected] or index.ById[active.Id])
 	end
 	local function OpenSource(item: any, line: number?): ()
-		if not item or not item.Root.Source then return end
+		if not item then return end
 		local root = item.Root
 		local viewer = Apps.ScriptViewer
+		if not root.Source then
+			if root.Runtime and typeof(root.Object) == "Instance" then viewer.ViewScript(root.Object) end
+			return
+		end
 		local doc = viewer.OpenDocument(if root.Document then root.Document.id else root.Object,
 			root.Name, root.Source, root.Object)
 		if not doc then return end
@@ -192,7 +196,7 @@ local function CreateModule(): any
 		local item = index.ById[active.Id]
 		local source = item and item.Root.Source ~= nil
 		local preview = active.Mode == "Inspect" and source and item.Kind ~= "Table" and item ~= item.Root
-		active.Source = source
+		active.Source = source or (item and item.Root.Runtime and typeof(item.Root.Object) == "Instance")
 		local scope = index.ById[active.Scope]
 		active.ScopeName = scope and ("Search " .. scope.Name)
 		view.Tabs(tabs, active)
@@ -263,6 +267,7 @@ local function CreateModule(): any
 	end
 	Activate = function(tab: any, navigating: boolean?): ()
 		if not tab or not table.find(tabs, tab) then return end
+		local previous = active
 		if tab ~= active then
 			if not navigating then
 				Push(past, active)
@@ -276,6 +281,7 @@ local function CreateModule(): any
 		view.Left.Scroll(tab.Scroll or 0)
 		view.Right.Scroll(0)
 		view.Refs.Scroll(0)
+		if tab == threads and previous ~= threads then Refresh() end
 	end
 	events.Activate = Activate
 	function events.Close(tab: any): ()
@@ -394,7 +400,7 @@ local function CreateModule(): any
 		if item then
 			Add("Open in New Tab", function() Inspect(item) end, "bridge/external-v2")
 			if not item.Game then Add("Find References", function() Inspect(item, "References") end, "bridge/search") end
-			if item.Root.Source then
+			if item.Root.Source or (item.Root.Runtime and typeof(item.Root.Object) == "Instance") then
 				Add("Open Script", function() OpenSource(item, row.Line or (row.Reference and row.Reference.Line)) end)
 			end
 			if item.Constants and not item.TopLevel and #item.Constants > 0 then
@@ -427,7 +433,7 @@ local function CreateModule(): any
 			popup:Add({ Name = kind, Checked = active.Filter == kind, OnClick = function()
 				active.Filter = kind
 				active.Scroll = 0
-				Activate(active)
+				if rows.SourceSearch(active) then Refresh() else Activate(active) end
 			end })
 		end
 		if active == search and index then
@@ -589,6 +595,10 @@ local function CreateModule(): any
 					gameData = snapshot
 				end
 				local docs, inputs, known = Collect()
+				local runtime = gameSource.RuntimeInputs(Current, Identity, active == threads,
+					rows.SourceSearch(active))
+				if not runtime then return nil end
+				for _, input in runtime do table.insert(inputs, input) end
 				local data = Apps.InspectorData
 				local built = data.Build(docs, inputs, Current, gameData)
 				if not built or not includeProject then return built end

@@ -50,6 +50,7 @@ local function Root(index: any, input: any): any
 	local root: any = {
 		Name = input.Name, Kind = input.Kind or "Script", Id = input.Id, Path = input.Name,
 		Source = input.Source, Document = input.Document, Object = input.Object, Location = input.Location,
+		Runtime = input.Runtime,
 		Children = {}, References = {},
 	}
 	root.Root = root
@@ -292,13 +293,13 @@ local function SortChildren(items: any, checkpoint: () -> boolean): boolean
 	return true
 end
 
-local function Runtime(index: any, input: any, seen: any, checkpoint: () -> boolean): boolean
+local function Runtime(index: any, input: any, seen: any, checkpoint: () -> boolean, reader: any): boolean
 	local root = Root(index, input)
 	local scanned = 0
 	local function Visit(parent: any, name: string, value: any, depth: number): any
 		local kind = typeof(value)
 		local label = kind:sub(1, 1):upper() .. kind:sub(2)
-		local direct = input.Include and depth == 0
+		local direct = (input.Include or input.Runtime) and depth == 0
 		local entry = if direct then root else Add(index, parent, name, label, Text(value), nil)
 		if kind == "string" then entry.Copy = value end
 		local reference = kind == "table" or kind == "thread" or kind == "function" or type(value) == "userdata"
@@ -313,11 +314,35 @@ local function Runtime(index: any, input: any, seen: any, checkpoint: () -> bool
 			if not direct then Reference(entry, parent, nil, entry.Name) end
 		end
 		if kind == "thread" then
+			if input.Runtime and entry.Name == "Thread" then entry.Name = input.Name end
 			InspectThread(entry, value)
 			table.insert(index.Threads, entry)
-		elseif kind == "function" and debug and debug.info then
-			local ok, file, line = pcall(debug.info, value, "sl")
-			if ok then entry.File, entry.Line = file, line end
+		elseif kind == "function" then
+			if debug and debug.info then
+				local ok, file, line = pcall(debug.info, value, "sl")
+				if ok then entry.File, entry.Line = file, line end
+			end
+			local getConstants = input.Runtime and reader and reader.GetConstants
+			local getUpvalues = input.Runtime and reader and reader.GetUpvalues
+			if getConstants then
+				local ok, values = pcall(getConstants, value)
+				if ok and type(values) == "table" then
+					entry.Constants = {}
+					for _, constant in values do table.insert(entry.Constants, Text(constant)) end
+				end
+			end
+			if getUpvalues then
+				local ok, values = pcall(getUpvalues, value)
+				if ok and type(values) == "table" then
+					entry.Upvalues = {}
+					for key, upvalue in values do
+						local child = Visit(entry, "Upvalue " .. tostring(key), upvalue, depth + 1)
+						if not child then return nil end
+						table.insert(entry.Upvalues, child)
+					end
+				end
+			end
+			if entry.Constants or entry.Upvalues then table.insert(index.Functions, entry) end
 		elseif kind == "Instance" then
 			entry.Object = value
 			entry.Kind = value.ClassName
@@ -411,7 +436,7 @@ local function CreateModule(apps: any): any
 		local seen = {}
 		local sharedInput = apps.InspectorGame and apps.InspectorGame.SharedInput()
 		if sharedInput then
-			if not Runtime(index, sharedInput, seen, checkpoint) then return nil end
+			if not Runtime(index, sharedInput, seen, checkpoint, apps.InspectorGame) then return nil end
 			index.SharedLimited, index.Limited = index.Limited, nil
 			if #index.All == 0 then
 				table.remove(index.Roots)
@@ -424,7 +449,7 @@ local function CreateModule(apps: any): any
 		end
 		for _, input in inputs do
 			if not checkpoint() then return nil end
-			if not Runtime(index, input, seen, checkpoint) then return nil end
+			if not Runtime(index, input, seen, checkpoint, apps.InspectorGame) then return nil end
 		end
 		for i, item in index.All do
 			if i % 128 == 0 and not checkpoint() then return nil end
@@ -477,7 +502,8 @@ local function CreateModule(apps: any): any
 			return false, nil
 		elseif filter == "Upvalues" then
 			for _, value in entry.Upvalues or {} do
-				if value.Name:lower():find(query, 1, true) then return true, nil end
+				if value.Name:lower():find(query, 1, true)
+					or (entry.Root.Runtime and value.Value:lower():find(query, 1, true)) then return true, nil end
 			end
 			return false, nil
 		elseif filter ~= "All" and filter ~= entry.Kind and filter ~= entry.State then

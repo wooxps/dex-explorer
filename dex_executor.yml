@@ -87,7 +87,17 @@ globals:
     any: true
   getscriptclosure:
     any: true
+  getrunningscripts:
+    any: true
+  getscriptthread:
+    any: true
+  getscriptfromthread:
+    any: true
+  getallthreads:
+    any: true
   getsenv:
+    any: true
+  gettenv:
     any: true
   islclosure:
     any: true

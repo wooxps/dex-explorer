@@ -737,6 +737,13 @@ Main = (function()
 		env.getclipboard = getclipboard or get_clipboard
 		env.getnilinstances = getnilinstances or get_nil_instances
 		env.getloadedmodules = getloadedmodules
+		env.getrunningscripts = getrunningscripts
+		env.getscriptclosure = getscriptclosure
+		env.getscriptthread = getscriptthread
+		env.getscriptfromthread = getscriptfromthread
+		env.getallthreads = getallthreads
+		env.getsenv = getsenv
+		env.gettenv = gettenv
 
 		env.isViableDecompileScript = function(obj)
 			if obj:IsA("ModuleScript") then

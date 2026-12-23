@@ -150,6 +150,30 @@ assert(data.Attach(combined, project, { [existing] = true }, current))
 assert(#combined.Functions == before and not combined.ById[sell.Id])
 assert(data.Attach(combined, project, {}, current))
 assert(combined.ById[sell.Id] == sell and combined.ById["2"] and combined.ById[doc.Id])
+local previousGame = apps.InspectorGame
+local function liveClosure() end
+apps.InspectorGame = {
+	SharedInput = function() return nil end,
+	GetConstants = function(value)
+		assert(value == liveClosure)
+		return { "LiveToken", 8 }
+	end,
+	GetUpvalues = function(value)
+		assert(value == liveClosure)
+		return { [1] = 93, [2] = { Item = "LiveItem" } }
+	end,
+}
+local runtime = assert(data.Build({}, { {
+	Id = "runtime", Name = "RunningScript", Kind = "LocalScript", Runtime = "Running",
+	Value = { Closure = liveClosure, Environment = { Score = 11 }, Thread = worker },
+} }, current))
+local runningRoot = runtime.Roots[1]
+local closure = child(runningRoot, "Closure")
+assert(runningRoot.Runtime == "Running" and closure.Upvalues[1].Value == "93")
+assert(child(closure.Upvalues[2], "Item").Value == "LiveItem")
+assert(data.Match(closure, "livetoken", "Constants") and data.Match(closure, "93", "Upvalues"))
+assert(#runtime.Threads == 1 and runtime.Threads[1].State == "Dead")
+apps.InspectorGame = previousGame
 print("PASS: closed script source, top-level literals, nested captures, access failures, independent limits and cancellation")
 print("PASS: large shared tables keep document and plugin inspection available")
 print("PASS: Data Inspector parses scoped references, fields, constants and upvalues, respects cycles, raw tables, thread state, cancellation and limits")

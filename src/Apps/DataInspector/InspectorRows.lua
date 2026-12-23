@@ -186,6 +186,9 @@ local function CreateModule(apps: any): any
 		if Section("General") then
 			Field("Name", item.Name)
 			Field("Type", item.Kind)
+			if item.Root.Runtime then Field("Data", "Runtime") end
+			if item.Runtime then Field("Status", item.Runtime) end
+			if item.Root.Runtime and item.Root.Location then Field("Path", item.Root.Location) end
 			if item.State then Field("State", item.State) end
 			if item.Suffix then
 				Field("Instance", item.Location)
