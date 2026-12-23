@@ -313,10 +313,16 @@ ChangeBalance(3)]])
 		assert(coroutine.resume(otherThread))
 		local function runtimeClosure() end
 		local runtimeEnvironment = { LiveScore = 73 }
+		local functionEnvironment = { Secret = 17 }
 		local runtimeKeys = { "getrunningscripts", "getloadedmodules", "getsenv", "getscriptclosure",
 			"getscriptthread", "getallthreads", "getscriptfromthread", "getconstants", "getupvalues",
-			"gettenv", "decompile", "filtergc" }
+			"gettenv", "decompile" }
 		local previousRuntime = {}
+		local previousEnvironmentReader = Apps.InspectorFunctionEnvironment
+		Apps.InspectorFunctionEnvironment = { Read = function(value)
+			assert(value == runtimeClosure)
+			return functionEnvironment
+		end }
 		for _, key in runtimeKeys do previousRuntime[key] = deps.env[key] end
 		deps.env.getrunningscripts = function() return { runtimeScript } end
 		deps.env.getloadedmodules = function() return {} end
@@ -331,9 +337,6 @@ ChangeBalance(3)]])
 		deps.env.getupvalues = function(value) assert(value == runtimeClosure) return { 73 } end
 		deps.env.gettenv = function(value) assert(value == runtimeThread) return { ThreadScore = 5 } end
 		deps.env.decompile = function(value) assert(value == runtimeClosure) return "return 'DecompiledRuntime'" end
-		deps.env.filtergc = function(kind, options)
-			return if kind == "function" and options.Environment == runtimeEnvironment then { runtimeClosure } else {}
-		end
 		game.DescendantAdded:Fire(runtimeScript)
 		app.Open()
 		flushTasks()
@@ -345,6 +348,10 @@ ChangeBalance(3)]])
 		flushTasks()
 		assert(row(results, "1") and row(results, "1").Cell2.Text:find("DecompiledRuntime"))
 		assert(row(body.Details.Rows, "Environment"))
+		local environmentName = row(body.Details.Rows, "Environment").Cell2.Text
+		row(body.Details.Rows, "Environment").Activated:Fire()
+		flushTasks()
+		assert(row(results, "Secret").Cell3.Text == "17")
 		tab("Search").Activated:Fire()
 		query("livescore")
 		assert(row(results, "Environment.LiveScore").Cell2.Text == "Number")
@@ -359,8 +366,10 @@ ChangeBalance(3)]])
 		tab("Search").Activated:Fire()
 		tab("Closure").Close.Activated:Fire()
 		tab("RuntimeFixture").Close.Activated:Fire()
+		tab(environmentName).Close.Activated:Fire()
 		app.Hide()
 		for _, key in runtimeKeys do deps.env[key] = previousRuntime[key] end
+		Apps.InspectorFunctionEnvironment = previousEnvironmentReader
 		game.DescendantRemoving:Fire(runtimeScript)
 		runtimeScript:Destroy()
 		flushTasks()

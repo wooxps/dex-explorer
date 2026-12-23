@@ -335,11 +335,9 @@ local function CreateModule(): any
 					return
 				end
 				if item.Function then
-					for _, child in item.Root.Children do
-						if child.Name ~= "Environment" or not child.Raw then continue end
-						local ok, matches = pcall(gameSource.HasFunctionEnvironment, item.Function, child.Raw)
-						if ok and matches then item.FunctionEnvironment = child.Target or child end
-						break
+					local ok, environment = pcall(Apps.InspectorFunctionEnvironment.Read, item.Function)
+					if ok and type(environment) == "table" and open and snapshot == revision then
+						item.FunctionEnvironment = Apps.InspectorData.AttachRuntime(index, environment, Identity)
 					end
 					local success, source = pcall(gameSource.Decompile, item.Function)
 					if success and source and source ~= "" then item.DecompiledSource = source end

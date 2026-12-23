@@ -374,7 +374,7 @@ parts += [f'local editorControl=(function()\n{source}\nend)()\neditorControl.Ini
 parts += [(root / 'tests/editor_reference_results.spec.luau').read_text(encoding='utf-8')]
 parts += [(root / 'tests/editor_global_search_integration.spec.luau').read_text(encoding='utf-8')]
 parts.append("local shared = {}\n")
-for name in ['InspectorGrid', 'InspectorView', 'InspectorRows', 'InspectorData', 'InspectorGame', 'DataInspector']:
+for name in ['InspectorGrid', 'InspectorView', 'InspectorRows', 'InspectorData', 'InspectorFunctionEnvironment', 'InspectorGame', 'DataInspector']:
     parts.append('do local control=(function()\n'+ui_source(name)+'\nend)() if control.InitDeps then control.InitDeps(deps) end Apps.'+name+'=control.Main(Apps) end\n')
 parts += [(root / 'tests/inspector_ui.spec.luau').read_text(encoding='utf-8')]
 

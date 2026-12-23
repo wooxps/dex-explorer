@@ -335,13 +335,6 @@ local function GetMetatable(value: any): any
 	return env.getrawmetatable(value)
 end
 
-local function HasFunctionEnvironment(value: (...any) -> ...any, environment: any): boolean?
-	if type(env.filtergc) ~= "function" then return nil end
-	local ok, functions = pcall(env.filtergc, "function", { Environment = environment }, false)
-	if not ok or type(functions) ~= "table" then return nil end
-	return table.find(functions, value) ~= nil
-end
-
 local function CreateModule(): any
 	return table.freeze({
 		Scan = Scan, SharedInput = SharedInput, Watch = Watch, Sync = Sync, CopyPath = CopyPath,
@@ -349,7 +342,7 @@ local function CreateModule(): any
 		GetConstants = GetConstants, GetUpvalues = GetUpvalues,
 		ActiveClosures = ActiveClosures, Decompile = Decompile, GetGC = GetGC,
 		ReferenceCandidates = ReferenceCandidates,
-		GetThreadEnvironment = GetThreadEnvironment, HasFunctionEnvironment = HasFunctionEnvironment,
+		GetThreadEnvironment = GetThreadEnvironment,
 		GetMetatable = GetMetatable,
 	})
 end

@@ -1,6 +1,9 @@
 --!strict
 
 local apps = {}
+local function Example() end
+local functionEnvironment = require("../src/Apps/DataInspector/InspectorFunctionEnvironment").Main().Read(Example)
+assert(type(functionEnvironment) == "table")
 apps.EditorParserCore = require("../src/Packages/LuauParser/EditorParserCore").Main()
 apps.EditorParser = require("../src/Apps/ScriptViewer/Services/EditorParser").Main(apps)
 local data = require("../src/Apps/DataInspector/InspectorData").Main(apps)

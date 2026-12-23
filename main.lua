@@ -209,6 +209,7 @@ Main = (function()
 		"InspectorView",
 		"InspectorRows",
 		"InspectorData",
+		"InspectorFunctionEnvironment",
 		"InspectorGame",
 		"DataInspector",
 		"EditorHitTest",
