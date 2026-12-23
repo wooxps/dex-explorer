@@ -14,7 +14,7 @@ local function Main()
 	function View.Create(parent, ui, actions)
 		local controls = {}
 		local inset, textX, rowHeight = 20, 61, 116
-		local guide = "https://github.com/wooxps/dex-explorer/blob/main/docs/mcp/SETUP.md"
+		local guide = "https://wooxps.github.io/dex-explorer-docs/docs/dex-mcp/"
 		local steps = {
 			{ "Set up Dex MCP", "Add dex-mcp.mjs as a stdio MCP server.", "Copy setup link", guide, 121 },
 			{

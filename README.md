@@ -15,13 +15,13 @@
 <p align="center">
   <a href="#run-dex"><strong>Run Dex</strong></a>
   &nbsp;·&nbsp;
-  <a href="docs/USAGE.md">User guide</a>
+  <a href="https://wooxps.github.io/dex-explorer-docs/docs/using-dex/">User guide</a>
   &nbsp;·&nbsp;
-  <a href="docs/USAGE.md#data-inspector">Data Inspector</a>
+  <a href="https://wooxps.github.io/dex-explorer-docs/docs/data-inspector/">Data Inspector</a>
   &nbsp;·&nbsp;
-  <a href="docs/PLUGINS.md">Plugins</a>
+  <a href="https://wooxps.github.io/dex-explorer-docs/docs/plugins/">Plugins</a>
   &nbsp;·&nbsp;
-  <a href="docs/mcp/SETUP.md">Dex MCP</a>
+  <a href="https://wooxps.github.io/dex-explorer-docs/docs/dex-mcp/">Dex MCP</a>
 </p>
 
 ## Run Dex
@@ -40,23 +40,23 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/wooxps/dex-explorer/m
 
 ## Features
 
-- [Explorer and Properties](docs/USAGE.md#explorer-and-properties) with searches by class or property, editing several objects at once, and actions such as highlighting objects or viewing players.
-- [Script Editor](docs/USAGE.md#script-editor) with Luau autocomplete, types and docs on hover, formatting, and navigation to definitions.
-- [Find in Place](docs/USAGE.md#find-in-place) to search scripts and open a result at its line.
-- [Data Inspector](docs/USAGE.md#data-inspector) to search constants and upvalues, inspect functions and tables, follow references, save constant signatures and explore threads.
-- [Asset Manager and 3D Viewer](docs/USAGE.md#assets-and-3d-previews) to preview assets, download them, and see where they're used.
-- [Save Instance](docs/USAGE.md#save-instance) with UniversalSynSaveInstance by default and an option to use the executor's version.
-- [Input Macros](docs/USAGE.md#input-macros) to record and replay keyboard and mouse input, with speed, timing, and loop controls.
-- [Plugins](docs/PLUGINS.md) for adding tools, menu actions, and shortcuts.
-- [Dex MCP](docs/mcp/SETUP.md) for using Dex from Codex and other MCP clients.
+- [Explorer and Properties](https://wooxps.github.io/dex-explorer-docs/docs/using-dex/#explorer-and-properties) with searches by class or property, editing several objects at once, and actions such as highlighting objects or viewing players.
+- [Script Editor](https://wooxps.github.io/dex-explorer-docs/docs/using-dex/#script-editor) with Luau autocomplete, types and docs on hover, formatting, and navigation to definitions.
+- [Find in Place](https://wooxps.github.io/dex-explorer-docs/docs/using-dex/#find-in-place) to search scripts and open a result at its line.
+- [Data Inspector](https://wooxps.github.io/dex-explorer-docs/docs/data-inspector/) to search constants and upvalues, inspect functions and tables, follow references, save constant signatures and explore threads.
+- [Asset Manager and 3D Viewer](https://wooxps.github.io/dex-explorer-docs/docs/using-dex/#assets-and-3d-previews) to preview assets, download them, and see where they're used.
+- [Save Instance](https://wooxps.github.io/dex-explorer-docs/docs/using-dex/#save-instance) with UniversalSynSaveInstance by default and an option to use the executor's version.
+- [Input Macros](https://wooxps.github.io/dex-explorer-docs/docs/using-dex/#input-macros) to record and replay keyboard and mouse input, with speed, timing, and loop controls.
+- [Plugins](https://wooxps.github.io/dex-explorer-docs/docs/plugins/) for adding tools, menu actions, and shortcuts.
+- [Dex MCP](https://wooxps.github.io/dex-explorer-docs/docs/dex-mcp/) for using Dex from Codex and other MCP clients.
 
-Also includes [Transform Tools](docs/USAGE.md#transform-tools), a [Terminal](docs/USAGE.md#terminal), and a [Reconstructor](docs/USAGE.md#reconstructor).
+Also includes [Transform Tools](https://wooxps.github.io/dex-explorer-docs/docs/using-dex/#transform-tools), a [Terminal](https://wooxps.github.io/dex-explorer-docs/docs/using-dex/#terminal), and a [Reconstructor](https://wooxps.github.io/dex-explorer-docs/docs/using-dex/#reconstructor).
 
 ### Data Inspector
 
 Data Inspector combines accessible live data with analysis of readable Luau source. It can browse running scripts, loaded modules, function environments, closures, constants, current upvalues and threads when the executor provides the required inspection functions. Open an object in its own tab to explore its fields and references. Function details can include a script path and decompiled preview when available.
 
-Source searches also cover readable scripts that are not running. Their constants and captured variables come from source analysis; they do not represent private live values. [See the user guide](docs/USAGE.md#data-inspector) for filters, signatures, source limits and executor dependent behavior.
+Source searches also cover readable scripts that are not running. Their constants and captured variables come from source analysis; they do not represent private live values. [See the user guide](https://wooxps.github.io/dex-explorer-docs/docs/data-inspector/) for filters, signatures, source limits and executor dependent behavior.
 
 ## Performance
 
@@ -81,16 +81,18 @@ Each column reports the median of nine runs of the same Luau CLI benchmark on an
 
 These compare the search and syntax coloring functions. Sorting, frame waits and UI rendering are excluded. They do not measure FPS or the full time from typing to seeing results. Timings vary by game, executor and hardware.
 
-[Recorded results](tests/fixtures/original-dex-benchmark.json) · [Run the benchmark](BUILDING.md#performance-reports) · [Benchmark source](tests/benchmark_dex.py)
+[Recorded results](tests/fixtures/original-dex-benchmark.json) · [Run the benchmark](https://wooxps.github.io/dex-explorer-docs/docs/building/#performance-reports) · [Benchmark source](tests/benchmark_dex.py)
 
 </details>
 
 ## Documentation
 
-- [User guide](docs/USAGE.md)
-- [Installing and writing plugins](docs/PLUGINS.md)
-- [Dex MCP setup](docs/mcp/SETUP.md)
-- [Building from source](BUILDING.md)
+[Dex documentation](https://wooxps.github.io/dex-explorer-docs/)
+
+- [User guide](https://wooxps.github.io/dex-explorer-docs/docs/using-dex/)
+- [Installing and writing plugins](https://wooxps.github.io/dex-explorer-docs/docs/plugins/)
+- [Dex MCP setup](https://wooxps.github.io/dex-explorer-docs/docs/dex-mcp/)
+- [Building from source](https://wooxps.github.io/dex-explorer-docs/docs/building/)
 
 ## Help
 

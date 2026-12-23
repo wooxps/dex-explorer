@@ -64,11 +64,11 @@ def main():
     assert git('branch','--show-current',capture=True)=='main', 'Publish from main'
     # Explicit publish list excludes local tools, executor settings, reference
     # dumps, legacy vendor bundles, backups and generated offline builds.
-    paths=['src','mcp','docs/mcp','docs/LUAU-LICENSE.txt','docs/PLUGINS.md','docs/USSI-LICENSE.txt',
+    paths=['src','mcp','docs/LUAU-LICENSE.txt','docs/USSI-LICENSE.txt',
            'main.lua','header.lua','studio_assets.lua','manifest.json','README.md',
            'assets/dex-icons.png','scripts/pack_studio_icons.py',
            'scripts/embed_native_find_icons.py','scripts/embed_current_find_assets.py','scripts/extract_resize_cursors.py','scripts/embed_quick_action_icons.py','scripts/generate_editor_signatures.py',
-           'LICENSE','BUILDING.md',
+           'LICENSE',
            'build.py','build.bat','tools.lock.json','selene.toml','dex_executor.yml',
            '.gitignore','.gitattributes','scripts/package_runtime.py','scripts/compact_hosted_source.py',
            'scripts/publish_github.py','scripts/check_studio_properties.py','scripts/extract_studio_properties.py','scripts/build_studio_test.py','scripts/package_react.py','scripts/vendor_react.py','scripts/embed_studio_images.py','scripts/embed_editor_menu_assets.py','scripts/embed_transform_icons.py',
