@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "ab41a69f291cbbcf9b3b",
+  "release": "4eb5863faeb6a4244ffc",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -703,9 +703,9 @@
       "sha256": "9148bbe548630e3254dd6f59da409b53973fca3ff404a35378eb9ede21e0380e"
     },
     "src/Apps/Launcher/LauncherTools.lua": {
-      "bytes": 11469,
-      "checksum": 240836443,
-      "sha256": "36c4fbdce0e93922e0fff4cd1624c7fa95b325213b2bce10dd85441dd17fa28c"
+      "bytes": 11466,
+      "checksum": 3167673884,
+      "sha256": "68d83d185ee908b8b67fb64744de8b82b87c17bfaf552683e6e4b9183cf4e621"
     },
     "src/Apps/ModelViewer/Components/PreviewCamera.lua": {
       "bytes": 3024,

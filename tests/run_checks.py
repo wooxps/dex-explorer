@@ -529,7 +529,7 @@ assert(found,"Explorer launcher preserved")
 assert(Main.AppsContainer["Script Editor"].LayoutOrder < Main.AppsContainer["Terminal"].LayoutOrder,"script tools are grouped in order")
 local expectedIcons={
  ["Explorer"]="menu/tool/explorer",["Properties"]="menu/tool/properties",["Click part to select"]="native/transform/ribbon/select",["Click UI to select"]="menu/tool/ui_select",
- ["Input Macros"]="macro/play",["Script Editor"]="menu/tool/script",["Terminal"]="menu/tool/terminal",["Save Instance"]="menu/tool/save",["3D Viewer"]="menu/tool/viewer",
+ ["Input Macros"]="macro/play",["Script Editor"]="menu/tool/script",["Terminal"]="bridge/commands",["Save Instance"]="menu/tool/save",["3D Viewer"]="menu/tool/viewer",
 }
 local iconCount=0
 for _,row in ipairs(Main.AppsContainer:GetChildren()) do

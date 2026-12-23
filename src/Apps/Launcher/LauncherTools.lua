@@ -291,7 +291,7 @@ local function CreateModule(): any
 			Window = ScriptViewer.Window,
 		})
 
-		Main.CreateApp({ Name = "Terminal", Icon = Main.GetStudioIcon("menu/tool/terminal"), Window = Terminal.Window })
+		Main.CreateApp({ Name = "Terminal", Icon = Main.GetStudioIcon("bridge/commands"), Window = Terminal.Window })
 		local spyControl, spyLoading
 		spyControl = Main.CreateApp({
 			Name = "Spy",
