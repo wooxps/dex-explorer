@@ -483,7 +483,7 @@ local function CreateModule(): any
 		end
 		menu:Hide()
 		menu:Clear()
-		menu.Iconless = true
+		menu.Iconless = false
 		return menu
 	end
 	local function Copy(text: string): ()
@@ -494,6 +494,7 @@ local function CreateModule(): any
 		if row.Section then return end
 		local item = row.Item
 		local actions = Menu()
+		actions.Iconless = true
 		local function Add(name: string, callback: () -> ()): ()
 			actions:Add({ Name = name, OnClick = callback })
 		end
@@ -589,7 +590,7 @@ local function CreateModule(): any
 				if type(signature) ~= "table" or type(signature.Name) ~= "string"
 					or type(signature.Values) ~= "table" then continue end
 				count += 1
-				popup:Add({ Name = signature.Name,
+				popup:Add({ Name = signature.Name, Icon = Main.GetStudioIcon("native/editor/completion/function"),
 					Submenu = {
 						{ Name = "Find Matches", OnClick = function() UseSignature(signature) end },
 						{ Name = "Remove Signature", OnClick = function()
