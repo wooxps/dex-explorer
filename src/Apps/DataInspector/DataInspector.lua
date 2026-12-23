@@ -38,7 +38,7 @@ local function CreateModule(): any
 	local identities, nextId = setmetatable({}, { __mode = "k" }), 0
 	local registrations, runs = {}, {}
 	local requested, chosenScript, gameData
-	local includeProject, project = false, nil
+	local includeProject, project, projectLoading, threadsLoaded = false, nil, false, false
 	local gameSource = Apps.InspectorGame
 	local watching, queued = {}, false
 	local rows = Apps.InspectorRows
@@ -81,6 +81,30 @@ local function CreateModule(): any
 		view.Right.Set({ { if item then item.Name else "Details", 0 }, { "", 0.46 } },
 			fields, "", nil, if item then item.Icon or item.Kind else nil, format)
 		events.Viewport()
+	end
+	local function LoadThreadFrames(item: any): ()
+		if not item or item.Kind ~= "Thread" or not item.Raw or item.Frames or item.FramesPending then return end
+		item.FramesPending = true
+		local snapshot = revision
+		task.defer(function()
+			local deadline = os.clock() + 0.004
+			local function Current(): boolean
+				if os.clock() >= deadline then
+					task.wait()
+					deadline = os.clock() + 0.004
+				end
+				return open and snapshot == revision
+			end
+			local ok, frames = pcall(Apps.InspectorData.ReadThreadFrames, item.Raw, Current)
+			item.FramesPending = nil
+			if not ok or not frames or not Current() then return end
+			item.Frames = frames
+			if active.Mode == "Inspect" and active.Id == item.Id then
+				Render()
+			elseif Selected() == item then
+				Details(item)
+			end
+		end)
 	end
 	local function Disconnect(): ()
 		for _, disconnect in watching do disconnect() end
@@ -157,7 +181,8 @@ local function CreateModule(): any
 		end
 		view.Left.Set(columns, output, empty, active.Selected, nil, result.Format)
 		Details(item)
-		if sources and not active.Scope and not includeProject then
+		LoadThreadFrames(item)
+		if sources and not active.Scope and not index.Project and not projectLoading then
 			includeProject = true
 			Refresh()
 		elseif sources and not active.Scope and not index.Project then
@@ -287,7 +312,7 @@ local function CreateModule(): any
 		view.Left.Scroll(tab.Scroll or 0)
 		view.Right.Scroll(0)
 		view.Refs.Scroll(0)
-		if tab == threads and previous ~= threads then Refresh() end
+		if tab == threads and previous ~= threads and not threadsLoaded then Refresh() end
 	end
 	events.Activate = Activate
 	function events.Close(tab: any): ()
@@ -327,6 +352,7 @@ local function CreateModule(): any
 			table.insert(tabs, tab)
 		end
 		Activate(tab)
+		if mode == "Inspect" then LoadThreadFrames(item) end
 		local function LoadDetails(): ()
 			local scriptObject = item == item.Root and item.Root.Runtime and typeof(item.Object) == "Instance"
 				and item.Object:IsA("LuaSourceContainer")
@@ -453,6 +479,7 @@ local function CreateModule(): any
 			view.Left.Select(row.Key)
 			view.Right.Scroll(0)
 			Details(item)
+			LoadThreadFrames(item)
 		end
 	end
 	function events.Search(query: string): ()
@@ -678,15 +705,26 @@ local function CreateModule(): any
 		if rescan then gameData, project = nil, nil end
 		revision += 1
 		local ticket = revision
-		Message(if includeProject and not project then "Reading script sources..." else "Reading data...")
+		local refreshTab = active
+		local loadThreads = active == threads
+		local loadSources = rows.SourceSearch(active)
+		local loadProject = includeProject and not project and not loadThreads
+		if includeProject and not project and loadThreads then
+			for _, tab in tabs do
+				if tab.Project then loadProject = true break end
+			end
+		end
+		projectLoading, threadsLoaded = loadProject, false
+		Message(if loadProject then "Reading script sources..." else "Reading data...")
 		task.defer(function()
 			local deadline = os.clock() + 0.004
 			local function Current(): boolean
+				if ticket == revision and active ~= refreshTab then projectLoading = false end
 				if os.clock() >= deadline then
 					task.wait()
 					deadline = os.clock() + 0.004
 				end
-				return ticket == revision and open and Main.Alive ~= false
+				return ticket == revision and active == refreshTab and open and Main.Alive ~= false
 			end
 			if not Current() then return end
 			local ok, result = pcall(function()
@@ -696,14 +734,17 @@ local function CreateModule(): any
 					gameData = snapshot
 				end
 				local docs, inputs, known = Collect()
-				local runtime = gameSource.RuntimeInputs(Current, Identity, active == threads,
-					rows.SourceSearch(active))
+				local runtime = gameSource.RuntimeInputs(Current, Identity, loadThreads, loadSources)
 				if not runtime then return nil end
 				for _, input in runtime do table.insert(inputs, input) end
 				local data = Apps.InspectorData
 				local built = data.Build(docs, inputs, Current, gameData)
-				if not built or not includeProject then return built end
+				if not built or not includeProject or not project and not loadProject then return built end
 				if not project then
+					if not Current() then return nil end
+					Disconnect()
+					index = built
+					Render()
 					local scripts = data.Project(known, Current, Identity)
 					if not scripts or not Current() then return nil end
 					project = scripts
@@ -712,8 +753,10 @@ local function CreateModule(): any
 				return built
 			end)
 			if not Current() then return end
+			projectLoading = false
 			if not ok then Message("Could not read data: " .. tostring(result)) return end
 			if not result then return end
+			threadsLoaded = loadThreads
 			Disconnect()
 			index = result
 			if menu then menu:Hide() menu:Clear() end
@@ -800,6 +843,7 @@ local function CreateModule(): any
 		Apps.ScriptViewer.InspectorRun = nil
 		Disconnect()
 		index, chosenScript, requested, gameData, project = nil, nil, nil, nil, nil
+		projectLoading, threadsLoaded = false, false
 		includeProject = rows.SourceSearch(active) and not active.Scope
 		for _, tab in tabs do
 			if tab.Project then includeProject = true break end

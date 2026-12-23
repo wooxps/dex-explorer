@@ -342,7 +342,11 @@ ChangeBalance(3)]])
 		deps.env.getsenv = function(script) assert(script == runtimeScript) return runtimeEnvironment end
 		deps.env.getscriptclosure = function(script) assert(script == runtimeScript) return runtimeClosure end
 		deps.env.getscriptthread = function(script) assert(script == runtimeScript) return runtimeThread end
-		deps.env.getallthreads = function() return { runtimeThread, otherThread } end
+		local threadScans = 0
+		deps.env.getallthreads = function()
+			threadScans += 1
+			return { runtimeThread, otherThread }
+		end
 		deps.env.getscriptfromthread = function(thread)
 			return if thread == runtimeThread then runtimeScript else nil
 		end
@@ -435,6 +439,11 @@ ChangeBalance(3)]])
 		flushTasks()
 		assert(row(results, "RuntimeFixture").Cell3.Text == "Suspended")
 		assert(content.Status.Text == "2 threads")
+		local scans = threadScans
+		tab("Search").Activated:Fire()
+		tab("Threads").Activated:Fire()
+		flushTasks()
+		assert(threadScans == scans, "returning to a loaded Threads tab must reuse its index")
 		doubleClick(row(results, "RuntimeFixture"))
 		flushTasks()
 		assert(row(body.Details.Rows, "Thread environment"))

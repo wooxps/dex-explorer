@@ -80,8 +80,11 @@ assert(child(tableEntry, "Self").Target == tableEntry)
 local left, right = child(tableEntry, "Left"), child(tableEntry, "Right")
 assert(left.Target == right or right.Target == left)
 assert(#(left.Target or left).References == 2)
-assert(#live.Threads == 1 and live.Threads[1].State == "Suspended" and #live.Threads[1].Frames > 0)
+assert(#live.Threads == 1 and live.Threads[1].State == "Suspended" and live.Threads[1].Frames == nil)
+assert(#data.ReadThreadFrames(worker, current) > 0)
+assert(data.ReadThreadFrames(worker, function() return false end) == nil)
 assert(coroutine.resume(worker))
+assert(#data.ReadThreadFrames(worker, current) == 0)
 assert(data.Build({}, inputs, current).Threads[1].State == "Dead")
 local checkpoints = 0
 local large = { Name = "Many", Id = "3", Value = table.create(15001, 1) }

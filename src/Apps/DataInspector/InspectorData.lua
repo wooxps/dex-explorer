@@ -239,27 +239,33 @@ local function InspectThread(entry: any, thread: thread): ()
 	local state = coroutine.status(thread)
 	entry.State = state:sub(1, 1):upper() .. state:sub(2)
 	entry.Value = entry.State
-	entry.Frames = {}
-	if state == "dead" or not debug or not debug.info then return end
+	entry.Frames = if state == "dead" then {} else nil
+end
+
+local function ReadThreadFrames(thread: thread, checkpoint: () -> boolean): any
+	local frames = {}
+	if coroutine.status(thread) == "dead" or not debug or not debug.info then return frames end
 	for level = 1, 64 do
+		if not checkpoint() then return nil end
 		local ok, file, line, name = pcall(debug.info, thread, level, "sln")
 		if not ok or not file then break end
-		table.insert(entry.Frames, {
+		table.insert(frames, {
 			Name = if name and name ~= "" then name else "Anonymous",
 			Location = if line > 0 then file .. ":" .. line else file,
 			Line = line, File = file,
 		})
 	end
+	return frames
 end
 
 local function ByName(a: any, b: any): boolean
 	return a.Name < b.Name
 end
 
-local function SortChildren(items: any, checkpoint: () -> boolean): boolean
+local function SortItems(items: any, checkpoint: () -> boolean, less: (any, any) -> boolean): boolean
 	local count, width = #items, 1024
 	if count <= width then
-		table.sort(items, ByName)
+		table.sort(items, less)
 		return true
 	end
 	local run = table.create(width)
@@ -267,7 +273,7 @@ local function SortChildren(items: any, checkpoint: () -> boolean): boolean
 		if not checkpoint() then return false end
 		table.clear(run)
 		table.move(items, first, math.min(first + width - 1, count), 1, run)
-		table.sort(run, ByName)
+		table.sort(run, less)
 		table.move(run, 1, #run, first, items)
 	end
 	local source, target = items, table.create(count)
@@ -278,7 +284,7 @@ local function SortChildren(items: any, checkpoint: () -> boolean): boolean
 			local left, right = first, middle
 			for i = first, last do
 				if i % 512 == 0 and not checkpoint() then return false end
-				if right > last or (left < middle and source[left].Name <= source[right].Name) then
+				if right > last or (left < middle and not less(source[right], source[left])) then
 					target[i] = source[left]
 					left += 1
 				else
@@ -379,7 +385,7 @@ local function Runtime(index: any, input: any, seen: any, checkpoint: () -> bool
 				local item = Visit(entry, Text(key), child, depth + 1)
 				if not item then return nil end
 			end
-			if not SortChildren(entry.Children, checkpoint) then return nil end
+			if not SortItems(entry.Children, checkpoint, ByName) then return nil end
 			DescribeTable(entry)
 			entry.Metatable = if getmetatable(value) then "Present" else "None"
 		end
@@ -721,7 +727,7 @@ local function CreateModule(apps: any): any
 	end
 	return table.freeze({ Build = Build, Project = Project, Attach = Attach, Match = Match, Text = Text,
 		FindRuntimeReferences = FindRuntimeReferences, ExpandRuntime = ExpandRuntime, AttachRuntime = AttachRuntime,
-		AddGCFunction = AddGCFunction })
+		AddGCFunction = AddGCFunction, ReadThreadFrames = ReadThreadFrames, SortItems = SortItems })
 end
 
 return table.freeze({ Main = CreateModule })

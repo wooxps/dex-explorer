@@ -21,6 +21,10 @@ local function ProjectPath(object: Instance, node: any): string?
 	return object:GetFullName()
 end
 
+local function ByLocation(a: any, b: any): boolean
+	return if a.Location == b.Location then a.Id < b.Id else a.Location < b.Location
+end
+
 local function Scripts(known: any, checkpoint: () -> boolean, identity: (any) -> string): any
 	local scripts = {}
 	local nodes = table.clone(Apps.Explorer.GetScriptCandidates())
@@ -36,9 +40,7 @@ local function Scripts(known: any, checkpoint: () -> boolean, identity: (any) ->
 			})
 		end
 	end
-	table.sort(scripts, function(a, b)
-		return if a.Location == b.Location then a.Id < b.Id else a.Location < b.Location
-	end)
+	if not Apps.InspectorData.SortItems(scripts, checkpoint, ByLocation) then return nil end
 	return scripts
 end
 
@@ -183,20 +185,23 @@ local function RuntimeInputs(checkpoint: () -> boolean, identity: (any) -> strin
 	local inputs, seenScripts, seenThreads = {}, {}, {}
 	local function AddScripts(read: any, state: string): boolean
 		if type(read) ~= "function" then return true end
+		if not checkpoint() then return false end
 		local ok, scripts = pcall(read)
 		if not ok or type(scripts) ~= "table" then return true end
-		for i, object in scripts do
-			if i % 32 == 0 and not checkpoint() then return false end
+		for _, object in scripts do
+			if not checkpoint() then return false end
 			if typeof(object) ~= "Instance" or seenScripts[object] then continue end
 			seenScripts[object] = true
 			local fields = { Status = state }
 			if type(env.getsenv) == "function" then
 				local success, value = pcall(env.getsenv, object)
 				if success and type(value) == "table" then fields.Environment = value end
+				if not checkpoint() then return false end
 			end
 			if type(env.getscriptclosure) == "function" then
 				local success, value = pcall(env.getscriptclosure, object)
 				if success and type(value) == "function" then fields.Closure = value end
+				if not checkpoint() then return false end
 			end
 			if type(env.getscriptthread) == "function" then
 				local success, value = pcall(env.getscriptthread, object)
@@ -204,6 +209,7 @@ local function RuntimeInputs(checkpoint: () -> boolean, identity: (any) -> strin
 					fields.Thread = value
 					seenThreads[value] = true
 				end
+				if not checkpoint() then return false end
 			end
 			local success, location = pcall(object.GetFullName, object)
 			table.insert(inputs, {
@@ -217,15 +223,17 @@ local function RuntimeInputs(checkpoint: () -> boolean, identity: (any) -> strin
 	if not AddScripts(env.getrunningscripts, "Running") then return nil end
 	if includeModules and not AddScripts(env.getloadedmodules, "Loaded module") then return nil end
 	if includeThreads and type(env.getallthreads) == "function" then
+		if not checkpoint() then return nil end
 		local ok, threads = pcall(env.getallthreads)
 		if ok and type(threads) == "table" then
-			for i, thread in threads do
-				if i % 32 == 0 and not checkpoint() then return nil end
+			for _, thread in threads do
+				if not checkpoint() then return nil end
 				if type(thread) ~= "thread" or seenThreads[thread] then continue end
 				local object
 				if type(env.getscriptfromthread) == "function" then
 					local success, script = pcall(env.getscriptfromthread, thread)
 					if success and typeof(script) == "Instance" then object = script end
+					if not checkpoint() then return nil end
 				end
 				table.insert(inputs, {
 					Name = if object then object.Name else "Thread " .. identity(thread),
