@@ -5,10 +5,10 @@ Main.LargeIcons = { Display = function() end, DisplayByKey = function() end }
 local Explorer = { Window = Lib.Window.new(), LegacyClassIcons = Main.LargeIcons }
 local Properties = { Window = Lib.Window.new() }
 local ScriptViewer = { Window = Lib.Window.new() }
-local Console = { Window = Lib.Window.new() }
+local Terminal = { Window = Lib.Window.new() }
 local SaveInstance = { Window = Lib.Window.new() }
 local ModelViewer = { Window = Lib.Window.new() }
-for _, app in ipairs({ Explorer, Properties, ScriptViewer, Console, SaveInstance, ModelViewer }) do
+for _, app in ipairs({ Explorer, Properties, ScriptViewer, Terminal, SaveInstance, ModelViewer }) do
 	function app.Window:Hide()
 		self.Closed = true
 		self.OnDeactivate:Fire()

@@ -25,7 +25,7 @@ local function CreateModule(): any
 		["Transform Tools"] = { Order = 5, Label = "Move" },
 		["Script Editor"] = { Order = 6, LegacyIcon = "Script_Viewer" },
 		["Find in Place"] = { Order = 7, Label = "Find" },
-		["Console"] = { Order = 8, LegacyIcon = "Output" },
+		["Terminal"] = { Order = 8, LegacyIcon = "Output" },
 		["Asset Manager"] = { Order = 9, Label = "Assets" },
 		["3D Viewer"] = { Order = 10, Label = "3D" },
 		["Reconstructor"] = { Order = 11, Label = "Build" },

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "178d7c092c12f6ba1857",
+  "release": "03fa013b4c2ae300d33c",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -39,7 +39,6 @@
     "AssetRig": "src/Apps/AssetManager/AssetRig.lua",
     "AssetRigData": "src/Apps/AssetManager/AssetRigData.lua",
     "AssetRows": "src/Apps/AssetManager/AssetRows.lua",
-    "Console": "src/Apps/Console/Console.lua",
     "BoxSelectIndicator": "src/Apps/Explorer/Components/BoxSelectIndicator.lua",
     "ContextMenu": "src/Apps/Explorer/Components/ContextMenu.lua",
     "IconAppearance": "src/Apps/Explorer/Components/ExplorerNodeRow/IconAppearance.lua",
@@ -169,6 +168,9 @@
     "EditorUndoStack": "src/Apps/ScriptViewer/Services/EditorUndoStack.lua",
     "EditorDocument": "src/Apps/ScriptViewer/Util/EditorDocument.lua",
     "EditorHitTest": "src/Apps/ScriptViewer/Util/EditorHitTest.lua",
+    "Terminal": "src/Apps/Terminal/Terminal.lua",
+    "TerminalCommands": "src/Apps/Terminal/TerminalCommands.lua",
+    "TerminalInput": "src/Apps/Terminal/TerminalInput.lua",
     "GuiAlignment": "src/Apps/TransformTools/GuiAlignment.lua",
     "GuiTransformSession": "src/Apps/TransformTools/GuiTransformSession.lua",
     "GuiTransformTools": "src/Apps/TransformTools/GuiTransformTools.lua",
@@ -381,11 +383,6 @@
       "bytes": 7149,
       "checksum": 368206996,
       "sha256": "64bbbf5cd46bd80021ece447c7aaa3d7ea495ad43919e99ca41decbb066bc70c"
-    },
-    "src/Apps/Console/Console.lua": {
-      "bytes": 28559,
-      "checksum": 2886136453,
-      "sha256": "92b2ec86fd7a551432f6aef6e5bd82bd56e0efbb73c2e4f820e0e1735ae70fec"
     },
     "src/Apps/Explorer/Components/BoxSelectIndicator.lua": {
       "bytes": 952,
@@ -658,14 +655,14 @@
       "sha256": "dd2c7ad6027a2793f7af8e7b1de47cc50966d1b5ee27bfc5120fa045458f23da"
     },
     "src/Apps/Launcher/Launcher.lua": {
-      "bytes": 35607,
-      "checksum": 1290632587,
-      "sha256": "f645da3821aace835fc70b8786b4d5840b4c3c3cb42cbbdf3a8973808d638494"
+      "bytes": 35608,
+      "checksum": 4104945140,
+      "sha256": "a842ea49f5c72bc732c411d41c9b29987e38cba470473bc66948913ae201958a"
     },
     "src/Apps/Launcher/LauncherTools.lua": {
-      "bytes": 12275,
-      "checksum": 988070531,
-      "sha256": "12d5c3ea01687eb2cbfcf7163ce27267f0549cb1584802f0f7bea0a312de0208"
+      "bytes": 12280,
+      "checksum": 286573712,
+      "sha256": "f020227e15f1d3ae912f5069576f629f09f9d47877f10a9dbf2de24afd78b289"
     },
     "src/Apps/ModelViewer/Components/PreviewCamera.lua": {
       "bytes": 3024,
@@ -1032,6 +1029,21 @@
       "checksum": 3282059668,
       "sha256": "1c4832218028c78e3125fe80616a392df9ebdcf21bb6a64f65a3f4fe21725c07"
     },
+    "src/Apps/Terminal/Terminal.lua": {
+      "bytes": 30537,
+      "checksum": 3320347527,
+      "sha256": "a90da529d43f166792a08f7e5eeed26313d32615fc61b4d5017fc0ef4389e17e"
+    },
+    "src/Apps/Terminal/TerminalCommands.lua": {
+      "bytes": 7890,
+      "checksum": 232369442,
+      "sha256": "2f02f628dffc6e6b0013798f9bd1dea31e4ef6f59a4389849955f27b9c0edcd1"
+    },
+    "src/Apps/Terminal/TerminalInput.lua": {
+      "bytes": 9867,
+      "checksum": 74522539,
+      "sha256": "ea51518a2932a56fe2aaf54649d60462fc63724b91f940fc9df2fc4cfe2a2bef"
+    },
     "src/Apps/TransformTools/GuiAlignment.lua": {
       "bytes": 4952,
       "checksum": 1660068639,
@@ -1163,9 +1175,9 @@
       "sha256": "53c56aaa852ea69a92ae439be9de94a8e7623afb2081eb1ef63c4be9d5763f3d"
     },
     "src/Shared/StudioIconAtlas.lua": {
-      "bytes": 46886,
-      "checksum": 1695806850,
-      "sha256": "2d9bf1b3f8c5785b8a860532030bd8899443d4a5c3c9ab4cea2392f8cb3ce139"
+      "bytes": 46888,
+      "checksum": 3512792660,
+      "sha256": "5a134587f174eb665338613d8f6fe4e28847a0f01c38dcf78790a70b0b4bb5e5"
     },
     "src/Shared/StudioPopup.lua": {
       "bytes": 12033,
@@ -1233,9 +1245,9 @@
       "sha256": "d479f91ee4fda58751b804fe43b908952861b4e6d67aaad935e5add45a218e9a"
     },
     "src/Shared/WindowLayout.lua": {
-      "bytes": 40087,
-      "checksum": 2846808134,
-      "sha256": "009d33b35fdf794c6fd67545dfe65628f451e3c2f9f5f083b23800f053b0f4f9"
+      "bytes": 40268,
+      "checksum": 3011843794,
+      "sha256": "eb72089ab48dc2e5975576bde068ea2e379d51c348c1d2dda29631c648b40314"
     },
     "src/Packages/React/boolean.luau": {
       "bytes": 479,
@@ -1328,14 +1340,14 @@
       "sha256": "403ef993a4be8ed8c91cb5e06c8ede1aa38fceb9f6532a3c830abf086b0961a0"
     },
     "main.lua": {
-      "bytes": 27696,
-      "checksum": 1609816827,
-      "sha256": "230a25e555ce63dec532d2c17530741e056f6e7382c9f0b0730f5d8ce92071d8"
+      "bytes": 27776,
+      "checksum": 132707366,
+      "sha256": "737dcb25ec0986ee6d3bfec4caf1f4048a6673bf2ac0ba44de8d0a162cedb4b7"
     },
     "studio_assets.lua": {
-      "bytes": 1162246,
-      "checksum": 1042611879,
-      "sha256": "c1e4768e77cbe2d36abcc1d43a3e0505ec91e8171c29b84758e720544642d6ca"
+      "bytes": 1162248,
+      "checksum": 3662872441,
+      "sha256": "59b7fe468a6420f0c725302f1965694442c8ddeea921730370241dd644ba6b0d"
     }
   }
 }

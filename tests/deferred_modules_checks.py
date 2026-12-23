@@ -17,7 +17,7 @@ local broken=Main.DeferModule("Broken") assert(not pcall(function() return broke
 print("PASS: deferred modules initialize once on demand, preserve API reads/writes and retain failures")
 '''
 start=s.index('\tMain.LoadModules = function()');end=s.index('\n\tMain.InitEnv = function()',start)
-code+='\nlocal Apps={}\nMain.AppControls.Lib={InitAfterMain=function() end}\nMain.ModuleList={"Explorer","Properties","ScriptViewer","Console","SaveInstance","ModelViewer","EditorDocument","EditorBuffer","CodeViewport","StudioEditorSkin","PreviewCamera","ReferenceScan","ActivitySession"}\nMain.Error=error\nMain.LoadModule=function(name) local result={Name=name,Run=function() return name end} Apps[name]=result Main.AppControls[name]={InitAfterMain=function() end} return result end\n'+s[start:end]+r'''
+code+='\nlocal Apps={}\nMain.AppControls.Lib={InitAfterMain=function() end}\nMain.ModuleList={"Explorer","Properties","ScriptViewer","Terminal","SaveInstance","ModelViewer","EditorDocument","EditorBuffer","CodeViewport","StudioEditorSkin","PreviewCamera","ReferenceScan","ActivitySession"}\nMain.Error=error\nMain.LoadModule=function(name) local result={Name=name,Run=function() return name end} Apps[name]=result Main.AppControls[name]={InitAfterMain=function() end} return result end\n'+s[start:end]+r'''
 Main.LoadModules()
 assert(Main.AppControls.Explorer and Main.AppControls.Properties,"required panels load at startup")
 assert(not Main.AppControls.EditorDocument and not Main.AppControls.EditorBuffer and not Main.AppControls.CodeViewport,"editor dependencies stay dormant until used")

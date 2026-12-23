@@ -11,7 +11,7 @@ Hover over an icon in the main menu to see the tool's name. Open a tool from the
 - [Save Instance](#save-instance)
 - [Input Macros](#input-macros)
 - [Transform Tools](#transform-tools)
-- [Console](#console)
+- [Terminal](#terminal)
 - [Reconstructor](#reconstructor)
 - [Settings and saved files](#settings-and-saved-files)
 - [Plugins and Dex MCP](#plugins-and-dex-mcp)
@@ -92,9 +92,25 @@ Recording over an existing macro replaces its events. Dex asks you to click **Re
 
 Select an object in Explorer or use the part and UI selection tools to pick one on screen. Open **Transform Tools** to move, rotate, or resize the selection.
 
-## Console
+## Terminal
 
-The Console shows Roblox client output. Use its filters to narrow the messages and its command bar to run Luau through your executor.
+Type `/` to see commands. Use **↑** and **↓** to highlight one, then **Tab** or click to fill it in. Press **Enter** or **Run** to submit. **Esc** closes the list.
+
+| Command | What it does |
+| --- | --- |
+| `/help` | List all commands. Try `/help select` for one command. |
+| `/search is:BasePart` | Search in Explorer. Use `/search` alone to clear the search. |
+| `/select Workspace.Map` | Select an instance by path. For names containing dots, use `/select /Workspace/Map.v2`. |
+| `/selection` | Show the paths and classes of selected instances. |
+| `/children` | List children of the selected instance. You can also give a path, as in `/children Workspace`. |
+| `/parent` | Move the selection up one level. |
+| `/open Properties` | Show Explorer, Properties, Script Editor, or 3D Viewer. |
+| `/clear` | Clear output. |
+| `/clearhistory` | Clear command history. |
+
+The history button shows your last 50 distinct entries for this session. With the list closed, **↑** recalls an entry and **↓** brings you back to your draft. Recalling an entry lets you edit it before running it.
+
+Filter output by text, message type, or context. Choose **Terminal** under **All Messages** to see only Dex command output. Plain Luau still runs when your executor supports it. Built-in commands work independently.
 
 ## Reconstructor
 

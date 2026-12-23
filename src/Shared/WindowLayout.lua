@@ -158,6 +158,10 @@ local function CreateModule()
 		if not Layout.Validate(data) then
 			return false
 		end
+		if data.Panels.Console and not data.Panels.Terminal and windows.Terminal then
+			windows = table.clone(windows)
+			windows.Console, windows.Terminal = windows.Terminal, nil
+		end
 		for id, panel in pairs(data.Panels) do
 			local window = windows[id]
 			if window then

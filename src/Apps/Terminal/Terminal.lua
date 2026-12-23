@@ -435,7 +435,7 @@ local function createHighlighter()
 end
 
 local function CreateModule()
-	local console = {}
+	local terminal = {}
 	local theme = Settings.Theme
 	local logLimit = 500
 	local messageTypes = {
@@ -450,12 +450,12 @@ local function CreateModule()
 	end
 
 	local window = Lib.Window.new()
-	window:SetTitle("Console")
+	window:SetTitle("Terminal")
 	window.MinX = 284
 	window.MinY = 165
 	window:Resize(530, 335)
 	window:SetResizeHandleStyle("Dock")
-	console.Window = window
+	terminal.Window = window
 
 	local function node(class, props)
 		props.BorderSizePixel = 0
@@ -467,42 +467,32 @@ local function CreateModule()
 		object.TextSize = size or 12
 		return object
 	end
-	local function button(parent, name, text, position, size, icon, tooltip, fill)
+	local hoverInfo = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local tweenService = game:GetService("TweenService")
+	local function button(parent: GuiObject, name: string, text: string, position: UDim2, size: UDim2,
+		_icon: string?, _tooltip: string?): TextButton
 		local control = label("TextButton", {
 			Parent = parent,
 			Name = name,
 			Text = text,
 			Position = position,
 			Size = size,
-			BackgroundColor3 = fill or theme.ButtonHover,
-			BackgroundTransparency = fill and 0 or 1,
+			BackgroundColor3 = theme.TextBox,
 			AutoButtonColor = false,
 		})
-		if icon then
-			local image = Main.GetStudioIcon(icon)
-			if image then
-				control.Text = ""
-				node("ImageLabel", {
-					Parent = control,
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromScale(0.5, 0.5),
-					Size = UDim2.fromOffset(16, 16),
-					BackgroundTransparency = 1,
-					Image = image,
-				})
-			end
-		end
+		Lib.StudioCorner(control, 3)
+		if _icon then Lib.SetNativeIcon(control, _icon) end
+		local hover = tweenService:Create(control, hoverInfo, { BackgroundColor3 = theme.ButtonHover })
+		local rest = tweenService:Create(control, hoverInfo, { BackgroundColor3 = theme.TextBox })
 		control.MouseEnter:Connect(function()
-			control.BackgroundColor3 = theme.ButtonHover
-			control.BackgroundTransparency = 0
+			rest:Cancel()
+			hover:Play()
 		end)
 		control.MouseLeave:Connect(function()
-			control.BackgroundColor3 = fill or theme.ButtonHover
-			control.BackgroundTransparency = fill and 0 or 1
+			hover:Cancel()
+			rest:Play()
 		end)
-		if tooltip then
-			Lib.StudioTooltip(control, tooltip)
-		end
+		if _tooltip then Lib.StudioTooltip(control, _tooltip) end
 		return control
 	end
 	local function outline(control)
@@ -514,31 +504,27 @@ local function CreateModule()
 	end
 
 	local content = window.GuiElems.Content
-	content.BackgroundColor3 = theme.Main1
+	content.BackgroundColor3 = Lib.Palette.Surface
 	local toolbar = node("Frame", {
 		Parent = content,
 		Name = "Toolbar",
 		Size = UDim2.new(1, 0, 0, 32),
-		BackgroundColor3 = theme.Main2,
+		BackgroundColor3 = Lib.Palette.Header,
 	})
 	local severity = button(
 		toolbar,
 		"MessageType",
 		"All Messages",
 		UDim2.fromOffset(6, 5),
-		UDim2.fromOffset(108, 22),
-		nil,
-		nil,
-		theme.TextBox
+		UDim2.fromOffset(108, 22)
 	)
 	severity.TextXAlignment = Enum.TextXAlignment.Left
 	Create("UIPadding", { Parent = severity, PaddingLeft = UDim.new(0, 7) })
-	outline(severity)
-	local chevron = Main.GetStudioIcon("bridge/chevron-down")
+	local chevron = Lib.PanelAsset("dropdown")
 	node("ImageLabel", {
 		Parent = severity,
-		Position = UDim2.new(1, -23, 0, 5),
-		Size = UDim2.fromOffset(12, 12),
+		Position = UDim2.new(1, -20, 0, 3),
+		Size = UDim2.fromOffset(16, 16),
 		BackgroundTransparency = 1,
 		Image = chevron or "",
 	})
@@ -547,8 +533,8 @@ local function CreateModule()
 		Parent = toolbar,
 		Name = "Filter",
 		Position = UDim2.fromOffset(121, 5),
-		Size = UDim2.new(1, -202, 0, 22),
-		BackgroundColor3 = theme.TextBox,
+		Size = UDim2.new(1, -205, 0, 22),
+		BackgroundColor3 = Lib.Palette.Surface,
 		Text = "",
 		PlaceholderText = "Filter...",
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -565,7 +551,7 @@ local function CreateModule()
 		filterStroke.Color = theme.Outline2
 	end)
 	local clear =
-		button(toolbar, "Clear", "Clear", UDim2.new(1, -75, 0, 5), UDim2.fromOffset(41, 22), nil, "Clear Output")
+		button(toolbar, "Clear", "Clear", UDim2.new(1, -77, 0, 5), UDim2.fromOffset(41, 22), nil, "Clear Output")
 	local options = button(
 		toolbar,
 		"Options",
@@ -609,7 +595,7 @@ local function CreateModule()
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
 		Size = UDim2.new(1, 0, 0, 32),
-		BackgroundColor3 = theme.Main2,
+		BackgroundColor3 = Lib.Palette.Header,
 	})
 	node("Frame", { Parent = commandBar, Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = theme.Outline2 })
 	local prompt = label("TextLabel", {
@@ -625,19 +611,19 @@ local function CreateModule()
 	local commandField = node("Frame", {
 		Parent = commandBar,
 		Position = UDim2.fromOffset(25, 5),
-		Size = UDim2.new(1, -72, 0, 22),
-		BackgroundColor3 = theme.TextBox,
+		Size = UDim2.new(1, -76, 0, 22),
+		BackgroundColor3 = Lib.Palette.Surface,
 		ClipsDescendants = true,
 	})
 	local commandStroke = outline(commandField)
 	local command = label("TextBox", {
 		Parent = commandField,
 		Name = "Command",
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.new(1, -24, 1, 0),
 		BackgroundTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "",
-		PlaceholderText = "Run a command",
+		PlaceholderText = "Type / for commands or enter Luau",
 		ClearTextOnFocus = false,
 	}, 14)
 	command.Font = Enum.Font.Code
@@ -647,7 +633,7 @@ local function CreateModule()
 		Parent = commandField,
 		Name = "CommandSyntax",
 		Position = UDim2.fromOffset(6, 0),
-		Size = UDim2.new(1, -12, 1, 0),
+		Size = UDim2.new(1, -36, 1, 0),
 		BackgroundTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "",
@@ -658,17 +644,16 @@ local function CreateModule()
 		Interactable = false,
 	}, 14)
 	commandSyntax.Font = Enum.Font.Code
-	local run = button(commandBar, "Run", "Run", UDim2.new(1, -42, 0, 5), UDim2.fromOffset(36, 22))
+	local history = button(commandField, "History", "↶", UDim2.new(1, -22, 0, 2), UDim2.fromOffset(20, 18),
+		"explorer/history", "Command history")
+	local run = button(commandBar, "Run", "Run", UDim2.new(1, -44, 0, 5), UDim2.fromOffset(38, 22))
 	local compile = loadstring
-	run.Active = type(compile) == "function"
-	if not run.Active then
-		run.TextColor3 = theme.PlaceholderText
-		command.TextEditable = false
-		command.PlaceholderText = "Command execution unavailable"
+	if type(compile) ~= "function" then
+		command.PlaceholderText = "Type / for commands"
 	end
 
 	local initialized = false
-	console.Init = function()
+	terminal.Init = function()
 		if initialized then
 			return
 		end
@@ -687,6 +672,7 @@ local function CreateModule()
 		local showTimestamp = true
 		local showContext, showSource = false, false
 		local autoScroll = false
+		local scrollToCommand
 		local ctrlZoom = false
 		local fontSize = 14
 		local pending = false
@@ -703,12 +689,18 @@ local function CreateModule()
 			if showSource and entry.Source then suffix ..= "  -  " .. entry.Source end
 			if entry.Expanded then suffix ..= "\n" .. entry.Details end
 			local color = messageColors[entry.Type] or theme.Text
-			return timestamp .. entry.Message .. suffix,
-				('<font color="#%s">%s</font><font color="#%s">%s</font><font color="#%s">%s</font>'):format(
+			local prefix = if entry.Prompt then '<font color="#' .. theme.Focus:ToHex() .. '">&gt; </font>' else ""
+			local message = escapeRichText(entry.Message)
+			if entry.Context == "Terminal" and showTimestamp then
+				message = string.gsub(message, "\n", "\n" .. string.rep(" ", #timestamp))
+			end
+			return timestamp .. (if entry.Prompt then "> " else "") .. entry.Message .. suffix,
+				('<font color="#%s">%s</font>%s<font color="#%s">%s</font><font color="#%s">%s</font>'):format(
 					theme.PlaceholderText:ToHex(),
 					timestamp,
+					prefix,
 					color:ToHex(),
-					escapeRichText(entry.Message),
+					message,
 					theme.PlaceholderText:ToHex(),
 					escapeRichText(suffix)
 				)
@@ -831,6 +823,21 @@ local function CreateModule()
 					end
 				end
 				pending = false
+				if scrollToCommand and paintedId >= scrollToCommand then
+					local row = rows[scrollToCommand]
+					scrollToCommand = nil
+					if row then
+						task.defer(function()
+							if not Main.Alive or not row.Parent then return end
+							if row.AbsoluteSize.Y > output.AbsoluteWindowSize.Y then
+								local y = row.AbsolutePosition.Y - output.AbsolutePosition.Y + output.CanvasPosition.Y
+								output.CanvasPosition = Vector2.new(0, math.max(0, y - fontSize - 4))
+							else
+								scrollToLatest()
+							end
+						end)
+					end
+				end
 			end)
 		end
 		local function refreshFilters(): ()
@@ -888,6 +895,7 @@ local function CreateModule()
 				end
 				Context(nil)
 				Context(host)
+				Context("Terminal")
 				if Apps.PluginRuntime then Context("User Plugin") end
 			end)
 		end)
@@ -939,6 +947,7 @@ local function CreateModule()
 
 		local function clearOutput()
 			table.clear(entries)
+			scrollToCommand = nil
 			firstId = lastId + 1
 			paintedId = lastId
 			needsReset, reformat = false, false
@@ -975,7 +984,7 @@ local function CreateModule()
 			if window:IsContentVisible() then
 				if input.KeyCode == Enum.KeyCode.K and isControlDown() then
 					local focused = inputService:GetFocusedTextBox()
-					if focused == filter or (focused and focused.Parent == output)
+					if focused == command or focused == filter or (focused and focused.Parent == output)
 						or (not focused and (Main.ActiveFocusOwner == window or Lib.CheckMouseInGui(content))) then
 						clearOutput()
 					end
@@ -1055,9 +1064,17 @@ local function CreateModule()
 			clearRows()
 		end)
 
-		local function executeCommand()
-			local text = command.Text
-			if not text:find("%S") or type(compile) ~= "function" then
+		local function Write(text: string, isPrompt: boolean, failed: boolean): ()
+			scrollToCommand = lastId + 1
+			Append({
+				Context = "Terminal", Message = text, Prompt = isPrompt,
+				Type = if failed then Enum.MessageType.MessageError else Enum.MessageType.MessageOutput,
+				Timestamp = DateTime.now().UnixTimestampMillis,
+			})
+		end
+		local function RunLuau(text: string): ()
+			if type(compile) ~= "function" then
+				Write("Luau execution unavailable. Type /help for terminal commands.", false, true)
 				return
 			end
 			print("> " .. text)
@@ -1067,11 +1084,19 @@ local function CreateModule()
 			end
 			chunk()
 		end
-		local function renderCommand()
+		local highlightedText = ""
+		local function renderCommand(): ()
 			local native = inputService.TouchEnabled and inputService:GetFocusedTextBox() == command
-			local highlight = command.Text ~= "" and not native
+			local highlight = command.Text ~= "" and not native and command.SelectionStart < 1
+				and command.TextBounds.X <= commandSyntax.AbsoluteSize.X
+				and not string.find(command.Text, "^%s*/")
 			commandSyntax.Visible = highlight
-			if highlight then commandSyntax.Text = highlighter.run(command.Text) end
+			command.TextTransparency = if highlight then 1 else 0
+			local text = if highlight then command.Text else ""
+			if highlightedText ~= text then
+				highlightedText = text
+				commandSyntax.Text = if highlight then highlighter.run(text) else ""
+			end
 		end
 		command:GetPropertyChangedSignal("Text"):Connect(function()
 			local text = command.Text:gsub("\n", "    ")
@@ -1081,21 +1106,24 @@ local function CreateModule()
 			end
 			renderCommand()
 		end)
+		command:GetPropertyChangedSignal("SelectionStart"):Connect(renderCommand)
+		command:GetPropertyChangedSignal("TextBounds"):Connect(renderCommand)
+		commandSyntax:GetPropertyChangedSignal("AbsoluteSize"):Connect(renderCommand)
 		command.Focused:Connect(function()
 			renderCommand()
 			commandStroke.Color = theme.Focus
 		end)
-		command.FocusLost:Connect(function(enterPressed)
+		command.FocusLost:Connect(function()
 			renderCommand()
 			commandStroke.Color = theme.Outline2
-			if enterPressed then
-				executeCommand()
-			end
 		end)
-		run.Activated:Connect(executeCommand)
+		Apps.TerminalInput.Bind({
+			Window = window, Command = command, Run = run, History = history,
+			Clear = clearOutput, Write = Write, RunLuau = RunLuau,
+		})
 	end
 
-	return console
+	return terminal
 end
 
 return { InitDeps = InitDeps, Main = CreateModule }

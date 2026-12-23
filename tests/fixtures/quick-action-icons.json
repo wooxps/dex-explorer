@@ -31,7 +31,7 @@
       "width": 64,
       "height": 64
     },
-    "menu/tool/console": {
+    "menu/tool/terminal": {
       "path": "Shared/WidgetIcons/Dark/Large/Output@2x.png",
       "sha256": "5c5c34a54bca7ef3eef8c3e1cbc949d8a874ff427f48822e60cab5fdba158297",
       "width": 64,

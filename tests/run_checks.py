@@ -19,7 +19,7 @@ subprocess.run([sys.executable,str(root/'tests/ui_hit_checks.py')],check=True)
 subprocess.run([sys.executable,str(root/'tests/search_cache_checks.py')],check=True)
 subprocess.run([sys.executable,str(root/'tests/global_search_checks.py')],check=True)
 subprocess.run([sys.executable,str(root/'tests/reflection_cache_checks.py')],check=True)
-subprocess.run([sys.executable,str(root/'tests/console_performance_checks.py')],check=True)
+subprocess.run([sys.executable,str(root/'tests/terminal_performance_checks.py')],check=True)
 subprocess.run([sys.executable,str(root/'tests/module_reconstruction_checks.py')],check=True)
 subprocess.run([sys.executable, str(root/'tests/asset_manager_checks.py')], check=True)
 subprocess.run([sys.executable, str(root/'tests/save_instance_checks.py')], check=True)
@@ -462,7 +462,7 @@ parts += ['do\n', (root / 'tests/main_menu.spec.luau').read_text(),
           'local pluginManagerControl=(function()\n'+module_file('PluginManager').read_text(encoding='utf-8')+'\nend)()\n',
           'local pluginUIControl=(function()\n'+module_file('BridgeUI').read_text(encoding='utf-8')+'\nend)()\n',
           (root / 'tests/plugins.spec.luau').read_text(encoding='utf-8'),
-          "local launcherApps = setmetatable({Explorer=Explorer,Properties=Properties,ScriptViewer=ScriptViewer,Console=Console,SaveInstance=SaveInstance,ModelViewer=ModelViewer},{__index=Apps})\n",
+          "local launcherApps = setmetatable({Explorer=Explorer,Properties=Properties,ScriptViewer=ScriptViewer,Terminal=Terminal,SaveInstance=SaveInstance,ModelViewer=ModelViewer},{__index=Apps})\n",
           "local launcherDeps={Main=Main,Apps=launcherApps,Lib=Lib,service=service,Settings=Settings,createSimple=Create,env={},OldGame=game}\n",
           "local tools=(function()\n", ui_source("LauncherTools"), "end)() tools.InitDeps(launcherDeps) launcherApps.LauncherTools=tools.Main()\n",
           "local launcher=(function()\n", ui_source("Launcher"), "end)() launcher.InitDeps(launcherDeps) for name,fn in launcher.Main() do Main[name]=fn end\n",
@@ -516,10 +516,10 @@ for _,row in ipairs(Main.AppsContainer:GetChildren()) do
  end
 end
 assert(found,"Explorer launcher preserved")
-assert(Main.AppsContainer["Script Editor"].LayoutOrder < Main.AppsContainer["Console"].LayoutOrder,"script tools are grouped in order")
+assert(Main.AppsContainer["Script Editor"].LayoutOrder < Main.AppsContainer["Terminal"].LayoutOrder,"script tools are grouped in order")
 local expectedIcons={
  ["Explorer"]="menu/tool/explorer",["Properties"]="menu/tool/properties",["Click part to select"]="native/transform/ribbon/select",["Click UI to select"]="menu/tool/ui_select",
- ["Input Macros"]="macro/play",["Script Editor"]="menu/tool/script",["Console"]="menu/tool/console",["Save Instance"]="menu/tool/save",["3D Viewer"]="menu/tool/viewer",
+ ["Input Macros"]="macro/play",["Script Editor"]="menu/tool/script",["Terminal"]="menu/tool/terminal",["Save Instance"]="menu/tool/save",["3D Viewer"]="menu/tool/viewer",
 }
 local iconCount=0
 for _,row in ipairs(Main.AppsContainer:GetChildren()) do

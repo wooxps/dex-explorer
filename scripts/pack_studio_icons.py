@@ -10,6 +10,7 @@ SOURCES = (ROOT / "studio_assets.lua", ROOT / "src/Shared/LightClassIcons.lua")
 IMAGE = ROOT / "assets/dex-icons.png"
 MODULE = ROOT / "src/Shared/StudioIconAtlas.lua"
 SIZE, PAD = 1024, 2
+PACK_ORDER = {"menu/tool/terminal": "menu/tool/console", "tool/terminal": "tool/console"}
 
 
 def images():
@@ -29,7 +30,7 @@ def pack(originals):
     sheet = Image.new("RGBA", (SIZE, SIZE))
     heights = [0] * SIZE
     entries, placed = {}, {}
-    for key in sorted(originals, key=lambda k: (-originals[k].height, -originals[k].width, k)):
+    for key in sorted(originals, key=lambda k: (-originals[k].height, -originals[k].width, PACK_ORDER.get(k, k))):
         image = originals[key]
         identity = (image.size, image.tobytes())
         if identity not in placed:

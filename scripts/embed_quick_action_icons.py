@@ -13,7 +13,7 @@ ASSETS = {
     'select': 'Shared/DraggerTools/Dark/Large/Select@2x.png',
     'ui_select': 'Shared/InsertableObjects/Dark/Large/ScreenGui@2x.png',
     'script': 'Lua/ActivityHistory/Dark/Large/Script@2x.png',
-    'console': 'Shared/WidgetIcons/Dark/Large/Output@2x.png',
+    'terminal': 'Shared/WidgetIcons/Dark/Large/Output@2x.png',
     'save': 'Lua/Localization/Dark/Large/ExportCSV@2x.png',
     'viewer': 'Lua/Terrain/Dark/Large/TerrainBrushTypeCube@2x.png',
     'reconstructor': 'Shared/InsertableObjects/Dark/Standard/ServerScriptService@2x.png',

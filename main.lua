@@ -43,7 +43,7 @@ local Main,
 	Explorer,
 	Properties,
 	ScriptViewer,
-	Console,
+	Terminal,
 	SaveInstance,
 	ModelViewer,
 	Notebook
@@ -279,7 +279,9 @@ Main = (function()
 		"Explorer",
 		"Properties",
 		"ScriptViewer",
-		"Console",
+		"TerminalCommands",
+		"TerminalInput",
+		"Terminal",
 		"SaveInstance",
 		"ModelViewer",
 	}
@@ -589,6 +591,7 @@ Main = (function()
 				or v == "PreviewScene"
 				or v == "ReferenceScan"
 				or v == "ActivitySession"
+				or v == "TerminalCommands"
 				or v == "AIBridge"
 				or v == "MacroEngine"
 				or v == "MacroStore"
@@ -611,7 +614,7 @@ Main = (function()
 		Explorer = Apps.Explorer
 		Properties = Apps.Properties
 		ScriptViewer = Apps.ScriptViewer
-		Console = Apps.Console
+		Terminal = Apps.Terminal
 		SaveInstance = Apps.SaveInstance
 		ModelViewer = Apps.ModelViewer
 		Notebook = Apps.Notebook
@@ -620,7 +623,7 @@ Main = (function()
 			Explorer = Explorer,
 			Properties = Properties,
 			ScriptViewer = ScriptViewer,
-			Console = Console,
+			Terminal = Terminal,
 			SaveInstance = SaveInstance,
 			ModelViewer = ModelViewer,
 			Notebook = Notebook,
@@ -1038,7 +1041,7 @@ Main = (function()
 		finishPhase("explorer")
 		initPanel("Properties", 0.91)
 		initPanel("ScriptViewer", 0.92, true)
-		initPanel("Console", 0.93)
+		initPanel("Terminal", 0.93)
 		initPanel("SaveInstance", 0.94)
 		initPanel("ModelViewer", 0.95)
 		finishPhase("panels")
@@ -1075,7 +1078,7 @@ Main = (function()
 		end)
 
 		local panels = {}
-		for _, name in ipairs({ "Explorer", "Properties", "ScriptViewer", "Console", "SaveInstance", "ModelViewer" }) do
+		for _, name in ipairs({ "Explorer", "Properties", "ScriptViewer", "Terminal", "SaveInstance", "ModelViewer" }) do
 			if Apps[name].Window then
 				panels[name] = Apps[name].Window
 			end

@@ -20,7 +20,7 @@ local function CreateModule(): any
 		local Explorer = Apps.Explorer
 		local Properties = Apps.Properties
 		local ScriptViewer = Apps.ScriptViewer
-		local Console = Apps.Console
+		local Terminal = Apps.Terminal
 		local SaveInstance = Apps.SaveInstance
 		local ModelViewer = Apps.ModelViewer
 		Main.CreateApp({
@@ -291,7 +291,7 @@ local function CreateModule(): any
 			Window = ScriptViewer.Window,
 		})
 
-		Main.CreateApp({ Name = "Console", Icon = Main.GetStudioIcon("menu/tool/console"), Window = Console.Window })
+		Main.CreateApp({ Name = "Terminal", Icon = Main.GetStudioIcon("menu/tool/terminal"), Window = Terminal.Window })
 		local spyControl, spyLoading
 		spyControl = Main.CreateApp({
 			Name = "Spy",

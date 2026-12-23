@@ -92,6 +92,8 @@ DateTime = {
 }
 
 local instances = {}
+local focused
+TweenInfo = { new = function() return {} end }
 local function create(class, props)
 	props = props or {}
 	props.ClassName = class
@@ -99,6 +101,8 @@ local function create(class, props)
 	props.AbsoluteSize = vector(100, 22)
 	props.AbsoluteWindowSize = vector(300, 100)
 	props.AbsoluteContentSize = vector(300, 300)
+	props.TextBounds = vector(90, 14)
+	props.SelectionStart = -1
 	props.Activated = signal()
 	props.Focused = signal()
 	props.FocusLost = signal()
@@ -114,7 +118,11 @@ local function create(class, props)
 		self.Parent = nil
 	end
 	function props:IsFocused()
-		return false
+		return focused == self
+	end
+	function props:CaptureFocus()
+		focused = self
+		self.Focused:Fire()
 	end
 	table.insert(instances, props)
 	return props
@@ -142,8 +150,15 @@ end
 
 local LogService = { MessageOut = signal() }
 local input = { InputBegan = signal(), InputEnded = signal(), InputChanged = signal() }
+input.KeyboardEnabled = true
+function input:Create(control, _, target)
+	return {
+		Cancel = function() end,
+		Play = function() control.BackgroundColor3 = target.BackgroundColor3 end,
+	}
+end
 function input:IsClient() return true end
-function input:GetFocusedTextBox() return nil end
+function input:GetFocusedTextBox() return focused end
 function input:IsKeyDown()
 	return false
 end
@@ -168,6 +183,7 @@ local window = {
 	GuiElems = { Content = create("Frame") },
 	OnActivate = signal(),
 	OnRestore = signal(),
+	OnMinimize = signal(),
 	OnDeactivate = signal(),
 	IsContentVisible = function()
 		return visible
@@ -178,9 +194,18 @@ local window = {
 	SetResizeHandleStyle = function() end,
 	Resize = function() end,
 }
+window.GuiElems.Content.AbsoluteSize = vector(530, 310)
+local controlDown = true
 local lib = {
 	ShortcutText = function(value) return value end,
-	IsCtrlDown = function() return true end,
+	IsCtrlDown = function() return controlDown end,
+	IsShiftDown = function() return false end,
+	StudioCorner = function() end,
+	PanelAsset = function() return "asset" end,
+	SetNativeIcon = function(button, key)
+		if main.GetStudioIcon(key) then button.Text = "" end
+	end,
+	Palette = { Header = color, Surface = color, Text = color, Hover = color, Pressed = color },
 	CheckMouseInGui = function() return false end,
 	Window = {
 		new = function()
@@ -213,28 +238,96 @@ local apps = { PluginRuntime = { OutputChanged = signal() }, ContextMenu = {
 		return menu
 	end,
 } }
-local theme = setmetatable({}, {
+local theme = setmetatable({ TextBox = Color3.fromRGB(), ButtonHover = { Hover = true } }, {
 	__index = function()
 		return color
 	end,
 })
 
+local panel = { Show = function(self) self.Shown = true end, Focus = function(self) self.Focused = true end }
+apps.Properties, apps.ModelViewer, apps.ScriptViewer = { Window = panel }, { Window = panel }, { Window = panel }
+local explorer = { Selection = { List = {} }, Window = panel, GuiElems = { SearchBar = {} }, Query = "", SearchRevision = 0 }
+apps.Explorer = explorer
+local nodes = {}
+function explorer.GetNodes() return nodes end
+function explorer.SelectObject(object)
+	if not nodes[object] then return false end
+	explorer.Selection.List = { nodes[object] }
+	return true
+end
+function explorer.DoSearch(query)
+	assert(explorer.GuiElems.SearchBar.Text == query)
+	explorer.Query = query
+	explorer.SearchExpanded = {}
+	return true
+end
+function explorer.ClearSearch()
+	explorer.Query = ""
+	explorer.GuiElems.SearchBar.Text = ""
+end
+local function instance(parent, name, class)
+	local object = { Name = name, ClassName = class, Parent = parent, Children = {} }
+	function object:GetChildren() return self.Children end
+	function object:GetFullName()
+		return if self.Parent == game then name else self.Parent:GetFullName() .. "." .. name
+	end
+	nodes[object] = { Obj = object }
+	table.insert(parent.Children, object)
+	return object
+end
+game.Children = {}
+function game:FindFirstChild(name)
+	for _, child in self.Children do
+		if child.Name == name then return child end
+	end
+end
+function game:GetFullName() return "game" end
+workspace = instance(game, "Workspace", "Workspace")
+workspace.FindFirstChild = game.FindFirstChild
+local map = instance(workspace, "Test Map", "Model")
+map.FindFirstChild = game.FindFirstChild
+local spawn = instance(map, "Spawn.1", "SpawnLocation")
+local commands = (function()
+	-- TerminalCommands
+end)()
+apps.TerminalCommands = commands.Main(apps)
+local terminalInput = (function()
+	-- TerminalInput
+end)()
+terminalInput.InitDeps({ Main = main, Lib = lib, Settings = { Theme = theme }, service = { UserInputService = input }, createSimple = create })
+apps.TerminalInput = terminalInput.Main(apps)
 local module = (function()
 	-- PRODUCTION
 end)()
 module.InitDeps({ Main = main, Lib = lib, Apps = apps, Settings = { Theme = theme }, createSimple = create })
-local console = module.Main()
-console.Init()
-console.Init()
-assert(window.Title == "Console" and #LogService.MessageOut.listeners == 1)
+local terminal = module.Main()
+terminal.Init()
+terminal.Init()
+assert(window.Title == "Terminal" and #LogService.MessageOut.listeners == 1)
 
-assert(named("Options").Text == utf8.char(0x2026), "the console fallback is one ellipsis")
+if not loadstring then
+	visible = true
+	local command = named("Command")
+	assert(command.TextEditable ~= false)
+	command.Text = "/help"
+	command.FocusLost:Fire(true)
+	drain()
+	assert(rows()[2].Text:find("Terminal commands", 1, true))
+	command.Text = "print(1)"
+	named("Run").Activated:Fire()
+	drain()
+	assert(rows()[3].Text:find("Luau execution unavailable", 1, true))
+	print("PASS: Built-in commands work without Luau execution")
+	return
+end
+
+assert(named("Options").Text == utf8.char(0x2026), "the terminal fallback is one ellipsis")
 local output = named("Output")
 local filter = named("Filter")
 for i = 1, 5000 do
 	LogService.MessageOut:Fire("message" .. i, Enum.MessageType.MessageOutput)
 end
-assert(#tasks == 0 and #rows() == 0, "hidden Console defers all row creation")
+assert(#tasks == 0 and #rows() == 0, "hidden Terminal defers all row creation")
 visible = true
 window.OnActivate:Fire()
 flushFrame()
@@ -338,6 +431,104 @@ assert(#rows() == 2)
 main.ActiveFocusOwner = window
 input.InputBegan:Fire({ KeyCode = Enum.KeyCode.K })
 assert(#rows() == 0, "focused Output can clear with the pointer elsewhere")
+menu.items["All Messages"].OnClick()
+menu.items["All Contexts"].OnClick()
+filter.Text = ""
+filter:GetPropertyChangedSignal("Text"):Fire()
+controlDown = false
+drain()
+for _, name in { "MessageType", "Clear", "Options", "Run", "History" } do
+	local button = named(name)
+	assert(button.BackgroundColor3 == theme.TextBox and button.BackgroundTransparency ~= 1)
+	button.MouseEnter:Fire()
+	assert(button.BackgroundColor3 == theme.ButtonHover)
+	button.MouseLeave:Fire()
+	assert(button.BackgroundColor3 == theme.TextBox, name .. " restores its filled background")
+end
+local function typeText(text)
+	if focused ~= command then command:CaptureFocus() end
+	command.Text = text
+	command:GetPropertyChangedSignal("Text"):Fire()
+end
+local function press(key)
+	input.InputBegan:Fire({ KeyCode = key, UserInputType = Enum.UserInputType.Keyboard })
+end
+local function enter()
+	focused = nil
+	command.FocusLost:Fire(true)
+	drain()
+end
+local function submit(text)
+	typeText(text)
+	enter()
+	local log = rows()
+	return if #log > 0 then log[#log].Text else ""
+end
+local popup = named("CommandSuggestions")
+typeText("/s")
+local choice = named("CommandChoice")
+assert(popup.Visible and choice.Text == " /search <query>" and choice.BackgroundTransparency == 0)
+assert(not syntax.Visible and command.TextTransparency == 0)
+press(Enum.KeyCode.Down)
+assert(choice.BackgroundTransparency == 1, "only one row can be highlighted")
+press(Enum.KeyCode.Tab)
+assert(command.Text == "/select " and not popup.Visible and #rows() == 0)
+assert(submit("/select workspace.Test Map"):find("Selected Workspace.Test Map", 1, true))
+assert(explorer.Selection.List[1].Obj == map and panel.Shown)
+assert(submit("/children"):find("Spawn.1  (SpawnLocation)", 1, true))
+assert(submit("/selection"):find("Workspace.Test Map  (Model)", 1, true))
+assert(submit("/search is:BasePart Name Here"):find("Searching Explorer", 1, true))
+assert(explorer.Query == "is:BasePart Name Here", "search preserves argument case and spaces")
+assert(submit("/select /Workspace/Test Map/Spawn.1"):find("Selected", 1, true))
+assert(explorer.Query == "" and explorer.Selection.List[1].Obj == spawn)
+assert(submit("/parent"):find("Selected Workspace.Test Map", 1, true))
+assert(submit("/select game.Workspace.Missing"):find("Couldn't find", 1, true))
+assert(explorer.Selection.List[1].Obj == map, "an invalid path leaves selection intact")
+assert(submit("/notreal"):find("Unknown command", 1, true))
+assert(submit("/HELP select"):find("/select &lt;path&gt;", 1, true))
+typeText("/open sc")
+choice.Activated:Fire()
+assert(command.Text == "/open Script Editor" and not panel.Focused, "a click only completes text")
+enter()
+assert(panel.Focused)
+typeText("draft")
+press(Enum.KeyCode.Up)
+assert(command.Text == "/open Script Editor" and not popup.Visible)
+press(Enum.KeyCode.Down)
+assert(command.Text == "draft", "the unfinished line survives history navigation")
+named("History").Activated:Fire()
+assert(choice.Text == " /open Script Editor")
+press(Enum.KeyCode.Down)
+local before = #rows()
+enter()
+assert(#rows() == before and command.Text == "/HELP select" and not popup.Visible, "recall does not run a command")
+typeText("/")
+window.GuiElems.Content.AbsoluteSize = vector(284, 140)
+window.GuiElems.Content:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+assert(popup.Visible and popup.Size.Y <= 74 and not named("Hints").Visible, "suggestions fit short docks")
+press(Enum.KeyCode.Escape)
+assert(not popup.Visible)
+typeText("/ch")
+window.OnMinimize:Fire()
+assert(not popup.Visible)
+input.TouchEnabled = true
+typeText("local x = 1")
+assert(not syntax.Visible and command.TextTransparency == 0, "native touch editing stays visible")
+input.TouchEnabled = false
+typeText("/clearhistory")
+named("Run").Activated:Fire()
+drain()
+named("History").Activated:Fire()
+assert(named("Hints").Text:find("No command history", 1, true))
+assert(submit("/clear") == "" and #rows() == 0)
+for i = 1, 60 do instance(map, "item" .. i, "Part") end
+assert(submit("/children game.Workspace.Test Map"):find("and 11 more", 1, true), "long listings are bounded")
+for i = 1, 55 do submit("/invalid" .. i) end
+typeText("draft")
+for _ = 1, 60 do press(Enum.KeyCode.Up) end
+assert(command.Text == "/invalid6", "only the 50 most recent commands survive")
+named("Clear").Activated:Fire()
+print("PASS: Terminal commands, history, input, hover, search, selection and dock resizing")
 visible = false
 LogService.MessageOut:Fire("pending at close", Enum.MessageType.MessageWarning)
 main.Alive = false
@@ -350,4 +541,4 @@ end
 drain()
 LogService.MessageOut:Fire("after shutdown", Enum.MessageType.MessageWarning)
 assert(#rows() == 0 and #tasks == 0 and menu.destroyed and not LogService.MessageOut.listeners[1][1].connected)
-print("PASS: Console backlog, batching, literal filters, options, command execution, clear and teardown")
+print("PASS: Terminal backlog, batching, literal filters, options, command execution, clear and teardown")

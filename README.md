@@ -47,7 +47,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/wooxps/dex-explorer/m
 - [Plugins](docs/PLUGINS.md) for adding tools, menu actions, and shortcuts.
 - [Dex MCP](docs/mcp/SETUP.md) for using Dex from Codex and other MCP clients.
 
-Also includes [Transform Tools](docs/USAGE.md#transform-tools), a [Console](docs/USAGE.md#console), and a [Reconstructor](docs/USAGE.md#reconstructor).
+Also includes [Transform Tools](docs/USAGE.md#transform-tools), a [Terminal](docs/USAGE.md#terminal), and a [Reconstructor](docs/USAGE.md#reconstructor).
 
 ## Performance
 
