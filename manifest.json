@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "7baeac2ffbd7579cb1f1",
+  "release": "148cb55968f4eb21294c",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -655,14 +655,14 @@
       "sha256": "dd2c7ad6027a2793f7af8e7b1de47cc50966d1b5ee27bfc5120fa045458f23da"
     },
     "src/Apps/Launcher/Launcher.lua": {
-      "bytes": 35608,
-      "checksum": 4104945140,
-      "sha256": "a842ea49f5c72bc732c411d41c9b29987e38cba470473bc66948913ae201958a"
+      "bytes": 36344,
+      "checksum": 809531317,
+      "sha256": "406739c93cbd898d002c54057111da1de2b0c2fbe3ad4af8b50cba7153cc1238"
     },
     "src/Apps/Launcher/LauncherTools.lua": {
-      "bytes": 12280,
-      "checksum": 286573712,
-      "sha256": "f020227e15f1d3ae912f5069576f629f09f9d47877f10a9dbf2de24afd78b289"
+      "bytes": 11134,
+      "checksum": 3280172594,
+      "sha256": "b40e38a5fc8996c504dadbe09eb7a325658a2999c295fc97d0069046ee46629e"
     },
     "src/Apps/ModelViewer/Components/PreviewCamera.lua": {
       "bytes": 3024,
@@ -1035,9 +1035,9 @@
       "sha256": "0c0b159dde948ec0061877139fef09c9d6b08b20126b528c6e958bf927bd8ff8"
     },
     "src/Apps/Terminal/TerminalCommands.lua": {
-      "bytes": 7890,
-      "checksum": 232369442,
-      "sha256": "2f02f628dffc6e6b0013798f9bd1dea31e4ef6f59a4389849955f27b9c0edcd1"
+      "bytes": 7946,
+      "checksum": 2163195602,
+      "sha256": "10fec0185c322752851e5af048d1750c820a47d7c1d5afd20e86340cce06f805"
     },
     "src/Apps/Terminal/TerminalInput.lua": {
       "bytes": 10311,

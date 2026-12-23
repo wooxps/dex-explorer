@@ -40,6 +40,8 @@ local function CreateModule(): any
 			return
 		end
 		local control = {}
+		local window = data.Window
+		local isPanel = window ~= nil or data.OpenWindow ~= nil
 
 		local app = Main.AppTemplate:Clone()
 		app.Name = data.Name
@@ -69,40 +71,44 @@ local function CreateModule(): any
 		local function updateState()
 			app.Main.BackgroundTransparency = data.Open and 0 or (Lib.CheckMouseInGui(app.Main) and 0 or 1)
 			app.Main.Highlight.Visible = data.Open
-			app.Main.State.Text = data.Open and (data.Window and "Open" or "On") or (data.Window and "Show" or "Off")
+			app.Main.State.Text = data.Open and (isPanel and "Open" or "On") or (isPanel and "Show" or "Off")
 			app.Main.State.TextColor3 = data.Open and Settings.Theme.Focus or Settings.Theme.PlaceholderText
 		end
 
-		local function enable(silent)
-			if data.Open then
-				return
-			end
-			data.Open = true
+		local function setOpen(open: boolean): ()
+			if data.Open == open then return end
+			data.Open = open
 			updateState()
-			if not silent then
-				if data.Window then
-					data.Window:Show()
-				end
-				if data.OnClick then
-					data.OnClick(data.Open)
-				end
-			end
 		end
 
-		local function disable(silent)
-			if not data.Open then
-				return
+		local function bindWindow(panel: any): ()
+			window = panel
+			panel.OnActivate:Connect(function() setOpen(true) end)
+			panel.OnDeactivate:Connect(function() setOpen(false) end)
+		end
+
+		local function enable(_silent: boolean?): ()
+			if data.Open then return end
+			if not _silent and data.OpenWindow then
+				local panel = data.OpenWindow()
+				if panel ~= window then bindWindow(panel) end
 			end
-			data.Open = false
-			updateState()
-			if not silent then
-				if data.Window then
-					data.Window:Hide()
-				end
-				if data.OnClick then
-					data.OnClick(data.Open)
-				end
+			setOpen(true)
+			if _silent then return end
+			if data.Window then data.Window:Show() end
+			if data.OnClick then data.OnClick(true) end
+		end
+
+		local function disable(_silent: boolean?): ()
+			if not data.Open then return end
+			setOpen(false)
+			if _silent then return end
+			if data.CloseWindow then
+				data.CloseWindow()
+			elseif window then
+				window:Hide()
 			end
+			if data.OnClick then data.OnClick(false) end
 		end
 
 		updateState()
@@ -138,14 +144,16 @@ local function CreateModule(): any
 			end
 		end)
 
-		local window = data.Window
-		if window then
-			window.OnActivate:Connect(function()
-				enable(true)
-			end)
-			window.OnDeactivate:Connect(function()
-				disable(true)
-			end)
+		if window then bindWindow(window) end
+		if isPanel then
+			control.OpenPanel = function(): ()
+				if data.Open then
+					window:Show()
+				else
+					enable()
+				end
+				window:Focus()
+			end
 		end
 
 		app.Visible = true
@@ -156,6 +164,14 @@ local function CreateModule(): any
 		control.Disable = disable
 		Main.MenuApps[data.Name] = control
 		return control
+	end
+
+	function Launcher.GetPanels(): { [string]: () -> () }
+		local panels = {}
+		for name, control in Main.MenuApps do
+			if control.OpenPanel then panels[name] = control.OpenPanel end
+		end
+		return panels
 	end
 
 	local contributors = {

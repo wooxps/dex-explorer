@@ -104,7 +104,7 @@ Type `/` to see commands. Use **↑** and **↓** to highlight one, then **Tab**
 | `/selection` | Show the paths and classes of selected instances. |
 | `/children` | List children of the selected instance. You can also give a path, as in `/children Workspace`. |
 | `/parent` | Move the selection up one level. |
-| `/open Properties` | Show Explorer, Properties, Script Editor, or 3D Viewer. |
+| `/open Asset Manager` | Open or focus any panel in the launcher. Run `/open` to list panels, or type a space after it to see suggestions. |
 | `/clear` | Clear output. |
 | `/clearhistory` | Clear command history. |
 

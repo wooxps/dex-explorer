@@ -245,8 +245,17 @@ local theme = setmetatable({ TextBox = Color3.fromRGB(), ButtonHover = { Hover =
 	end,
 })
 
-local panel = { Show = function(self) self.Shown = true end, Focus = function(self) self.Focused = true end }
-apps.Properties, apps.ModelViewer, apps.ScriptViewer = { Window = panel }, { Window = panel }, { Window = panel }
+local function newPanel()
+	local panel = { OnActivate = signal(), OnDeactivate = signal() }
+	function panel:Show() self.Shown = true self.OnActivate:Fire() end
+	function panel:Hide() self.Shown = false self.OnDeactivate:Fire() end
+	function panel:Focus() self.Focused = true end
+	return panel
+end
+local panel = newPanel()
+for _, name in { "Properties", "ModelViewer", "ScriptViewer", "SaveInstance", "Terminal" } do
+	apps[name] = { Window = newPanel() }
+end
 local explorer = { Selection = { List = {} }, Window = panel, GuiElems = { SearchBar = {} }, Query = "", SearchRevision = 0 }
 apps.Explorer = explorer
 local nodes = {}
@@ -288,6 +297,27 @@ workspace.FindFirstChild = game.FindFirstChild
 local map = instance(workspace, "Test Map", "Model")
 map.FindFirstChild = game.FindFirstChild
 local spawn = instance(map, "Spawn.1", "SpawnLocation")
+do
+	local launcher = (function()
+		-- Launcher
+	end)()
+	local tools = (function()
+		-- LauncherTools
+	end)()
+	local deps = { Main = main, Lib = lib, Apps = apps, Settings = { Theme = theme } }
+	launcher.InitDeps(deps)
+	tools.InitDeps(deps)
+	apps.Launcher = launcher.Main()
+	main.CreateApp = apps.Launcher.CreateApp
+	main.MenuApps = {}
+	main.SetIcon = function() end
+	main.SetMainGuiOpen = function(open) main.MainGuiOpen = open end
+	main.AppTemplate = { Clone = function()
+		return { Main = { Icon = {}, Highlight = {}, State = {}, InputBegan = signal(),
+			InputEnded = signal(), MouseButton1Click = signal() } }
+	end }
+	tools.Main().Register()
+end
 local commands = (function()
 	-- TerminalCommands
 end)()
@@ -543,9 +573,9 @@ assert(submit("/notreal"):find("Unknown command", 1, true))
 assert(submit("/HELP select"):find("/select &lt;path&gt;", 1, true))
 typeText("/open sc")
 choice.Activated:Fire()
-assert(command.Text == "/open Script Editor" and not panel.Focused, "a click only completes text")
+assert(command.Text == "/open Script Editor" and not apps.ScriptViewer.Window.Focused, "a click only completes text")
 enter()
-assert(panel.Focused)
+assert(apps.ScriptViewer.Window.Focused)
 typeText("draft")
 press(Enum.KeyCode.Up)
 assert(command.Text == "/open Script Editor" and not popup.Visible)
@@ -560,6 +590,58 @@ assert(#rows() == before and command.Text == "/HELP select" and not popup.Visibl
 named("History").Activated:Fire()
 completeTab("/open Script Editor", "    ", true)
 assert(#rows() == before and not popup.Visible, "Tab recalls history without running it")
+do
+	local available = { "3D Viewer", "Asset Manager", "Dex MCP", "Explorer", "Find in Place", "Input Macros",
+		"Properties", "Reconstructor", "Save Instance", "Script Editor", "Terminal" }
+	local api = apps.TerminalCommands.new(function() end, function() end)
+	local suggestions = api.Suggest("/open ")
+	assert(#suggestions == #available and api.Run("/open") == "Dex panels\n  " .. table.concat(available, "\n  "))
+	for i, title in available do
+		assert(suggestions[i].Insert == "/open " .. title)
+	end
+	assert(not pcall(api.Run, "/open Spy") and not pcall(api.Run, "/open Transform Tools"))
+	for _, name in { "AssetManager", "AIBridge", "Reconstructor", "InputMacros" } do
+		local app = {}
+		function app.Open()
+			app.Window = app.Window or newPanel()
+			app.Window:Show()
+		end
+		function app.Hide() app.Window:Hide() end
+		apps[name] = app
+	end
+	function apps.ScriptViewer.OpenFindAll()
+		apps.ScriptViewer.FindInPlaceWindow = newPanel()
+		apps.ScriptViewer.FindInPlaceWindow:Show()
+	end
+	for _, title in available do
+		assert(api.Run("/open " .. string.lower(title)) == "Opened " .. title)
+	end
+	assert(apps.ScriptViewer.FindInPlaceWindow.Focused and apps.InputMacros.Window.Focused)
+	assert(apps.AssetManager.Window.Focused and apps.AIBridge.Window.Focused and apps.Reconstructor.Window.Focused)
+	local opens = 0
+	local extra = newPanel()
+	main.CreateApp({ Name = "New Panel", OpenWindow = function()
+		opens += 1
+		extra:Show()
+		return extra
+	end })
+	typeText("/open nE")
+	assert(popup.Visible and choice.Text == "New Panel" and opens == 0)
+	completeTab("/open New Panel", "\t", false)
+	assert(opens == 0)
+	enter()
+	assert(opens == 1 and extra.Focused)
+	extra.Focused = false
+	api.Run("/open new panel")
+	assert(opens == 1 and extra.Focused and extra.Shown, "reopening a panel only restores and focuses it")
+	main.MenuApps["New Panel"].Disable()
+	assert(not extra.Shown)
+	api.Run("/open new panel")
+	assert(opens == 2 and #extra.OnDeactivate.listeners == 1)
+	main.MenuApps["New Panel"] = nil
+	assert(#api.Suggest("/open new") == 0 and not pcall(api.Run, "/open new panel"))
+	print("PASS: Terminal discovers launcher panels on demand and shares their open, focus and close behavior")
+end
 typeText("/")
 window.GuiElems.Content.AbsoluteSize = vector(284, 140)
 field.AbsoluteSize = vector(225, 22)

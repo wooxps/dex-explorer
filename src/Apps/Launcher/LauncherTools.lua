@@ -335,42 +335,24 @@ local function CreateModule(): any
 			Window = SaveInstance.Window,
 		})
 
-		local findInPlaceControl, findInPlaceWindow
-		findInPlaceControl = Main.CreateApp({
+		Main.CreateApp({
 			Name = "Find in Place",
 			Icon = Main.GetStudioIcon("menu/tool/find_in_place_modern"),
-			OnClick = function(open)
-				if open then
-					Apps.ScriptViewer.OpenFindAll(false)
-					if not findInPlaceWindow then
-						findInPlaceWindow = Apps.ScriptViewer.FindInPlaceWindow
-						findInPlaceWindow.OnDeactivate:Connect(function()
-							findInPlaceControl.Disable(true)
-						end)
-					end
-				else
-					Apps.ScriptViewer.CloseFindAll()
-				end
+			OpenWindow = function(): any
+				ScriptViewer.OpenFindAll(false)
+				return ScriptViewer.FindInPlaceWindow
 			end,
+			CloseWindow = function(): () ScriptViewer.CloseFindAll() end,
 		})
-		local assetManagerControl
-		assetManagerControl = Main.CreateApp({
+		Main.CreateApp({
 			Name = "Asset Manager",
 			Description = "Browse and preview assets used by game objects",
 			Icon = Main.GetStudioIcon("native/asset-manager/icon"),
-			OnClick = function(open)
-				if open then
-					local first = Apps.AssetManager.Window == nil
-					Apps.AssetManager.Open()
-					if first then
-						Apps.AssetManager.Window.OnDeactivate:Connect(function()
-							assetManagerControl.Disable(true)
-						end)
-					end
-				else
-					Apps.AssetManager.Hide()
-				end
+			OpenWindow = function(): any
+				Apps.AssetManager.Open()
+				return Apps.AssetManager.Window
 			end,
+			CloseWindow = function(): () Apps.AssetManager.Hide() end,
 		})
 		Main.CreateApp({
 			Name = "3D Viewer",
@@ -386,68 +368,38 @@ local function CreateModule(): any
 				Apps.TransformTools.SetEnabled(open)
 			end,
 		})
-		local ReconstructorControl
-		ReconstructorControl = Main.CreateApp({
+		Main.CreateApp({
 			Name = "Reconstructor",
 			Description = "Browse reconstructed server paths and their sources",
 			Icon = Main.GetStudioIcon("menu/tool/reconstructor"),
-			OnClick = function(open)
-				if open then
-					local first = Apps.Reconstructor.Window == nil
-					Apps.Reconstructor.Open()
-					if first then
-						Apps.Reconstructor.Window.OnDeactivate:Connect(function()
-							ReconstructorControl.Disable(true)
-						end)
-					end
-				else
-					Apps.Reconstructor.Hide()
-				end
+			OpenWindow = function(): any
+				Apps.Reconstructor.Open()
+				return Apps.Reconstructor.Window
 			end,
+			CloseWindow = function(): () Apps.Reconstructor.Hide() end,
 		})
 
-		local aiBridgeControl
-		aiBridgeControl = Main.CreateApp({
+		Main.CreateApp({
 			Name = "Dex MCP",
 			Description = "Connect a desktop AI client to Dex",
 			Icon = Main.GetStudioIcon("native/editor/analysis"),
-			OnClick = function(open)
-				if open then
-					local first = Apps.AIBridge.Window == nil
-					Apps.AIBridge.Open()
-					if first then
-						Apps.AIBridge.Window.OnDeactivate:Connect(function()
-							aiBridgeControl.Disable(true)
-						end)
-					end
-				else
-					Apps.AIBridge.Hide()
-				end
+			OpenWindow = function(): any
+				Apps.AIBridge.Open()
+				return Apps.AIBridge.Window
 			end,
+			CloseWindow = function(): () Apps.AIBridge.Hide() end,
 		})
 
-		local macroControl
-		macroControl = Main.CreateApp({
+		Main.CreateApp({
 			Name = "Input Macros",
 			Icon = Main.GetStudioIcon("macro/play"),
 			Description = "Record and replay keyboard and mouse input",
-			OnClick = function(open)
-				if open then
-					Main.SetMainGuiOpen(false)
-					local first = Apps.InputMacros.Window == nil
-					Apps.InputMacros.Open()
-					if first then
-						Apps.InputMacros.Window.OnActivate:Connect(function()
-							macroControl.Enable(true)
-						end)
-						Apps.InputMacros.Window.OnDeactivate:Connect(function()
-							macroControl.Disable(true)
-						end)
-					end
-				else
-					Apps.InputMacros.Hide()
-				end
+			OpenWindow = function(): any
+				Main.SetMainGuiOpen(false)
+				Apps.InputMacros.Open()
+				return Apps.InputMacros.Window
 			end,
+			CloseWindow = function(): () Apps.InputMacros.Hide() end,
 		})
 	end
 

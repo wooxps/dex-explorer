@@ -52,12 +52,6 @@ end
 local function CreateModule(apps: any): any
 	local function New(clearOutput: () -> (), clearHistory: () -> ()): any
 		local explorer = apps.Explorer
-		local panels = {
-			["Explorer"] = explorer.Window,
-			["Properties"] = apps.Properties.Window,
-			["Script Editor"] = apps.ScriptViewer.Window,
-			["3D Viewer"] = apps.ModelViewer.Window,
-		}
 		local commands: { Command } = {}
 		local byName: { [string]: Command } = {}
 
@@ -125,16 +119,21 @@ local function CreateModule(apps: any): any
 			end,
 		})
 		Register({
-			Name = "open", Arguments = "<panel>", Description = "Open a Dex panel",
+			Name = "open", Arguments = "[panel]", Description = "List panels or open one by name",
 			Run = function(name: string): string
-				for title, window in panels do
-					if string.lower(title) == string.lower(name) then
-						window:Show()
-						window:Focus()
+				local target = string.lower(name)
+				local panels = apps.Launcher.GetPanels()
+				for title, open in panels do
+					if string.lower(title) == target then
+						open()
 						return `Opened {title}`
 					end
 				end
-				error("Choose Explorer, Properties, Script Editor or 3D Viewer.", 0)
+				if name ~= "" then error(`Unknown panel "{name}". Try /open to list panels.`, 0) end
+				local names = {}
+				for title in panels do table.insert(names, title) end
+				table.sort(names)
+				return "Dex panels\n  " .. table.concat(names, "\n  ")
 			end,
 		})
 		Register({
@@ -184,7 +183,7 @@ local function CreateModule(apps: any): any
 			local prefix, space, argument = string.match(string.lower(text), "^%s*/(%w*)(%s*)(.*)$")
 			if not prefix then return choices end
 			if space ~= "" and prefix == "open" then
-				for title in panels do
+				for title in apps.Launcher.GetPanels() do
 					if string.find(string.lower(title), argument, 1, true) == 1 then
 						table.insert(choices, { Text = title, Detail = "Open panel", Insert = "/open " .. title })
 					end
