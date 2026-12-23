@@ -175,7 +175,7 @@ function main.AddCleanup(fn)
 	table.insert(main.cleanups, fn)
 end
 function main.GetStudioIcon(key)
-	if key == "native/plugins/more" then return nil end
+	if key == "explorer/options" then return nil end
 	return "asset"
 end
 local visible = false
@@ -200,12 +200,12 @@ local lib = {
 	ShortcutText = function(value) return value end,
 	IsCtrlDown = function() return controlDown end,
 	IsShiftDown = function() return false end,
-	StudioCorner = function() end,
+	StudioCorner = function() error("terminal controls use square corners") end,
 	PanelAsset = function() return "asset" end,
 	SetNativeIcon = function(button, key)
 		if main.GetStudioIcon(key) then button.Text = "" end
 	end,
-	Palette = { Header = color, Surface = color, Text = color, Hover = color, Pressed = color },
+	Palette = { Header = color, Surface = color, Text = color, MenuText = color, Outline = color, Pressed = color },
 	CheckMouseInGui = function() return false end,
 	Window = {
 		new = function()
@@ -216,7 +216,6 @@ local lib = {
 	StudioTooltip = function() end,
 }
 local menu = {}
-function menu:ApplyTheme() end
 function menu:Clear()
 	self.items = {}
 end
@@ -224,7 +223,8 @@ function menu:Add(item)
 	self.items[item.Text] = item
 end
 function menu:AddDivider() end
-function menu:Show()
+function menu:ShowAtButton(button, alignRight)
+	self.TriggerButton, self.AlignRight = button, alignRight
 	self.Shown = true
 end
 function menu:Hide()
@@ -234,7 +234,7 @@ function menu:Destroy()
 	self.destroyed = true
 end
 local apps = { PluginRuntime = { OutputChanged = signal() }, ContextMenu = {
-	new = function()
+	CreateCompact = function()
 		return menu
 	end,
 } }
@@ -360,6 +360,8 @@ assert(#rows() == 2 and #tasks == 0, "a sparse filter reaches the end of a full 
 drain()
 assert(#rows() == 2 and rows()[1].Text:find("&lt;value&gt;&amp;", 1, true), "filter is case insensitive and literal")
 named("MessageType").Activated:Fire()
+assert(not menu.items["All Contexts"] and menu.items["All Messages"].Checked)
+assert(menu.items.Warning.Checked == false and menu.items["All Messages"].Icon == nil)
 menu.items.Warning.OnClick()
 menu:Hide()
 drain()
@@ -368,6 +370,11 @@ rows()[1].Focused:Fire()
 assert(rows()[1].Text:find("<value>&", 1, true), "copyable text preserves special characters")
 rows()[1].FocusLost:Fire()
 
+named("Options").Activated:Fire()
+assert(menu.AlignRight and menu.items["Show Timestamp"].Checked and menu.items["Show Timestamp"].Icon == nil)
+assert(menu.items["Show Context"].Checked == false)
+named("Options").Activated:Fire()
+assert(not menu.Shown, "pressing the menu button again closes it")
 named("Options").Activated:Fire()
 menu.items["Show Timestamp"].OnClick()
 menu.items["Show Context"].OnClick()
@@ -419,7 +426,8 @@ named("ExpandContext").Activated:Fire()
 assert(rows()[1].Text:find("&lt;red&gt;", 1, true))
 apps.PluginRuntime.OutputChanged:Fire("id", { Message = "plugin [marker]", Timestamp = 1, Level = "Warning", Line = 24 }, "Tool")
 menu:Hide()
-named("MessageType").Activated:Fire()
+named("MessageContext").Activated:Fire()
+assert(not menu.AlignRight and menu.items["All Contexts"].Checked and not menu.items.Warning)
 menu.items["User Plugin"].OnClick()
 drain()
 assert(#rows() == 1 and rows()[1].Text:find("Tool:24", 1, true) and rows()[1].Text:find("User Plugin", 1, true))
@@ -431,13 +439,22 @@ assert(#rows() == 2)
 main.ActiveFocusOwner = window
 input.InputBegan:Fire({ KeyCode = Enum.KeyCode.K })
 assert(#rows() == 0, "focused Output can clear with the pointer elsewhere")
+window.GuiElems.Content.AbsoluteSize = vector(284, 140)
+window.GuiElems.Content:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+assert(not menu.Shown and not named("MessageContext").Visible)
+named("MessageType").Activated:Fire()
+assert(menu.items.Warning.Checked and menu.items.Client.Checked, "both filters survive the move to a narrow dock")
 menu.items["All Messages"].OnClick()
+assert(named("MessageType").Text == "Client")
 menu.items["All Contexts"].OnClick()
+window.GuiElems.Content.AbsoluteSize = vector(530, 310)
+window.GuiElems.Content:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+assert(named("MessageContext").Visible and named("MessageContext").Text == "All Contexts")
 filter.Text = ""
 filter:GetPropertyChangedSignal("Text"):Fire()
 controlDown = false
 drain()
-for _, name in { "MessageType", "Clear", "Options", "Run", "History" } do
+for _, name in { "MessageType", "MessageContext", "Clear", "Options", "Run" } do
 	local button = named(name)
 	assert(button.BackgroundColor3 == theme.TextBox and button.BackgroundTransparency ~= 1)
 	button.MouseEnter:Fire()
@@ -445,6 +462,10 @@ for _, name in { "MessageType", "Clear", "Options", "Run", "History" } do
 	button.MouseLeave:Fire()
 	assert(button.BackgroundColor3 == theme.TextBox, name .. " restores its filled background")
 end
+named("History").MouseEnter:Fire()
+assert(named("History").BackgroundTransparency == 1, "history is an unboxed icon inside the command field")
+named("History").MouseLeave:Fire()
+assert(named("History").BackgroundTransparency == 1)
 local function typeText(text)
 	if focused ~= command then command:CaptureFocus() end
 	command.Text = text
@@ -465,9 +486,13 @@ local function submit(text)
 	return if #log > 0 then log[#log].Text else ""
 end
 local popup = named("CommandSuggestions")
+local field = named("CommandField")
+field.AbsoluteSize = vector(471, 22)
 typeText("/s")
 local choice = named("CommandChoice")
-assert(popup.Visible and choice.Text == " /search <query>" and choice.BackgroundTransparency == 0)
+assert(popup.Visible and choice.Text == "/search <query>" and choice.BackgroundTransparency == 0)
+assert(popup.Position == field.Position and popup.Size.X == 400 and popup.Size.Y == 68, "three rows and a pixel border, no hint strip")
+assert(named("Description").Visible and not named("EmptyHistory").Visible)
 assert(not syntax.Visible and command.TextTransparency == 0)
 press(Enum.KeyCode.Down)
 assert(choice.BackgroundTransparency == 1, "only one row can be highlighted")
@@ -497,15 +522,17 @@ assert(command.Text == "/open Script Editor" and not popup.Visible)
 press(Enum.KeyCode.Down)
 assert(command.Text == "draft", "the unfinished line survives history navigation")
 named("History").Activated:Fire()
-assert(choice.Text == " /open Script Editor")
+assert(choice.Text == "/open Script Editor" and not named("Description").Visible)
 press(Enum.KeyCode.Down)
 local before = #rows()
 enter()
 assert(#rows() == before and command.Text == "/HELP select" and not popup.Visible, "recall does not run a command")
 typeText("/")
 window.GuiElems.Content.AbsoluteSize = vector(284, 140)
+field.AbsoluteSize = vector(225, 22)
 window.GuiElems.Content:GetPropertyChangedSignal("AbsoluteSize"):Fire()
-assert(popup.Visible and popup.Size.Y <= 74 and not named("Hints").Visible, "suggestions fit short docks")
+assert(popup.Visible and popup.Size.Y <= 74 and popup.Size.X == 225 and not named("Description").Visible,
+	"suggestions fit short docks")
 press(Enum.KeyCode.Escape)
 assert(not popup.Visible)
 typeText("/ch")
@@ -519,7 +546,7 @@ typeText("/clearhistory")
 named("Run").Activated:Fire()
 drain()
 named("History").Activated:Fire()
-assert(named("Hints").Text:find("No command history", 1, true))
+assert(named("EmptyHistory").Visible and popup.Size.Y == 24)
 assert(submit("/clear") == "" and #rows() == 0)
 for i = 1, 60 do instance(map, "item" .. i, "Part") end
 assert(submit("/children game.Workspace.Test Map"):find("and 11 more", 1, true), "long listings are bounded")

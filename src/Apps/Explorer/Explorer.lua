@@ -2830,14 +2830,7 @@ local function CreateModule(): any
 	end
 
 	Explorer.InitRightClick = function()
-		local context = Apps.ContextMenu.new()
-		context.Iconless = true
-		context.Width = 162
-		context:ApplyTheme({
-			Compact = true,
-			TextInset = 29,
-			SubmenuImage = Main.GetStudioIcon("native/editor/submenu"),
-		})
+		local context = Apps.ContextMenu.CreateCompact()
 		local register = context.Register
 		local edits = {
 			CUT = true,

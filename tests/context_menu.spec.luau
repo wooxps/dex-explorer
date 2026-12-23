@@ -2,6 +2,26 @@
 
 do
 	local context = Explorer.RightClickContext
+	do
+		local compact = Apps.ContextMenu.CreateCompact()
+		local trigger = Instance.new("TextButton")
+		trigger.Position = UDim2.fromOffset(300, 30)
+		trigger.Size = UDim2.fromOffset(22, 22)
+		compact:Add({ Text = "Show Timestamp", Checked = true })
+		compact:Add({ Text = "Show Context", Checked = false })
+		compact:ShowAtButton(trigger, true)
+		local list = compact.GuiElems.List
+		assert(compact.Iconless and compact.Theme.Compact and compact.Theme.TextInset == context.Theme.TextInset)
+		assert(list.Item1.Checkmark and not list.Item1.Icon.Visible and not list.Item2.Checkmark,
+			"compact options use the Explorer tick, without checkbox images")
+		assert(compact.X + compact.Width == 322 and compact.Y == 54, "menu fits against the button's right edge")
+		trigger.Position = UDim2.fromOffset(5, Main.Mouse.ViewSizeY - 24)
+		compact:ShowAtButton(trigger)
+		assert(compact.X == 5 and compact.Y + compact.GuiElems.Main.Size.Y.Offset == trigger.AbsolutePosition.Y - 2,
+			"a bottom-docked toolbar opens the menu above its button")
+		compact:Destroy()
+		trigger:Destroy()
+	end
 	local oldClass, oldHidden = API.Classes.Folder, Settings.Explorer.HiddenServices
 	API.Classes.Folder = { Name = "Folder", Tags = { Service = true } }
 	Settings.Explorer.HiddenServices = {}

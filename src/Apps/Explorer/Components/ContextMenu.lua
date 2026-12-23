@@ -635,12 +635,11 @@ local function CreateModule()
 			self.Gui:Destroy()
 			self.Destroyed = true
 		end
-		function self:Show(x, y)
+		local function show(x: number?, y: number?, _anchor: GuiButton?, _alignRight: boolean?): ()
 			local wasShown = self.Shown
 			self.Shown = true
+			self.TriggerButton = _anchor
 			activeMenus[self] = true
-			self.X = x
-			self.Y = y
 			if not wasShown then
 				stateChanged()
 			end
@@ -672,7 +671,14 @@ local function CreateModule()
 				self.MaxHeight or mouse.ViewSizeY - 8,
 				mouse.ViewSizeY - 8
 			)
-			if self.Theme.Compact and self.ParentMenu then
+			if _anchor then
+				local origin, size = _anchor.AbsolutePosition, _anchor.AbsoluteSize
+				x = origin.X + (if _alignRight then size.X - self.Width else 0)
+				y = origin.Y + size.Y + 2
+				if y + height > mouse.ViewSizeY and origin.Y >= height + 2 then
+					y = origin.Y - height - 2
+				end
+			elseif self.Theme.Compact and self.ParentMenu then
 				local parent = self.ParentMenu
 				local left = parent.GuiElems.Main.AbsolutePosition.X
 				x = left + parent.Width - 1
@@ -680,6 +686,7 @@ local function CreateModule()
 					x = left - self.Width + 1
 				end
 			end
+			self.X, self.Y = x, y
 			position = UDim2.fromOffset(
 				math.clamp(x or mouse.X, 0, math.max(0, mouse.ViewSizeX - self.Width)),
 				math.clamp(y or mouse.Y, 0, math.max(0, mouse.ViewSizeY - height))
@@ -754,6 +761,7 @@ local function CreateModule()
 				elseif
 					(input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch)
 					and not IsPointerOver(self.GuiElems.Main, input)
+					and not (_anchor and IsPointerOver(_anchor, input))
 				then
 					local parent = self.ParentMenu
 					if parent and not IsPointerOver(parent.GuiElems.Main, input) then
@@ -769,6 +777,12 @@ local function CreateModule()
 			if self.SearchEnabled and self.FocusSearchOnShow then
 				self.GuiElems.SearchBar:CaptureFocus()
 			end
+		end
+		function self:Show(_x: number?, _y: number?): ()
+			show(_x, _y)
+		end
+		function self:ShowAtButton(button: GuiButton, _alignRight: boolean?): ()
+			show(nil, nil, button, _alignRight)
 		end
 		render()
 		self.GuiElems.SearchBar:GetPropertyChangedSignal("Text"):Connect(function()
@@ -792,6 +806,18 @@ local function CreateModule()
 			self:Hide()
 		end)
 		return self
+	end
+
+	function Menu.CreateCompact(): any
+		local menu = Menu.new()
+		menu.Iconless = true
+		menu.Width = 162
+		menu:ApplyTheme({
+			Compact = true,
+			TextInset = 29,
+			SubmenuImage = Main.GetStudioIcon("native/editor/submenu"),
+		})
+		return menu
 	end
 	return Menu
 end

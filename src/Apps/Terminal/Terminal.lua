@@ -480,7 +480,6 @@ local function CreateModule()
 			BackgroundColor3 = theme.TextBox,
 			AutoButtonColor = false,
 		})
-		Lib.StudioCorner(control, 3)
 		if _icon then Lib.SetNativeIcon(control, _icon) end
 		local hover = tweenService:Create(control, hoverInfo, { BackgroundColor3 = theme.ButtonHover })
 		local rest = tweenService:Create(control, hoverInfo, { BackgroundColor3 = theme.TextBox })
@@ -495,12 +494,25 @@ local function CreateModule()
 		if _tooltip then Lib.StudioTooltip(control, _tooltip) end
 		return control
 	end
-	local function outline(control)
-		return Create("UIStroke", {
-			Parent = control,
-			Color = theme.Outline2,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		})
+	local function styleField(field: GuiObject, box: TextBox): ()
+		field.BorderSizePixel = 1
+		field.BorderMode = Enum.BorderMode.Inset
+		local hovered = false
+		local function paint(): ()
+			field.BorderColor3 = if box:IsFocused() then theme.Focus
+				elseif hovered then Lib.Palette.Pressed else Lib.Palette.Outline
+		end
+		field.MouseEnter:Connect(function()
+			hovered = true
+			paint()
+		end)
+		field.MouseLeave:Connect(function()
+			hovered = false
+			paint()
+		end)
+		box.Focused:Connect(paint)
+		box.FocusLost:Connect(paint)
+		paint()
 	end
 
 	local content = window.GuiElems.Content
@@ -511,29 +523,25 @@ local function CreateModule()
 		Size = UDim2.new(1, 0, 0, 32),
 		BackgroundColor3 = Lib.Palette.Header,
 	})
-	local severity = button(
-		toolbar,
-		"MessageType",
-		"All Messages",
-		UDim2.fromOffset(6, 5),
-		UDim2.fromOffset(108, 22)
-	)
-	severity.TextXAlignment = Enum.TextXAlignment.Left
-	Create("UIPadding", { Parent = severity, PaddingLeft = UDim.new(0, 7) })
-	local chevron = Lib.PanelAsset("dropdown")
-	node("ImageLabel", {
-		Parent = severity,
-		Position = UDim2.new(1, -20, 0, 3),
-		Size = UDim2.fromOffset(16, 16),
-		BackgroundTransparency = 1,
-		Image = chevron or "",
-	})
+	local function dropdown(name: string, text: string, x: number): TextButton
+		local control = button(toolbar, name, text, UDim2.fromOffset(x, 5), UDim2.fromOffset(100, 22))
+		control.TextXAlignment = Enum.TextXAlignment.Left
+		Create("UIPadding", { Parent = control, PaddingLeft = UDim.new(0, 7) })
+		node("ImageLabel", {
+			Parent = control,
+			Position = UDim2.new(1, -20, 0, 3),
+			Size = UDim2.fromOffset(16, 16),
+			BackgroundTransparency = 1,
+			Image = Lib.PanelAsset("dropdown") or "",
+		})
+		return control
+	end
+	local severity = dropdown("MessageType", "All Messages", 5)
+	local context = dropdown("MessageContext", "All Contexts", 110)
 
 	local filter = label("TextBox", {
 		Parent = toolbar,
 		Name = "Filter",
-		Position = UDim2.fromOffset(121, 5),
-		Size = UDim2.new(1, -205, 0, 22),
 		BackgroundColor3 = Lib.Palette.Surface,
 		Text = "",
 		PlaceholderText = "Filter...",
@@ -543,29 +551,23 @@ local function CreateModule()
 	})
 	filter.PlaceholderColor3 = theme.PlaceholderText
 	Create("UIPadding", { Parent = filter, PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 6) })
-	local filterStroke = outline(filter)
-	filter.Focused:Connect(function()
-		filterStroke.Color = theme.Focus
-	end)
-	filter.FocusLost:Connect(function()
-		filterStroke.Color = theme.Outline2
-	end)
-	local clear =
-		button(toolbar, "Clear", "Clear", UDim2.new(1, -77, 0, 5), UDim2.fromOffset(41, 22), nil, "Clear Output")
+	styleField(filter, filter)
+	local clear = button(toolbar, "Clear", "Clear", UDim2.new(1, -76, 0, 5), UDim2.fromOffset(44, 22), nil,
+		Lib.ShortcutText("Clear Output (Ctrl+K)"))
 	local options = button(
 		toolbar,
 		"Options",
 		"…",
-		UDim2.new(1, -30, 0, 5),
-		UDim2.fromOffset(24, 22),
-		"native/plugins/more",
+		UDim2.new(1, -27, 0, 5),
+		UDim2.fromOffset(22, 22),
+		"explorer/options",
 		"Output Options"
 	)
 	node("Frame", {
 		Parent = toolbar,
 		Position = UDim2.new(0, 0, 1, -1),
 		Size = UDim2.new(1, 0, 0, 1),
-		BackgroundColor3 = theme.Outline2,
+		BackgroundColor3 = Lib.Palette.Outline,
 	})
 
 	local output = node("ScrollingFrame", {
@@ -582,7 +584,9 @@ local function CreateModule()
 		ScrollBarImageColor3 = theme.PlaceholderText,
 		Active = true,
 	})
-	local layout = Create("UIListLayout", { Parent = output, SortOrder = Enum.SortOrder.LayoutOrder })
+	local layout = Create("UIListLayout", {
+		Parent = output, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2),
+	})
 	Create("UIPadding", {
 		Parent = output,
 		PaddingTop = UDim.new(0, 4),
@@ -597,43 +601,44 @@ local function CreateModule()
 		Size = UDim2.new(1, 0, 0, 32),
 		BackgroundColor3 = Lib.Palette.Header,
 	})
-	node("Frame", { Parent = commandBar, Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = theme.Outline2 })
-	local prompt = label("TextLabel", {
-		Parent = commandBar,
-		Name = "Prompt",
-		Position = UDim2.fromOffset(6, 4),
-		Size = UDim2.fromOffset(16, 24),
-		BackgroundTransparency = 1,
-		Text = ">",
-	}, 15)
-	prompt.Font = Enum.Font.Code
-	prompt.TextColor3 = theme.Focus
+	node("Frame", { Parent = commandBar, Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Lib.Palette.Outline })
 	local commandField = node("Frame", {
+		Name = "CommandField",
 		Parent = commandBar,
-		Position = UDim2.fromOffset(25, 5),
-		Size = UDim2.new(1, -76, 0, 22),
+		Position = UDim2.fromOffset(5, 5),
+		Size = UDim2.new(1, -59, 0, 22),
 		BackgroundColor3 = Lib.Palette.Surface,
 		ClipsDescendants = true,
 	})
-	local commandStroke = outline(commandField)
+	local prompt = label("TextLabel", {
+		Parent = commandField,
+		Name = "Prompt",
+		Position = UDim2.fromOffset(2, 0),
+		Size = UDim2.new(0, 16, 1, 0),
+		BackgroundTransparency = 1,
+		Text = ">",
+	}, 14)
+	prompt.Font = Enum.Font.Code
+	prompt.TextColor3 = theme.Focus
 	local command = label("TextBox", {
 		Parent = commandField,
 		Name = "Command",
-		Size = UDim2.new(1, -24, 1, 0),
+		Position = UDim2.fromOffset(20, 0),
+		Size = UDim2.new(1, -46, 1, 0),
 		BackgroundTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "",
-		PlaceholderText = "Type / for commands or enter Luau",
+		PlaceholderText = "Luau or / for commands",
 		ClearTextOnFocus = false,
 	}, 14)
 	command.Font = Enum.Font.Code
 	command.PlaceholderColor3 = theme.PlaceholderText
-	Create("UIPadding", { Parent = command, PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) })
+	styleField(commandField, command)
 	local commandSyntax = label("TextLabel", {
 		Parent = commandField,
 		Name = "CommandSyntax",
-		Position = UDim2.fromOffset(6, 0),
-		Size = UDim2.new(1, -36, 1, 0),
+		Position = command.Position,
+		Size = command.Size,
 		BackgroundTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "",
@@ -644,9 +649,14 @@ local function CreateModule()
 		Interactable = false,
 	}, 14)
 	commandSyntax.Font = Enum.Font.Code
-	local history = button(commandField, "History", "↶", UDim2.new(1, -22, 0, 2), UDim2.fromOffset(20, 18),
-		"explorer/history", "Command history")
-	local run = button(commandBar, "Run", "Run", UDim2.new(1, -44, 0, 5), UDim2.fromOffset(38, 22))
+	local history = label("TextButton", {
+		Parent = commandField, Name = "History", Text = "↶",
+		Position = UDim2.new(1, -24, 0, 0), Size = UDim2.new(0, 24, 1, 0),
+		AutoButtonColor = false, BackgroundTransparency = 1,
+	})
+	Lib.SetNativeIcon(history, "explorer/history")
+	Lib.StudioTooltip(history, "Command history")
+	local run = button(commandBar, "Run", "Run", UDim2.new(1, -49, 0, 5), UDim2.fromOffset(44, 22))
 	local compile = loadstring
 	if type(compile) ~= "function" then
 		command.PlaceholderText = "Type / for commands"
@@ -856,47 +866,69 @@ local function CreateModule()
 			end
 		end
 
-		local function openMenu(anchor, populate)
-			menu = menu or Apps.ContextMenu.new()
-			menu:ApplyTheme({ Compact = true, RowHeight = 22, CornerRadius = 0 })
-			menu.PreferredWidth = 176
-			if menu.Shown and menu.Anchor == anchor then
+		local typeCaption = "All Messages"
+		local function updateCaptions(): ()
+			context.Text = activeContext or "All Contexts"
+			severity.Text = if context.Visible or not activeContext then typeCaption
+				elseif activeType then "2 Filters" else activeContext
+		end
+		local function arrangeFilters(): ()
+			context.Visible = content.AbsoluteSize.X >= 368
+			local left = if context.Visible then 215 else 110
+			filter.Position = UDim2.fromOffset(left, 5)
+			filter.Size = UDim2.new(1, -left - 81, 0, 22)
+			updateCaptions()
+			if menu and menu.Shown then menu:Hide() end
+		end
+		arrangeFilters()
+		content:GetPropertyChangedSignal("AbsoluteSize"):Connect(arrangeFilters)
+
+		local function openMenu(anchor: TextButton, populate: (any) -> ()): ()
+			menu = menu or Apps.ContextMenu.CreateCompact()
+			if menu.Shown and menu.TriggerButton == anchor then
 				menu:Hide()
 				return
 			end
 			menu:Clear()
-			menu.Anchor = anchor
+			menu.PreferredWidth = if anchor == options then 162 else 128
 			populate(menu)
-			menu:Show(anchor.AbsolutePosition.X, anchor.AbsolutePosition.Y + anchor.AbsoluteSize.Y + 3)
+			menu:ShowAtButton(anchor, anchor == options)
 		end
-		local checked = Main.GetStudioIcon("native/explorer/checked")
-		local function addToggle(menu, text, enabled, callback)
-			menu:Add({ Text = text, Icon = if enabled then checked else nil, OnClick = callback })
+		local function addToggle(menu: any, text: string, enabled: boolean, callback: () -> ()): ()
+			menu:Add({ Text = text, Checked = enabled, OnClick = callback })
 		end
+		local function addContexts(menu: any): ()
+			local function addContext(_name: string?): ()
+				addToggle(menu, _name or "All Contexts", activeContext == _name, function()
+					activeContext = _name
+					updateCaptions()
+					refreshFilters()
+				end)
+			end
+			addContext(nil)
+			addContext(host)
+			addContext("Terminal")
+			if Apps.PluginRuntime then addContext("User Plugin") end
+		end
+		context.Activated:Connect(function() openMenu(context, addContexts) end)
 		severity.Activated:Connect(function()
 			openMenu(severity, function(menu)
-				local function addType(messageType, caption)
+				local function addType(messageType: Enum.MessageType?, caption: string): ()
 					addToggle(menu, caption, activeType == messageType, function()
 						activeType = messageType
-						severity.Text = caption
+						typeCaption = caption
+						updateCaptions()
 						refreshFilters()
 					end)
 				end
 				addType(nil, "All Messages")
-				for _, messageType in ipairs(messageTypes) do
+				for _, messageType in messageTypes do
 					addType(messageType[1], messageType[2])
 				end
-				menu:AddDivider()
-				local function Context(name: string?): ()
-					addToggle(menu, name or "All Contexts", activeContext == name, function()
-						activeContext = name
-						refreshFilters()
-					end)
+				if not context.Visible then
+					menu:AddDivider()
+					addContexts(menu)
 				end
-				Context(nil)
-				Context(host)
-				Context("Terminal")
-				if Apps.PluginRuntime then Context("User Plugin") end
 			end)
 		end)
 		options.Activated:Connect(function()
@@ -1109,16 +1141,10 @@ local function CreateModule()
 		command:GetPropertyChangedSignal("SelectionStart"):Connect(renderCommand)
 		command:GetPropertyChangedSignal("TextBounds"):Connect(renderCommand)
 		commandSyntax:GetPropertyChangedSignal("AbsoluteSize"):Connect(renderCommand)
-		command.Focused:Connect(function()
-			renderCommand()
-			commandStroke.Color = theme.Focus
-		end)
-		command.FocusLost:Connect(function()
-			renderCommand()
-			commandStroke.Color = theme.Outline2
-		end)
+		command.Focused:Connect(renderCommand)
+		command.FocusLost:Connect(renderCommand)
 		Apps.TerminalInput.Bind({
-			Window = window, Command = command, Run = run, History = history,
+			Window = window, Field = commandField, Command = command, Run = run, History = history,
 			Clear = clearOutput, Write = Write, RunLuau = RunLuau,
 		})
 	end

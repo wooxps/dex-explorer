@@ -7,6 +7,7 @@ local Main, Lib, Create, Theme, Input
 type Choice = { Text: string, Detail: string, Insert: string }
 type Controls = {
 	Window: any,
+	Field: Frame,
 	Command: TextBox,
 	History: TextButton,
 	Run: TextButton,
@@ -20,6 +21,7 @@ type Controls = {
 local HistoryLimit = 50
 local RowHeight = 22
 local MaxRows = 6
+local DetailOffset = 144
 
 ------------------------------ Initialization ------------------------------
 
@@ -32,7 +34,7 @@ end
 
 local function CreateModule(apps: any): any
 	local function Bind(controls: Controls): ()
-		local window, command = controls.Window, controls.Command
+		local window, command, field = controls.Window, controls.Command, controls.Field
 		local content = window.GuiElems.Content
 		local history: { string } = {}
 		local cursor, draft = 0, ""
@@ -44,21 +46,21 @@ local function CreateModule(apps: any): any
 		local commands
 
 		local popup = Create("Frame", {
-			Name = "CommandSuggestions", Parent = content, Visible = false, Active = true,
-			AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 25, 1, -33),
-			BackgroundColor3 = Lib.Palette.Surface, BorderSizePixel = 0, ZIndex = 5,
+			Name = "CommandSuggestions", Parent = field.Parent, Visible = false, Active = true,
+			AnchorPoint = Vector2.new(0, 1), Position = field.Position,
+			BackgroundColor3 = Lib.Palette.Outline, BorderSizePixel = 0, ZIndex = 5,
 		})
-		Create("UIStroke", { Parent = popup, Color = Lib.Palette.Hover })
 		local list = Create("ScrollingFrame", {
 			Name = "Choices", Parent = popup, Active = true, BorderSizePixel = 0,
-			BackgroundTransparency = 1, ScrollingDirection = Enum.ScrollingDirection.Y,
-			ScrollBarThickness = 4, ScrollBarImageColor3 = Lib.Palette.Pressed, ZIndex = 6,
+			Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2),
+			BackgroundColor3 = Lib.Palette.Surface, ScrollingDirection = Enum.ScrollingDirection.Y,
+			ElasticBehavior = Enum.ElasticBehavior.Never, ScrollBarImageColor3 = Lib.Palette.Text, ZIndex = 6,
 		})
-		local footer = Create("TextLabel", {
-			Name = "Hints", Parent = popup, BackgroundColor3 = Lib.Palette.Header,
-			BorderSizePixel = 0, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
-			Size = UDim2.new(1, 0, 0, RowHeight), Position = UDim2.new(0, 0, 1, -RowHeight),
-			Font = Lib.StudioFont, TextSize = 12, TextColor3 = Lib.Palette.Text, ZIndex = 6,
+		local empty = Create("TextLabel", {
+			Name = "EmptyHistory", Parent = popup, BackgroundTransparency = 1, Text = "No command history",
+			Position = UDim2.fromOffset(9, 1), Size = UDim2.new(1, -18, 0, RowHeight),
+			Font = Lib.StudioFont, TextSize = 12, TextColor3 = Lib.Palette.Text,
+			TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7,
 		})
 
 		local function Close(): ()
@@ -99,11 +101,18 @@ local function CreateModule(apps: any): any
 			end
 		end
 
+		local function Paint(index: number, active: boolean): ()
+			local row = rows[index]
+			row.Button.BackgroundTransparency = if active then 0 else 1
+			row.Button.TextColor3 = if active then Theme.SelectedText else Lib.Palette.MenuText
+			row.Detail.TextColor3 = if active then Theme.SelectedText else Lib.Palette.Text
+		end
+
 		local function Highlight(index: number, scroll: boolean): ()
 			if #choices == 0 then return end
-			if rows[selected] then rows[selected].Button.BackgroundTransparency = 1 end
+			if rows[selected] then Paint(selected, false) end
 			selected = (index - 1) % #choices + 1
-			rows[selected].Button.BackgroundTransparency = 0
+			Paint(selected, true)
 			if scroll then
 				local top = (selected - 1) * RowHeight
 				local y = math.clamp(list.CanvasPosition.Y, top - (pageSize - 1) * RowHeight, top)
@@ -116,12 +125,14 @@ local function CreateModule(apps: any): any
 				Name = "CommandChoice", Parent = list, AutoButtonColor = false, BorderSizePixel = 0,
 				BackgroundColor3 = Theme.ListSelection, BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(0, (index - 1) * RowHeight), Size = UDim2.new(1, 0, 0, RowHeight),
-				Font = Enum.Font.Code, TextSize = 14, TextColor3 = Theme.SelectedText,
+				Font = Enum.Font.Code, TextSize = 14,
 				TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7,
 			})
+			Create("UIPadding", { Parent = button, PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 10) })
 			local detail = Create("TextLabel", {
 				Name = "Description", Parent = button, BackgroundTransparency = 1, BorderSizePixel = 0,
-				Font = Lib.StudioFont, TextSize = 12, TextColor3 = Theme.Text,
+				Position = UDim2.fromOffset(DetailOffset, 0), Size = UDim2.new(1, -DetailOffset, 1, 0),
+				Font = Lib.StudioFont, TextSize = 12,
 				TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 8,
 			})
 			button.MouseEnter:Connect(function() Highlight(index, false) end)
@@ -132,20 +143,14 @@ local function CreateModule(apps: any): any
 		local function Resize(): ()
 			if not popup.Visible then return end
 			local available = math.max(1, (content.AbsoluteSize.Y - 66) // RowHeight)
-			local width = content.AbsoluteSize.X - 76
-			local hints = available >= 3 and Input.KeyboardEnabled and width >= 263 and #choices > 0
-			local extra = if hints then 1 else 0
-			pageSize = math.min(MaxRows, math.max(#choices, 1), available - extra)
-			popup.Size = UDim2.new(1, -76, 0, (pageSize + extra) * RowHeight)
-			list.Size = UDim2.new(1, 0, 0, pageSize * RowHeight)
+			local width = math.min(field.AbsoluteSize.X, if showingHistory then 560 else 400)
+			pageSize = math.min(MaxRows, math.max(#choices, 1), available)
+			popup.Size = UDim2.fromOffset(width, pageSize * RowHeight + 2)
+			list.ScrollBarThickness = if #choices > pageSize then 4 else 0
 			list.CanvasSize = UDim2.fromOffset(0, #choices * RowHeight)
-			footer.Visible = hints or #choices == 0
-			local column = math.max(152, width * 0.38)
+			empty.Visible = #choices == 0
 			for i = 1, #choices do
-				local detail = rows[i].Detail
-				detail.Visible = width >= 245 and choices[i].Detail ~= ""
-				detail.Position = UDim2.fromOffset(column, 0)
-				detail.Size = UDim2.new(1, -column - 8, 1, 0)
+				rows[i].Detail.Visible = width >= 284 and choices[i].Detail ~= ""
 			end
 			if selected > 0 then Highlight(selected, true) end
 		end
@@ -158,14 +163,11 @@ local function CreateModule(apps: any): any
 				local row = rows[i] or MakeRow(i)
 				rows[i] = row
 				row.Button.Visible = true
-				row.Button.BackgroundTransparency = 1
-				row.Button.Text = " " .. choice.Text
+				Paint(i, false)
+				row.Button.Text = choice.Text
 				row.Detail.Text = choice.Detail
 			end
 			for i = #items + 1, #rows do rows[i].Button.Visible = false end
-			footer.Text = if #items == 0 then "  No command history"
-				elseif isHistory then "  ↑ ↓  Navigate     Enter  Recall     Esc  Dismiss"
-				else "  ↑ ↓  Navigate     Tab  Complete     Esc  Dismiss"
 			popup.Visible = true
 			list.CanvasPosition = Vector2.new(0, 0)
 			Resize()
@@ -204,6 +206,7 @@ local function CreateModule(apps: any): any
 		end
 
 		content:GetPropertyChangedSignal("AbsoluteSize"):Connect(Resize)
+		field:GetPropertyChangedSignal("AbsoluteSize"):Connect(Resize)
 		controls.History.Activated:Connect(function()
 			if showingHistory then Close() return end
 			local items = table.create(#history)

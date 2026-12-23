@@ -110,7 +110,7 @@ Type `/` to see commands. Use **↑** and **↓** to highlight one, then **Tab**
 
 The history button shows your last 50 distinct entries for this session. With the list closed, **↑** recalls an entry and **↓** brings you back to your draft. Recalling an entry lets you edit it before running it.
 
-Filter output by text, message type, or context. Choose **Terminal** under **All Messages** to see only Dex command output. Plain Luau still runs when your executor supports it. Built-in commands work independently.
+Filter output by text, message type, or context. Choose **Terminal** under **All Contexts** to see only Dex command output. In narrow windows, **All Messages** contains both filters. Plain Luau still runs when your executor supports it. Built-in commands work independently.
 
 ## Reconstructor
 

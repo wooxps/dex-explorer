@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "03fa013b4c2ae300d33c",
+  "release": "b806a6e6bb69727b311e",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -390,9 +390,9 @@
       "sha256": "ad560744446e3b06048fc2ad68c4b207eacf78be06ef4b3c3d525566edc64b12"
     },
     "src/Apps/Explorer/Components/ContextMenu.lua": {
-      "bytes": 24755,
-      "checksum": 2556908230,
-      "sha256": "05ecced578d5d51a415c11588a48b3e5ef69bc12d3504c62bad6b3c1e0bb28cf"
+      "bytes": 25651,
+      "checksum": 150760838,
+      "sha256": "b705b50c28f15c6af034e9fb43648ceb1efed85a0fd521bf8919cd663caa62e6"
     },
     "src/Apps/Explorer/Components/ExplorerNodeRow/IconAppearance.lua": {
       "bytes": 5788,
@@ -485,9 +485,9 @@
       "sha256": "838114f359c27c92df31c614990c5c02f35fc06ebabe9488e4aa6a7143282bb0"
     },
     "src/Apps/Explorer/Explorer.lua": {
-      "bytes": 198808,
-      "checksum": 3598709911,
-      "sha256": "01bf6561a3e2c5bf57b7ab3b15384e9995fc98193dab3b4c7501de03d19654bb"
+      "bytes": 198641,
+      "checksum": 1680654564,
+      "sha256": "f47ba853ed9ccde6e768878060b2cdd1c34a3389785c6c1fc02f838a8f64eaa4"
     },
     "src/Apps/Explorer/ExplorerPolicy.lua": {
       "bytes": 7359,
@@ -1030,9 +1030,9 @@
       "sha256": "1c4832218028c78e3125fe80616a392df9ebdcf21bb6a64f65a3f4fe21725c07"
     },
     "src/Apps/Terminal/Terminal.lua": {
-      "bytes": 30537,
-      "checksum": 3320347527,
-      "sha256": "a90da529d43f166792a08f7e5eeed26313d32615fc61b4d5017fc0ef4389e17e"
+      "bytes": 31690,
+      "checksum": 839317634,
+      "sha256": "0c0b159dde948ec0061877139fef09c9d6b08b20126b528c6e958bf927bd8ff8"
     },
     "src/Apps/Terminal/TerminalCommands.lua": {
       "bytes": 7890,
@@ -1040,9 +1040,9 @@
       "sha256": "2f02f628dffc6e6b0013798f9bd1dea31e4ef6f59a4389849955f27b9c0edcd1"
     },
     "src/Apps/Terminal/TerminalInput.lua": {
-      "bytes": 9867,
-      "checksum": 74522539,
-      "sha256": "ea51518a2932a56fe2aaf54649d60462fc63724b91f940fc9df2fc4cfe2a2bef"
+      "bytes": 9880,
+      "checksum": 880554111,
+      "sha256": "0f2239080545c3385d4a2cbe88a7568779e92fc5b8274aa3e5783d27cd200304"
     },
     "src/Apps/TransformTools/GuiAlignment.lua": {
       "bytes": 4952,
