@@ -69,6 +69,10 @@ Open **Data Inspector** from the launcher or type `/open Data Inspector` in Term
 
 Visible game values and the selected entry update as they change. Use **Refresh** after adding, moving or renaming instances, adding attributes or changing values outside the visible rows. It also rereads shared tables, threads and scripts. Tab accepts the suggested name. Press Enter to remember a search.
 
+Choose **Filters → Constants** to find literals and field names, or **Filters → Upvalues** to find variables a function captures by name. With **Source → All sources** selected, Dex automatically searches readable scripts in the place, including closed scripts. You don't need to open or run them. The first search builds an index that later searches and saved signatures reuse. Unsaved Dex edits take priority, followed by Studio editor text when available.
+
+These are source matches. They include readable scripts regardless of whether they're running. The inspector can't see private runtime values. **Top level** groups literals outside functions. Select a result to see details, then use **Open Script** to jump to the source. Use **Refresh** after editing scripts. The status bar reports unavailable sources or indexing limits.
+
 Select a result to see its details. Double-click to open a tab. In a narrow dock, **Details** and **List** switch panes. Right-click an entry for copy and reference actions. Double-click a source reference to jump to its line in Script Editor.
 
 Functions show a source preview, references, constants, captured locals and the globals they use. The source view reports declarations and initial values. A script can change those values when it runs. References follow bindings and recognizable table fields within the document. Dynamic calls and computed keys can be missing.
@@ -77,7 +81,7 @@ To find functions that share particular constants, choose **Create Signature** f
 
 **Threads** shows coroutines already reachable from `shared`, plus runs started from Script Editor while the inspector is open and threads in returned values or [registered plugin data](PLUGINS.md#data-inspector). Select a thread to see its state and available stack frames. Private script locals, other Luau contexts and threads outside these sources aren't visible. The inspector keeps the most recent 12 runs and their first return values in memory until the panel closes or deactivates. Opening the panel does not execute scripts.
 
-The inspector indexes up to 12,000 game values and 12,000 shared entries separately. Large documents and deeply nested tables can also reach inspection limits.
+The inspector indexes up to 12,000 game values and 12,000 shared entries separately. Closed scripts have a separate budget of 2 MiB of source, 512 KiB per script, 2,048 scripts and 12,000 entries.
 
 ## Assets and 3D previews
 

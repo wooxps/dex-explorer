@@ -29,6 +29,27 @@ local function child(parent, name)
 	error("Missing " .. name)
 end
 local update = child(root, "UpdateCoins")
+local module = data.Build({ {
+	Id = "body", Name = "Open", Source = [[
+local Inventory = {}
+print("Started")
+function Inventory:Read()
+	return function() return self.count, "Captured" end
+end
+]] } }, {}, current)
+assert(#module.Functions == 3 and module.Functions[1].TopLevel)
+assert(data.Match(module.Functions[1], "started", "Constants"))
+assert(not data.Match(module.Functions[1], "captured", "Constants"))
+assert(data.Match(module.Functions[3], "captured", "Constants"))
+assert(module.Functions[3].Upvalues[1].Name == "self" and data.Match(module.Functions[3], "self", "Upvalues"))
+assert(not data.Match(module.Functions[2], "self", "Upvalues"))
+local long = data.Build({ { Id = "long", Name = "Long",
+	Source = 'print("Other")' .. string.rep("\n", 500) .. 'print("LateLiteral")' } }, {}, current)
+local hit, line = data.Match(long.Functions[1], "lateliteral", "Constants")
+assert(hit and line == 501)
+local longer = data.Build({ { Id = "longer", Name = "Longer",
+	Source = 'return function() return "' .. string.rep("a", 280) .. 'UniqueTail" end' } }, {}, current)
+assert(data.Match(longer.Functions[1], "uniquetail", "Constants"))
 assert(update.Kind == "Function" and update.Line == 2 and update.Last == 5)
 assert(#update.Upvalues == 1 and update.Upvalues[1] == child(root, "inventory"))
 assert(#update.References == 2)
@@ -72,5 +93,31 @@ local combined = assert(data.Build({ doc }, inputs, current))
 assert(combined.SharedLimited and not combined.Limited)
 assert(combined.ById[doc.Id] and combined.ById["2"] and combined.Threads[1].State == "Dead")
 assert(child(combined.ById.shared, "Items").Path == "shared.Items")
+local existing, denied, largeSource = {}, {}, {}
+apps.InspectorGame.Scripts = function()
+	return { { Object = existing, Id = "42", Name = "Shop" }, { Object = denied, Id = "43", Name = "Private" },
+		{ Object = largeSource, Id = "44", Name = "Large" } }
+end
+apps.InspectorGame.SourceReader = function()
+	return function(object)
+		if object == denied then return nil end
+		if object == largeSource then return string.rep("a", 524289) end
+		return "local coins = 12\r\nlocal function Sell() return coins, 'Sold' end"
+	end
+end
+local function id(object) return tostring(object) end
+assert(not data.Project({}, function() return false end, id))
+local project = assert(data.Project({}, current, id))
+assert(project.Skipped == 1 and project.Unavailable == 1 and #project.Roots == 1)
+assert(not project.Roots[1].Source:find("\r", 1, true))
+local sell = child(project.Roots[1], "Sell")
+assert(data.Match(sell, "sold", "Constants") and data.Match(sell, "coins", "Upvalues"))
+assert(not data.Match(sell, "12", "Upvalues"), "an initializer is not a captured name")
+local before = #combined.Functions
+assert(data.Attach(combined, project, { [existing] = true }, current))
+assert(#combined.Functions == before and not combined.ById[sell.Id])
+assert(data.Attach(combined, project, {}, current))
+assert(combined.ById[sell.Id] == sell and combined.ById["2"] and combined.ById[doc.Id])
+print("PASS: closed script source, top-level literals, nested captures, access failures, independent limits and cancellation")
 print("PASS: large shared tables keep document and plugin inspection available")
 print("PASS: Data Inspector parses scoped references, fields, constants and upvalues, respects cycles, raw tables, thread state, cancellation and limits")

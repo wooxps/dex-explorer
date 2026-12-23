@@ -19,6 +19,10 @@ local function Count(n: number, word: string, plural: string?): string
 	return tostring(n) .. " " .. (if n == 1 then word else plural or word .. "s")
 end
 
+local function DocumentObject(doc: any): Instance?
+	return doc.script or (if typeof(doc.id) == "Instance" then doc.id else nil)
+end
+
 ------------------------------ Module ------------------------------
 
 local function CreateModule(): any
@@ -33,6 +37,7 @@ local function CreateModule(): any
 	local identities, nextId = setmetatable({}, { __mode = "k" }), 0
 	local registrations, runs = {}, {}
 	local requested, chosenScript, gameData
+	local includeProject, project = false, nil
 	local gameSource = Apps.InspectorGame
 	local watching, queued = {}, false
 	local rows = Apps.InspectorRows
@@ -120,7 +125,9 @@ local function CreateModule(): any
 	local function SearchResults(): ()
 		local output, count, groupCount = rows.Search(index, active)
 		local isThread = active == threads
-		local showValues = gameData and #gameData.Roots > 0 and (not active.Scope or (index.ById[active.Scope] or {}).Game)
+		local sources = rows.SourceSearch(active)
+		local showValues = not sources and gameData and #gameData.Roots > 0
+			and (not active.Scope or (index.ById[active.Scope] or {}).Game)
 		local columns = if isThread then { { "Name", 0 }, { "Source", 0.4 }, { "State", 0.72 } }
 			elseif showValues then { { "Name", 0 }, { "Type", 0.51 }, { "Value", 0.73 } }
 			else { { "Name", 0 }, { "Type", 0.62 } }
@@ -141,15 +148,34 @@ local function CreateModule(): any
 		local empty = "No matches"
 		if isThread and #index.Threads == 0 then
 			empty = "No threads available"
-		elseif #index.Roots == 0 then
+		elseif sources and not active.Scope and not index.Project then
+			empty = "Reading script sources..."
+		elseif sources and not active.Scope and #index.Project.Roots == 0 and #index.Functions == 0
+			and index.Project.Unavailable > 0 then
+			empty = "No readable script source"
+		elseif not sources and #index.Roots == 0 then
 			empty = "No data available"
 		end
 		view.Left.Set(columns, output, empty, active.Selected)
 		Details(item)
-		if isThread then
+		if sources and not active.Scope and not includeProject then
+			includeProject = true
+			Refresh()
+		elseif sources and not active.Scope and not index.Project then
+			Message("Reading script sources...")
+		elseif isThread then
 			Message(Count(count, "thread"))
-		elseif active.Signature then
-			Message(Count(count, "match", "matches") .. " for " .. active.SignatureName)
+		elseif sources then
+			local suffix = if active.Signature then " for " .. active.SignatureName else " in " .. Count(groupCount, "script")
+			local status = Count(count, "match", "matches") .. suffix
+			if not active.Scope and index.Project then
+				if index.Project.Limited or index.Project.Skipped > 0 then
+					status ..= " (source limit reached)"
+				elseif index.Project.Unavailable > 0 then
+					status ..= " (" .. index.Project.Unavailable .. " unavailable)"
+				end
+			end
+			Message(status)
 		elseif active.Query == "" and active.Filter == "All" then
 			Message(Count(count, "source"))
 		else
@@ -215,6 +241,7 @@ local function CreateModule(): any
 			Details(Selected())
 			Message(Count(#item.Children, "entry", "entries"))
 		end
+		if rows.SourceSearch(active) and not index.Limited and index.Skipped == 0 then return end
 		if index.GameLimited and active == search and not active.Scope then Message("Showing the first 12,000 game values")
 		elseif index.SharedLimited and active == search and (not active.Scope or active.Scope == "shared") then
 			Message("Some shared values reached the inspection limit.")
@@ -263,6 +290,7 @@ local function CreateModule(): any
 		end
 		local title = if mode == "References" then "Refs: " .. item.Name elseif mode == "Signature" then "Signature" else item.Name
 		local tab = Tab(title, mode, item.Icon or item.Kind, item.Id)
+		tab.Project = item.Root.Location ~= nil
 		if mode == "Signature" then
 			for i, value in item.Constants do
 				if i <= 16 then tab.Checked[value] = true end
@@ -362,7 +390,7 @@ local function CreateModule(): any
 			if item.Root.Source then
 				Add("Open Script", function() OpenSource(item, row.Line or (row.Reference and row.Reference.Line)) end)
 			end
-			if item.Constants and #item.Constants > 0 then
+			if item.Constants and not item.TopLevel and #item.Constants > 0 then
 				Add("Create Signature", function() Inspect(item, "Signature") end)
 			end
 			if item.Object and typeof(item.Object) == "Instance" then
@@ -499,25 +527,27 @@ local function CreateModule(): any
 
 ------------------------------ Session ------------------------------
 
-	local function Collect(): (any, any)
+	local function Collect(): (any, any, any)
 		local docs, inputs, known = {}, {}, {}
 		local viewer = Apps.ScriptViewer
 		local function Include(doc: any): ()
-			local source = if viewer.ActiveDocument == doc then viewer.CodeFrame:GetText() else doc.text
-			if not source or source == "" then return end
-			local key = doc.script or doc
+			local object = DocumentObject(doc)
+			local key = object or doc
 			if known[key] then return end
 			known[key] = true
+			local source = if viewer.ActiveDocument == doc then viewer.CodeFrame:GetText() else doc.text
+			if not source or source == "" then return end
 			table.insert(docs, {
-				Name = doc.title, Id = Identity(key), Object = doc.script, Source = source, Document = doc,
-				Kind = if doc.script then doc.script.ClassName else "Script",
+				Name = doc.title, Id = Identity(key), Object = object, Source = source, Document = doc,
+				Kind = if object then object.ClassName else "Script",
 			})
 		end
 		if viewer.ActiveDocument then Include(viewer.ActiveDocument) end
 		for _, doc in rawget(viewer, "Documents") or {} do Include(doc) end
 		if chosenScript and not known[chosenScript] then
-			local ok, source = pcall(function() return chosenScript.Source end)
-			if ok and type(source) == "string" and source ~= "" then
+			local source = gameSource.SourceReader()(chosenScript)
+			if source and source ~= "" then
+				known[chosenScript] = true
 				table.insert(docs, 1, { Name = chosenScript.Name, Id = Identity(chosenScript),
 					Object = chosenScript, Kind = chosenScript.ClassName, Source = source })
 			end
@@ -527,14 +557,14 @@ local function CreateModule(): any
 			table.insert(inputs, run.Thread)
 			if run.Result then table.insert(inputs, run.Result) end
 		end
-		return docs, inputs
+		return docs, inputs, known
 	end
 	Refresh = function(rescan: boolean?): ()
 		if not open then return end
-		if rescan then gameData = nil end
+		if rescan then gameData, project = nil, nil end
 		revision += 1
 		local ticket = revision
-		Message("Reading data...")
+		Message(if includeProject and not project then "Reading script sources..." else "Reading data...")
 		task.defer(function()
 			local deadline = os.clock() + 0.004
 			local function Current(): boolean
@@ -551,8 +581,17 @@ local function CreateModule(): any
 					if not snapshot or not Current() then return nil end
 					gameData = snapshot
 				end
-				local docs, inputs = Collect()
-				return Apps.InspectorData.Build(docs, inputs, Current, gameData)
+				local docs, inputs, known = Collect()
+				local data = Apps.InspectorData
+				local built = data.Build(docs, inputs, Current, gameData)
+				if not built or not includeProject then return built end
+				if not project then
+					local scripts = data.Project(known, Current, Identity)
+					if not scripts or not Current() then return nil end
+					project = scripts
+				end
+				if not data.Attach(built, project, known, Current) then return nil end
+				return built
 			end)
 			if not Current() then return end
 			if not ok then Message("Could not read data: " .. tostring(result)) return end
@@ -609,7 +648,11 @@ local function CreateModule(): any
 		inputRevision += 1
 		Apps.ScriptViewer.InspectorRun = nil
 		Disconnect()
-		index, chosenScript, requested, gameData = nil, nil, nil, nil
+		index, chosenScript, requested, gameData, project = nil, nil, nil, nil, nil
+		includeProject = rows.SourceSearch(active) and not active.Scope
+		for _, tab in tabs do
+			if tab.Project then includeProject = true break end
+		end
 		if menu then menu:Hide() menu:Clear() end
 		if view then view.Reset() end
 		table.clear(runs)
@@ -646,7 +689,7 @@ local function CreateModule(): any
 		ShowRequested()
 	end
 	function app.InspectDocument(doc: any): ()
-		requested = Identity(doc.script or doc)
+		requested = Identity(DocumentObject(doc) or doc)
 		ShowRequested()
 	end
 	Main.AddCleanup(function()

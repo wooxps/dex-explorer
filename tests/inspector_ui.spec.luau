@@ -256,6 +256,88 @@ ChangeBalance(3)]])
 	scriptObject:Destroy()
 	app.Hide()
 	assert(window.Closed and not viewer.InspectorRun)
+	do
+		local originalService, originalEditor = service.RunService, service.ScriptEditorService
+		local closed = Instance.new("LocalScript", workspace)
+		local other = Instance.new("ModuleScript", folder)
+		local edited = Instance.new("Script", workspace)
+		local restricted = Instance.new("ModuleScript", workspace)
+		closed.Name, other.Name = "ClosedShop", "ClosedShop"
+		closed.Source = "print('OldSourceOnly')"
+		other.Source = "local function Other() return 'PlainSourceFallback' end"
+		edited.Source = "print('ClearedInDex')"
+		local blank = viewer.OpenDocument(edited, "Blank", "")
+		for _, script in { closed, other, edited, restricted } do game.DescendantAdded:Fire(script) end
+		flushTasks()
+		local reads = {}
+		local studioText = [[local storeCredit = 9
+print("ShopLoaded")
+local function Checkout()
+	return "PaidForOrder", storeCredit
+end]]
+		service.RunService = setmetatable({ IsStudio = function() return true end }, { __index = originalService })
+		service.ScriptEditorService = { GetEditorSource = function(_, script)
+			reads[script] = (reads[script] or 0) + 1
+			if script == closed then return studioText end
+			error("Source unavailable")
+		end }
+		app.Open()
+		flushTasks()
+		tab("Search").Activated:Fire()
+		toolbar.SearchField.Clear.Activated:Fire()
+		local function filter(kind)
+			toolbar.Filters.Activated:Fire()
+			command(kind).OnClick()
+			menu:Hide()
+			flushTasks()
+		end
+		local count = #viewer.Documents
+		assert(not reads[closed], "opening the inspector must not parse every source")
+		filter("Constants")
+		query("paidfororder")
+		assert(row(results, "Checkout") and row(body.Details.Rows, "Data").Cell2.Text == "Source")
+		assert(reads[closed] == 1 and reads[restricted] == 1 and not reads[edited])
+		query("clearedindex")
+		assert(body.Results.Empty.Visible)
+		query("oldsourceonly")
+		assert(body.Results.Empty.Visible)
+		query("shoploaded")
+		assert(row(results, "Top level"))
+		query("plainsourcefallback")
+		assert(row(results, "Other"))
+		filter("Upvalues")
+		query("storecredit")
+		assert(row(results, "Checkout") and row(body.Details.Rows, "storeCredit").Cell2.Text == "9")
+		assert(#viewer.Documents == count and viewer.ActiveDocument == blank and reads[closed] == 1)
+		studioText = studioText:gsub("storeCredit", "walletBalance")
+		toolbar.Refresh.Activated:Fire()
+		flushTasks()
+		assert(body.Results.Empty.Visible and reads[closed] == 2)
+		query("walletbalance")
+		doubleClick(row(results, "Checkout"))
+		assert(viewer.ActiveDocument == blank and body.References.Visible)
+		tab("Threads").Activated:Fire()
+		app.Hide()
+		app.Open()
+		flushTasks()
+		tab("Checkout").Activated:Fire()
+		assert(body.References.Visible and row(results, "3") and reads[closed] == 3)
+		toolbar.Script.Activated:Fire()
+		assert(viewer.ActiveDocument.script == closed and viewer.CodeFrame.CursorY == 2)
+		viewer.CloseDocument(viewer.ActiveDocument)
+		viewer.CloseDocument(blank)
+		tab("Checkout").Close.Activated:Fire()
+		tab("Search").Activated:Fire()
+		toolbar.SearchField.Clear.Activated:Fire()
+		app.Hide()
+		service.RunService, service.ScriptEditorService = originalService, originalEditor
+		for _, script in { closed, other, edited, restricted } do
+			game.DescendantRemoving:Fire(script)
+			script:Destroy()
+		end
+		flushTasks()
+		print("PASS: automatic constants and upvalues search, Studio drafts, empty buffers, caching, refresh and closed-script navigation")
+	end
 	viewer.SelectDocument(previous)
 	viewer.CloseDocument(doc)
 	methods.IsA, methods.GetAttributes, methods.GetAttributeChangedSignal = originalIsA, nil, nil

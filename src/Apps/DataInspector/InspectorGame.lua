@@ -1,13 +1,68 @@
 --!strict
 
-local Main, Game, Apps
+local Main, Game, Apps, service
 
 local function InitDeps(deps: any): ()
-	Main, Game, Apps = deps.Main, deps.Game or game, deps.Apps
+	Main, Game, Apps, service = deps.Main, deps.Game or game, deps.Apps, deps.service
 end
 
 local Excluded = { CorePackages = true, CoreGui = true, RobloxReplicatedStorage = true, RobloxPluginGuiService = true }
 local MaxValues = 12000
+
+------------------------------ Project scripts ------------------------------
+
+local function ProjectPath(object: Instance, node: any): string?
+	while node and node.Obj ~= Game do
+		if node.Del or node.Inferred or not node.Obj or Excluded[node.Obj.ClassName]
+			or (Main.InternalGuis and Main.InternalGuis[node.Obj]) then return nil end
+		node = node.Parent
+	end
+	if not node or not object:IsDescendantOf(Game) then return nil end
+	return object:GetFullName()
+end
+
+local function Scripts(known: any, checkpoint: () -> boolean, identity: (any) -> string): any
+	local scripts = {}
+	local nodes = table.clone(Apps.Explorer.GetScriptCandidates())
+	local visited = 0
+	for object, node in nodes do
+		visited += 1
+		if visited % 64 == 0 and not checkpoint() then return nil end
+		if known[object] then continue end
+		local ok, path = pcall(ProjectPath, object, node)
+		if ok and path then
+			table.insert(scripts, {
+				Name = object.Name, Id = identity(object), Kind = object.ClassName, Object = object, Location = path,
+			})
+		end
+	end
+	table.sort(scripts, function(a, b)
+		return if a.Location == b.Location then a.Id < b.Id else a.Location < b.Location
+	end)
+	return scripts
+end
+
+local function SourceReader(): (Instance) -> string?
+	local editor
+	if service.RunService:IsStudio() then
+		local ok, result = pcall(function() return Game:GetService("ScriptEditorService") end)
+		if ok then editor = result end
+	end
+	local function ReadSource(object: any): string
+		return object.Source
+	end
+	local function ReadEditor(object: Instance): string
+		return editor:GetEditorSource(object)
+	end
+	return function(object: Instance): string?
+		if editor then
+			local ok, source = pcall(ReadEditor, object)
+			if ok and type(source) == "string" then return source end
+		end
+		local ok, source = pcall(ReadSource, object)
+		return if ok and type(source) == "string" then source else nil
+	end
+end
 
 ------------------------------ Live values ------------------------------
 
@@ -136,7 +191,10 @@ local function CopyPath(item: any): string
 end
 
 local function CreateModule(): any
-	return table.freeze({ Scan = Scan, SharedInput = SharedInput, Watch = Watch, Sync = Sync, CopyPath = CopyPath })
+	return table.freeze({
+		Scan = Scan, SharedInput = SharedInput, Watch = Watch, Sync = Sync, CopyPath = CopyPath,
+		Scripts = Scripts, SourceReader = SourceReader,
+	})
 end
 
 return table.freeze({ InitDeps = InitDeps, Main = CreateModule })

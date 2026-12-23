@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "783833c9afdc980dbd8f",
+  "release": "d860110c023278fa4a72",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -392,19 +392,19 @@
       "sha256": "64bbbf5cd46bd80021ece447c7aaa3d7ea495ad43919e99ca41decbb066bc70c"
     },
     "src/Apps/DataInspector/DataInspector.lua": {
-      "bytes": 24394,
-      "checksum": 195979236,
-      "sha256": "4c6bff5404301fe6f6afc64f0288bc3339bdcdc4aff23efa0c82f9772e795165"
+      "bytes": 26332,
+      "checksum": 3137136816,
+      "sha256": "06ebf9b27b92427da29fc3ffb3103a88bb79c55c1a11390b1ddff0bc7870033b"
     },
     "src/Apps/DataInspector/InspectorData.lua": {
-      "bytes": 14933,
-      "checksum": 196330062,
-      "sha256": "474adca466f33cbc29bb6e948ba64fba90826a0026c677ed227ed2d03613f3af"
+      "bytes": 18150,
+      "checksum": 1610206601,
+      "sha256": "7f6ed655a8e24763dca1b4c13cedcce2443f9ec9aaa0ecf80fc29ca702fa20d9"
     },
     "src/Apps/DataInspector/InspectorGame.lua": {
-      "bytes": 5400,
-      "checksum": 4079020358,
-      "sha256": "2387108ea90537867bac55fcf4d7ba26442a742190d46250c2761626ddb1e89d"
+      "bytes": 7369,
+      "checksum": 3480777204,
+      "sha256": "9bbbcb084d2ec3e838b88d5247085ef80536531dce4d5ea3ba81938cbb45f89e"
     },
     "src/Apps/DataInspector/InspectorGrid.lua": {
       "bytes": 12850,
@@ -412,9 +412,9 @@
       "sha256": "934f8db29191530080e31fc75ca0a26bc2957803d319f22d6262384ef630f02b"
     },
     "src/Apps/DataInspector/InspectorRows.lua": {
-      "bytes": 7210,
-      "checksum": 826799205,
-      "sha256": "c1a95d085463602ccbc7c9e0245e3f70c6cccf8e62f15d99d8a5ff5220682bfe"
+      "bytes": 7645,
+      "checksum": 3862726255,
+      "sha256": "95d16afb714d1952b36e2340ede50d4f443eaf406774300fa1e7875fe6c7fa68"
     },
     "src/Apps/DataInspector/InspectorView.lua": {
       "bytes": 15534,

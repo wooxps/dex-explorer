@@ -16,6 +16,9 @@ local function CreateModule(apps: any): any
 			if row.Expanded then Children(output, child, depth + 1, tab) end
 		end
 	end
+	function rows.SourceSearch(tab: any): boolean
+		return tab.Mode == "Search" and (tab.Filter == "Constants" or tab.Filter == "Upvalues" or tab.Signature ~= nil)
+	end
 	function rows.Search(index: any, tab: any): (any, number, number)
 		local output, groups, count = {}, {}, 0
 		local query = tab.Query:lower()
@@ -44,10 +47,13 @@ local function CreateModule(apps: any): any
 			return output, count, count
 		end
 		local groupCount = 0
-		for _, item in index.All do
+		local candidates = if rows.SourceSearch(tab) then index.Functions else index.All
+		for _, item in candidates do
 			local root = item.Root
 			if tab.Scope and tab.Scope ~= root.Id then continue end
-			if not apps.InspectorData.Match(item, query, tab.Filter, tab.Signature) then continue end
+			local match, hitLine = apps.InspectorData.Match(item, query, tab.Filter, tab.Signature)
+			if not match then continue end
+			if hitLine then item.Line = hitLine end
 			count += 1
 			if not groups[root] then
 				local group = Item(root, 0, tab)
@@ -142,6 +148,7 @@ local function CreateModule(apps: any): any
 			elseif item.Root.Source then
 				Field("Script", item.Root.Name, item.Root)
 				Field("Data", "Source")
+				if item.Root.Location then Field("Path", item.Root.Location) end
 			else
 				Field("Source", item.Root.Name, item.Root)
 			end
@@ -168,10 +175,10 @@ local function CreateModule(apps: any): any
 		if item.Upvalues and Section("Upvalues", #item.Upvalues) then
 			for _, upvalue in item.Upvalues do
 				Field(upvalue.Name, if upvalue.Value == "" then upvalue.Kind else upvalue.Value,
-					if upvalue.Id then upvalue else nil)
+					if upvalue.Id then upvalue else upvalue.Target)
 			end
 		end
-		if item.Constants and Section("Constants", #item.Constants, tab.Mode == "Search") then
+		if item.Constants and Section("Constants", #item.Constants, tab.Mode == "Search" and tab.Filter ~= "Constants") then
 			for i, constant in item.Constants do Field(tostring(i), constant) end
 		end
 		if item.Environment and Section("Environment", #item.Environment, true) then

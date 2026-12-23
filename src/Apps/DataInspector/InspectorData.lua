@@ -5,6 +5,7 @@
 local MaxItems = 12000
 local MaxDocument = 524288
 local MaxSource = 2097152
+local MaxScripts = 2048
 local LiteralTypes = {
 	ExprConstantString = "String", ExprConstantNumber = "Number", ExprConstantInteger = "Number",
 	ExprConstantBool = "Boolean", ExprConstantNil = "Nil", ExprTable = "Table", ExprFunction = "Function",
@@ -49,7 +50,8 @@ end
 local function Root(index: any, input: any): any
 	local root: any = {
 		Name = input.Name, Kind = input.Kind or "Script", Id = input.Id, Path = input.Name,
-		Source = input.Source, Document = input.Document, Object = input.Object, Children = {}, References = {},
+		Source = input.Source, Document = input.Document, Object = input.Object, Location = input.Location,
+		Children = {}, References = {},
 	}
 	root.Root = root
 	index.ById[root.Id] = root
@@ -86,6 +88,7 @@ local function Document(index: any, parser: any, input: any, checkpoint: () -> b
 	if not record.Diagnostics.Passed then root.Warning = record.Diagnostics.Message end
 	local owners, expressions, locals, globals, fields = {}, {}, {}, {}, {}
 	local references, aliases, functions, tablesByNode = {}, {}, {}, {}
+	local body, bodyConstants = nil, {}
 	local source = input.Source
 	local function Slice(node: any): string
 		local loc = node.location
@@ -111,6 +114,7 @@ local function Document(index: any, parser: any, input: any, checkpoint: () -> b
 		entry.Last = node.location.end_.x + 1
 		entry.Constants, entry.Upvalues, entry.Environment = {}, {}, {}
 		functions[entry] = { Constants = {}, Upvalues = {}, Environment = {} }
+		table.insert(index.Functions, entry)
 	end
 	for i, node, parent in parser.Nodes(record, checkpoint) do
 		if i % 128 == 0 and not checkpoint() then return false end
@@ -160,10 +164,31 @@ local function Document(index: any, parser: any, input: any, checkpoint: () -> b
 		end
 		owners[node] = owner
 		local seen = functions[owner]
-		if seen and (kind:sub(1, 12) == "ExprConstant" or kind == "ExprIndexName") then
+		if kind:sub(1, 12) == "ExprConstant" or kind == "ExprIndexName" then
 			local value = if kind == "ExprIndexName" then node.index elseif kind == "ExprConstantString" then Text(node.value)
 				else Slice(node)
-			AddUnique(owner.Constants, seen.Constants, value, value)
+			if seen then
+				AddUnique(owner.Constants, seen.Constants, value, value)
+			elseif owner == root then
+				if not body then
+					body = {
+						Id = root.Id .. ":body", Name = "Top level", Kind = root.Kind, Path = root.Path,
+						Root = root, Parent = root, Line = line, Last = #record.Starts, Constants = {}, ConstantLines = {},
+						Children = {}, References = {}, TopLevel = true,
+					}
+					index.ById[body.Id] = body
+					table.insert(index.Functions, body)
+				end
+				if not bodyConstants[value] then body.ConstantLines[value] = line end
+				AddUnique(body.Constants, bodyConstants, value, value)
+			end
+			if kind == "ExprConstantString" and #node.value > 256 then
+				local entry = if seen then owner else body
+				if entry then
+					entry.LongLiterals = entry.LongLiterals or {}
+					table.insert(entry.LongLiterals, { Text = node.value:lower(), Line = line })
+				end
+			end
 		end
 	end
 	for entry, variable in aliases do
@@ -195,9 +220,11 @@ local function Document(index: any, parser: any, input: any, checkpoint: () -> b
 		end
 		local seen = functions[owner]
 		if seen and node.kind == "ExprLocal" and node.upvalue then
-			AddUnique(owner.Upvalues, seen.Upvalues, node["local"], target or {
-				Name = node["local"].name, Kind = "Local", Value = "Local",
-			})
+			local variable = node["local"]
+			local capture = if target and target.Name == variable.name then target else {
+				Name = variable.name, Kind = "Local", Value = if target then target.Name else "Local", Target = target,
+			}
+			AddUnique(owner.Upvalues, seen.Upvalues, variable, capture)
 		elseif seen and node.kind == "ExprGlobal" then
 			AddUnique(owner.Environment, seen.Environment, node.name, node.name)
 		end
@@ -285,8 +312,63 @@ end
 ------------------------------ Module ------------------------------
 
 local function CreateModule(apps: any): any
+	local function NewIndex(): any
+		return {
+			Roots = {}, All = {}, ById = {}, Counts = {}, Threads = {}, Functions = {},
+			Skipped = 0, Limit = MaxItems, Bytes = 0, Unavailable = 0,
+		}
+	end
+	local function AddDocument(index: any, input: any, checkpoint: () -> boolean): boolean
+		local size = #input.Source
+		if size > MaxDocument or index.Bytes + size > MaxSource then
+			index.Skipped += 1
+			return true
+		end
+		index.Bytes += size
+		return Document(index, apps.EditorParser, input, checkpoint)
+	end
+	local function Project(known: any, checkpoint: () -> boolean, identity: (any) -> string): any
+		local scripts = apps.InspectorGame.Scripts(known, checkpoint, identity)
+		if not scripts then return nil end
+		local read = apps.InspectorGame.SourceReader()
+		local project = NewIndex()
+		for _, input in scripts do
+			if not checkpoint() then return nil end
+			if #project.All >= project.Limit or #project.Roots >= MaxScripts then project.Limited = true break end
+			local source = read(input.Object)
+			if not source then
+				project.Unavailable += 1
+				continue
+			end
+			if source == "" then continue end
+			input.Source = if #source <= MaxDocument and source:find("\r", 1, true) then source:gsub("\r\n?", "\n") else source
+			if not AddDocument(project, input, checkpoint) then return nil end
+			input.Source = nil
+		end
+		project.Counts = nil
+		return project
+	end
+	local function Attach(index: any, project: any, known: any, checkpoint: () -> boolean): boolean
+		local attached = {}
+		for _, root in project.Roots do
+			if known[root.Object] or index.ById[root.Id] then continue end
+			attached[root] = true
+		end
+		local n = 0
+		for id, item in project.ById do
+			n += 1
+			if n % 128 == 0 and not checkpoint() then return false end
+			if attached[item.Root] then index.ById[id] = item end
+		end
+		for i, item in project.Functions do
+			if i % 128 == 0 and not checkpoint() then return false end
+			if attached[item.Root] then table.insert(index.Functions, item) end
+		end
+		index.Project = project
+		return true
+	end
 	local function Build(documents: any, inputs: any, checkpoint: () -> boolean, gameData: any?): any
-		local index: any = { Roots = {}, All = {}, ById = {}, Counts = {}, Threads = {}, Skipped = 0, Limit = MaxItems }
+		local index = NewIndex()
 		local seen = {}
 		local sharedInput = apps.InspectorGame and apps.InspectorGame.SharedInput()
 		if sharedInput then
@@ -298,16 +380,10 @@ local function CreateModule(apps: any): any
 				index.ById[sharedInput.Id] = nil
 			end
 		end
-		local bytes = 0
 		for _, input in documents do
 			if not checkpoint() then return nil end
 			if #index.All >= index.Limit then index.Limited = true break end
-			if #input.Source > MaxDocument or bytes + #input.Source > MaxSource then
-				index.Skipped += 1
-				continue
-			end
-			bytes += #input.Source
-			if not Document(index, apps.EditorParser, input, checkpoint) then return nil end
+			if not AddDocument(index, input, checkpoint) then return nil end
 		end
 		for _, input in inputs do
 			if not checkpoint() then return nil end
@@ -341,31 +417,40 @@ local function CreateModule(apps: any): any
 		index.Counts = nil
 		return index
 	end
-	local function Match(entry: any, query: string, filter: string, signature: any?): boolean
+	local function Match(entry: any, query: string, filter: string, signature: any?): (boolean, number?)
 		if signature then
-			if not entry.Constants then return false end
+			if not entry.Constants or entry.TopLevel then return false, nil end
 			for _, value in signature do
-				if not table.find(entry.Constants, value) then return false end
+				if not table.find(entry.Constants, value) then return false, nil end
 			end
 		end
 		if filter == "Game" then
-			if not entry.Game then return false end
+			if not entry.Game then return false, nil end
 		elseif filter == "Constants" then
 			for _, value in entry.Constants or {} do
-				if value:lower():find(query, 1, true) then return true end
+				if value:lower():find(query, 1, true) then
+					return true, if entry.TopLevel then entry.ConstantLines[value] else nil
+				end
 			end
-			return false
+			if entry.LongLiterals then
+				for _, literal in entry.LongLiterals do
+					if literal.Text:find(query, 1, true) then
+						return true, if entry.TopLevel then literal.Line else nil
+					end
+				end
+			end
+			return false, nil
 		elseif filter == "Upvalues" then
 			for _, value in entry.Upvalues or {} do
-				if value.Name:lower():find(query, 1, true) or value.Value:lower():find(query, 1, true) then return true end
+				if value.Name:lower():find(query, 1, true) then return true, nil end
 			end
-			return false
+			return false, nil
 		elseif filter ~= "All" and filter ~= entry.Kind and filter ~= entry.State then
-			return false
+			return false, nil
 		end
-		return entry.Search:find(query, 1, true) ~= nil
+		return query == "" or entry.Search:find(query, 1, true) ~= nil, nil
 	end
-	return table.freeze({ Build = Build, Match = Match, Text = Text })
+	return table.freeze({ Build = Build, Project = Project, Attach = Attach, Match = Match, Text = Text })
 end
 
 return table.freeze({ Main = CreateModule })
