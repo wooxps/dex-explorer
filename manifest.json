@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "d860110c023278fa4a72",
+  "release": "063b5a577ec51590cb06",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -392,29 +392,29 @@
       "sha256": "64bbbf5cd46bd80021ece447c7aaa3d7ea495ad43919e99ca41decbb066bc70c"
     },
     "src/Apps/DataInspector/DataInspector.lua": {
-      "bytes": 26332,
-      "checksum": 3137136816,
-      "sha256": "06ebf9b27b92427da29fc3ffb3103a88bb79c55c1a11390b1ddff0bc7870033b"
+      "bytes": 26634,
+      "checksum": 2395362641,
+      "sha256": "45bfb2b5cd031a51e5e42cc1cb343e779a3467c03cf6ec52d88f6b84bd5cca1a"
     },
     "src/Apps/DataInspector/InspectorData.lua": {
-      "bytes": 18150,
-      "checksum": 1610206601,
-      "sha256": "7f6ed655a8e24763dca1b4c13cedcce2443f9ec9aaa0ecf80fc29ca702fa20d9"
+      "bytes": 18903,
+      "checksum": 144094453,
+      "sha256": "896fed1f5c2130943365ffabfce1e0f41e0ed8ea125979c1a21b4a04d366de4e"
     },
     "src/Apps/DataInspector/InspectorGame.lua": {
-      "bytes": 7369,
-      "checksum": 3480777204,
-      "sha256": "9bbbcb084d2ec3e838b88d5247085ef80536531dce4d5ea3ba81938cbb45f89e"
+      "bytes": 7641,
+      "checksum": 353030370,
+      "sha256": "b00159633004d038ec88ab9d1c519b2f8a16275b0bb4bae1922a0c206b4028d1"
     },
     "src/Apps/DataInspector/InspectorGrid.lua": {
-      "bytes": 12850,
-      "checksum": 44997672,
-      "sha256": "934f8db29191530080e31fc75ca0a26bc2957803d319f22d6262384ef630f02b"
+      "bytes": 13085,
+      "checksum": 1062660868,
+      "sha256": "50e30d3b1988973e951e41546e0a3f3b6499512078990249f91b3c5c7c1332b0"
     },
     "src/Apps/DataInspector/InspectorRows.lua": {
-      "bytes": 7645,
-      "checksum": 3862726255,
-      "sha256": "95d16afb714d1952b36e2340ede50d4f443eaf406774300fa1e7875fe6c7fa68"
+      "bytes": 9429,
+      "checksum": 965137241,
+      "sha256": "3d1e712be030baf28b5dfc74c0c01deb2a91ecc784e63ce8411d8b63ea4e5a18"
     },
     "src/Apps/DataInspector/InspectorView.lua": {
       "bytes": 15534,

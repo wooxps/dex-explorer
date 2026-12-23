@@ -69,14 +69,18 @@ ChangeBalance(3)]])
 		return ids[object]
 	end
 	local function snapshot()
-		return Apps.InspectorGame.Scan(function() return true end, identity)
+		local data = Apps.InspectorGame.Scan(function() return true end, identity)
+		for _, root in data.Roots do
+			if root.Object == workspace then return root.Children end
+		end
+		error("Missing workspace values")
 	end
 	local secondAmount = Instance.new("IntValue", workspace)
 	secondAmount.Name, secondAmount.Value = amount.Name, 377
 	game.DescendantAdded:Fire(secondAmount)
 	flushTasks()
 	local byId = {}
-	for _, value in snapshot().All do
+	for _, value in snapshot() do
 		if value.Object == amount or value.Object == secondAmount then
 			assert(not byId[value.Id])
 			byId[value.Id] = value
@@ -86,7 +90,7 @@ ChangeBalance(3)]])
 		end
 	end
 	local found = 0
-	for _, value in snapshot().All do
+	for _, value in snapshot() do
 		if value.Object ~= amount and value.Object ~= secondAmount then continue end
 		assert(byId[value.Id].Object == value.Object and byId[value.Id].Attribute == value.Attribute)
 		found += 1
@@ -131,6 +135,50 @@ ChangeBalance(3)]])
 	toolbar.Refresh.Activated:Fire()
 	flushTasks()
 	assert(body.Results.Empty.Visible)
+	do
+		local values = Instance.new("Folder", workspace)
+		values.Name = "BulkFixture"
+		for i = 1, 12500 do values:SetAttribute("Field" .. i, i) end
+		local tail = Instance.new("IntValue", values)
+		tail.Name, tail.Value = "BulkFixtureTail", 98765
+		game.DescendantAdded:Fire(values)
+		game.DescendantAdded:Fire(tail)
+		flushTasks()
+		local calls = 0
+		local partial = Apps.InspectorGame.Scan(function()
+			calls += 1
+			return calls < 4
+		end, identity)
+		assert(not partial and calls == 4)
+		toolbar.Refresh.Activated:Fire()
+		flushTasks()
+		query("bulkfixture")
+		assert(results.CanvasSize.Y.Offset == 12502 * 21 and #results:GetChildren() < 36, content.Status.Text)
+		results.CanvasPosition = Vector2.new(0, results.CanvasSize.Y.Offset - results.AbsoluteSize.Y)
+		results:GetPropertyChangedSignal("CanvasPosition"):Fire()
+		flushTasks()
+		local final = row(results, "BulkFixtureTail")
+		assert(final.Cell3.Text == "98765")
+		final.Activated:Fire()
+		flushTasks()
+		tail.Value = 98766
+		tail:GetPropertyChangedSignal("Value"):Fire()
+		flushTasks()
+		assert(final.Cell3.Text == "98766" and row(body.Details.Rows, "Value").Cell2.Text == "98766")
+		final.Activated:Fire()
+		assert(row(results, "Value").Cell3.Text == "98766" and results.CanvasSize.Y.Offset == 21)
+		tab("BulkFixtureTail").Close.Activated:Fire()
+		query("bulkfixturetail")
+		assert(row(results, "BulkFixtureTail") and results.CanvasPosition.Y == 0)
+		game.DescendantRemoving:Fire(tail)
+		game.DescendantRemoving:Fire(values)
+		tail:Destroy()
+		values:Destroy()
+		toolbar.Refresh.Activated:Fire()
+		flushTasks()
+		assert(body.Results.Empty.Visible)
+		print("PASS: 12,501 public game values, cancellation, last-row scrolling, live updates, drill-down and removal")
+	end
 	query("")
 	app.InspectDocument(doc)
 	flushTasks()

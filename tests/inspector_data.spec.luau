@@ -81,16 +81,48 @@ assert(#live.Threads == 1 and live.Threads[1].State == "Suspended" and #live.Thr
 assert(coroutine.resume(worker))
 assert(data.Build({}, inputs, current).Threads[1].State == "Dead")
 local checkpoints = 0
-local large = { Name = "Many", Id = "3", Value = table.create(15000, 1) }
+local large = { Name = "Many", Id = "3", Value = table.create(15001, 1) }
+large.Value[15001] = "Last entry"
 assert(data.Build({}, { large }, function() checkpoints += 1 return checkpoints < 3 end) == nil)
-assert(data.Build({}, { large }, current).Limited)
+local full = assert(data.Build({}, { large }, current))
+local all = full.Roots[1].Children[1].Children
+assert(not full.Limited and #all == 15001 and child(full.Roots[1].Children[1], "15001").Value == "Last entry")
+for i = 2, #all do assert(all[i-1].Name < all[i].Name) end
+local rows = require("../src/Apps/DataInspector/InspectorRows").Main({ InspectorData = data })
+local tab = { Mode = "Search", Filter = "Number", Query = "", Expanded = {}, Collapsed = {}, Selected = all[14000].Id }
+assert(rows.Search(full, tab, function() return false end) == nil)
+local broad = rows.Search(full, tab, current)
+assert(broad.Count == 15000 and broad.Groups == 1 and broad.Selected == all[14000])
+local finalNumber = broad.Items[15001]
+assert(finalNumber.Kind == "Number" and full.ById[finalNumber.Id] == finalNumber)
+assert(broad.Format(finalNumber).Item == finalNumber)
+tab.Query, tab.Filter = "last entry", "All"
+local last = rows.Search(full, tab, current)
+assert(last.Count == 1 and last.Items[2].Name == "15001")
+do
+	local parent = full.Roots[1].Children[1]
+	local details, format = rows.Details(parent, { Sections = { [parent.Id .. ":Fields"] = true } })
+	local offset = assert(table.find(details, all[15001]))
+	assert(format(details[offset]).Item == all[15001])
+	local nested = {}
+	for i = 1, 50 do nested[i] = table.create(100, 1) end
+	local tree = data.Build({}, { { Name = "Nested", Id = "N", Value = nested } }, current)
+	local top = tree.Roots[1].Children[1]
+	tab.Query, tab.Expanded = "", { [top.Id] = true }
+	for _, branch in top.Children do tab.Expanded[branch.Id] = true end
+	assert(rows.Search(tree, tab, function() return false end) == nil)
+	assert(rows.Table(top, tab, function() return false end) == nil)
+	assert(#rows.Search(tree, tab, current).Items == 5052)
+end
+print("PASS: all 15,001 table entries are ordered and searchable, with cancellable searches and on-demand rows")
 assert(data.Build({ { Id = "4", Name = "Huge", Source = string.rep("x", 524289) } }, {}, current).Skipped == 1)
-local public = { Items = table.create(12000, 1) }
+local public = { Items = table.create(12500, 1) }
 apps.InspectorGame = { SharedInput = function()
 	return { Name = "shared", Id = "shared", Kind = "Table", Value = public, Include = function() return true end }
 end }
 local combined = assert(data.Build({ doc }, inputs, current))
-assert(combined.SharedLimited and not combined.Limited)
+assert(not combined.SharedLimited and not combined.Limited)
+assert(#child(combined.ById.shared, "Items").Children == 12500)
 assert(combined.ById[doc.Id] and combined.ById["2"] and combined.Threads[1].State == "Dead")
 assert(child(combined.ById.shared, "Items").Path == "shared.Items")
 local existing, denied, largeSource = {}, {}, {}

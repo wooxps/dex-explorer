@@ -173,14 +173,19 @@ local function CreateModule(): any
 				if not item then return end
 				if item.Section then events.Toggle(item) return end
 				local now = os.clock()
-				local double = clickItem == item and now - clickTime < 0.4
-				clickItem, clickTime = if double then nil else item, now
+				local target = if grid.Format then item.Item or item else item
+				local double = clickItem == target and now - clickTime < 0.4
+				clickItem, clickTime = if double then nil else target, now
 				events.Select(item, double, name)
 			end)
 			button.MouseButton2Click:Connect(function()
 				if slot.Item then events.Context(slot.Item, name) end
 			end)
 			return slot
+		end
+		local function RowAt(index: number): any
+			local item = grid.Items[index]
+			return if item and grid.Format then grid.Format(item) else item
 		end
 		local function Render(force: boolean?): ()
 			local margin = if name == "Results" then 4 else 0
@@ -212,9 +217,10 @@ local function CreateModule(): any
 			end
 			headerIcon(grid.HeaderIcon, 6, 3)
 			local count = math.min(math.ceil(h / height) + 1, #grid.Items - start + 1)
+			local following = RowAt(start)
 			for i = 1, math.max(count, #grid.Slots) do
 				local index = start + i - 1
-				local item = if i <= count then grid.Items[index] else nil
+				local item = if i <= count then following else nil
 				local slot = grid.Slots[i] or Slot()
 				grid.Slots[i], slot.Item = slot, item
 				slot.Button.Visible = item ~= nil
@@ -223,7 +229,7 @@ local function CreateModule(): any
 				local inset = math.min((item.Depth or 0) * 16, math.max(0, x[2] - 80))
 				slot.Guide.Visible = inset > 0
 				slot.Branch.Visible = inset > 0
-				local following = grid.Items[index + 1]
+				following = RowAt(index + 1)
 				local continues = inset > 0 and following and (following.Depth or 0) >= item.Depth
 				Bounds(slot.Guide, inset - 5, 0, 1, if continues then height else 11)
 				Bounds(slot.Branch, inset - 5, 10, 7, 1)
@@ -234,9 +240,6 @@ local function CreateModule(): any
 					slot.Arrow.Text = if icon then "" elseif item.Expanded then "-" else "+"
 				end
 				local pad = inset + (if item.Expanded ~= nil or (item.Tree and not narrow) then 20 elseif item.Field then 22 else 7)
-				if item.Tree and item.Item.Suffix then
-					item[2], item[3], item.Icon = item.Item.Kind, item.Item.Value, item.Item.Kind
-				end
 				slot.Icon(item.Icon, pad, 2)
 				if item.Icon then pad += 20 end
 				local checkbox
@@ -275,8 +278,9 @@ local function CreateModule(): any
 		function grid.Redraw(): ()
 			Render(true)
 		end
-		function grid.Set(columns: any, items: any, message: string, key: any?, icon: string?): ()
+		function grid.Set(columns: any, items: any, message: string, key: any?, icon: string?, format: any?): ()
 			clickItem = nil
+			grid.Format = format
 			grid.Columns, grid.Items, grid.HeaderIcon, selected = columns, items, icon, key
 			empty.Visible, empty.Text = #items == 0, message
 			list.CanvasSize = UDim2.fromOffset(0, #items * height)
@@ -289,7 +293,8 @@ local function CreateModule(): any
 			for _, slot in grid.Slots do Paint(slot) end
 		end
 		function grid.Scroll(y: number): ()
-			list.CanvasPosition = Vector2.new(0, y)
+			local limit = math.max(0, #grid.Items * height - list.AbsoluteSize.Y)
+			list.CanvasPosition = Vector2.new(0, math.clamp(y, 0, limit))
 			Render(true)
 		end
 		list:GetPropertyChangedSignal("CanvasPosition"):Connect(function() Render(false) end)

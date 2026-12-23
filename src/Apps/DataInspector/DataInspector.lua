@@ -34,6 +34,7 @@ local function CreateModule(): any
 	local past, future, history = {}, {}, {}
 	local active, view, menu, index = search, nil, nil, nil
 	local open, revision, inputRevision = false, 0, 0
+	local renderRevision = 0
 	local identities, nextId = setmetatable({}, { __mode = "k" }), 0
 	local registrations, runs = {}, {}
 	local requested, chosenScript, gameData
@@ -71,8 +72,9 @@ local function CreateModule(): any
 	end
 	local function Details(item: any): ()
 		view.Empty(item == nil)
+		local fields, format = rows.Details(item, active)
 		view.Right.Set({ { if item then item.Name else "Details", 0 }, { "", 0.46 } },
-			rows.Details(item, active), "", nil, if item then item.Icon or item.Kind else nil)
+			fields, "", nil, if item then item.Icon or item.Kind else nil, format)
 		events.Viewport()
 	end
 	local function Disconnect(): ()
@@ -122,8 +124,10 @@ local function CreateModule(): any
 		queued = true
 		task.defer(UpdateVisible)
 	end
-	local function SearchResults(): ()
-		local output, count, groupCount = rows.Search(index, active)
+	local function SearchResults(checkpoint: () -> boolean): boolean
+		local result = rows.Search(index, active, checkpoint)
+		if not result then return false end
+		local output, count, groupCount = result.Items, result.Count, result.Groups
 		local isThread = active == threads
 		local sources = rows.SourceSearch(active)
 		local showValues = not sources and gameData and #gameData.Roots > 0
@@ -131,19 +135,9 @@ local function CreateModule(): any
 		local columns = if isThread then { { "Name", 0 }, { "Source", 0.4 }, { "State", 0.72 } }
 			elseif showValues then { { "Name", 0 }, { "Type", 0.51 }, { "Value", 0.73 } }
 			else { { "Name", 0 }, { "Type", 0.62 } }
-		local item, completion
-		local prefix = active.Query:lower()
-		for _, row in output do
-			if row.Key == active.Selected then item = row.Item end
-			local name = row.Item.Name
-			if not completion and prefix ~= "" and #name > #prefix and name:sub(1, #prefix):lower() == prefix then
-				completion = name
-			end
-			if item and (completion or prefix == "") then break end
-		end
-		view.Suggest(completion)
-		local first = if not isThread and output[2] and output[2].Depth == 1 then output[2] else output[1]
-		item = item or (first and first.Item)
+		view.Suggest(result.Completion)
+		local first = if not isThread and output[2] and output[2].Parent then output[2] else output[1]
+		local item = result.Selected or first
 		active.Selected = item and item.Id
 		local empty = "No matches"
 		if isThread and #index.Threads == 0 then
@@ -156,7 +150,7 @@ local function CreateModule(): any
 		elseif not sources and #index.Roots == 0 then
 			empty = "No data available"
 		end
-		view.Left.Set(columns, output, empty, active.Selected)
+		view.Left.Set(columns, output, empty, active.Selected, nil, result.Format)
 		Details(item)
 		if sources and not active.Scope and not includeProject then
 			includeProject = true
@@ -181,9 +175,20 @@ local function CreateModule(): any
 		else
 			Message(Count(count, "match", "matches") .. " in " .. Count(groupCount, "source"))
 		end
+		return true
 	end
-	Render = function(): ()
-		if not index or not open then return end
+	Render = function(): boolean
+		if not index or not open then return false end
+		renderRevision += 1
+		local ticket, input, snapshot = renderRevision, inputRevision, revision
+		local deadline = os.clock() + 0.004
+		local function Current(): boolean
+			if os.clock() >= deadline then
+				task.wait()
+				deadline = os.clock() + 0.004
+			end
+			return open and ticket == renderRevision and input == inputRevision and snapshot == revision
+		end
 		local item = index.ById[active.Id]
 		local source = item and item.Root.Source ~= nil
 		local preview = active.Mode == "Inspect" and source and item.Kind ~= "Table" and item ~= item.Root
@@ -193,7 +198,7 @@ local function CreateModule(): any
 		view.Tabs(tabs, active)
 		view.Tools(active, preview == true, item and item.Path or "")
 		if active.Fixed then
-			SearchResults()
+			if not SearchResults(Current) then return false end
 		elseif not item then
 			view.Left.Set({}, {}, "This item is no longer available.")
 			Details(nil)
@@ -219,8 +224,9 @@ local function CreateModule(): any
 			Message(if item.Last and item.Last - item.Line >= 400 then "Showing the first 400 lines"
 				else Count(#item.References, "reference"))
 		elseif item.Suffix then
-			local fields = rows.Instance(item, active)
-			view.Left.Set({ { "Field", 0 }, { "Type", 0.45 }, { "Value", 0.65 } }, fields, "No fields", active.Selected or item.Id)
+			local fields, format = rows.Instance(item, active)
+			view.Left.Set({ { "Field", 0 }, { "Type", 0.45 }, { "Value", 0.65 } },
+				fields, "No fields", active.Selected or item.Id, nil, format)
 			Details(Selected())
 			Message(item.Location)
 		elseif item.Kind == "Thread" then
@@ -232,22 +238,24 @@ local function CreateModule(): any
 			Details(item)
 			Message(item.State)
 		else
-			local children = rows.Table(item, active)
+			local children, format = rows.Table(item, active, Current)
+			if not children then return false end
 			if #children == 0 and item ~= item.Root and item.Kind ~= "Table" then
 				view.Left.Set({ { "Name", 0 }, { "Location", 0.5 } }, rows.References(item), "No references found")
 			else
-				view.Left.Set({ { "Key", 0 }, { "Type", 0.45 }, { "Value", 0.65 } }, children, "No entries", active.Selected)
+				view.Left.Set({ { "Key", 0 }, { "Type", 0.45 }, { "Value", 0.65 } },
+					children, "No entries", active.Selected, nil, format)
 			end
 			Details(Selected())
 			Message(Count(#item.Children, "entry", "entries"))
 		end
-		if rows.SourceSearch(active) and not index.Limited and index.Skipped == 0 then return end
-		if index.GameLimited and active == search and not active.Scope then Message("Showing the first 12,000 game values")
-		elseif index.SharedLimited and active == search and (not active.Scope or active.Scope == "shared") then
-			Message("Some shared values reached the inspection limit.")
+		if rows.SourceSearch(active) and not index.Limited and index.Skipped == 0 then return true end
+		if index.SharedLimited and active == search and (not active.Scope or active.Scope == "shared") then
+			Message("Some shared tables reached the nesting limit.")
 		elseif index.Limited then Message("Inspection limit reached. Select a smaller source.")
 		elseif index.Skipped > 0 then Message("Skipped " .. Count(index.Skipped, "large document"))
 		elseif index.Changed then Message("A table changed during inspection. Refresh to try again.") end
+		return true
 	end
 	local function Push(stack: any, tab: any): ()
 		if #stack >= 64 then table.remove(stack, 1) end
@@ -264,7 +272,7 @@ local function CreateModule(): any
 			active = tab
 			inputRevision += 1
 		end
-		Render()
+		if not Render() then return end
 		view.Left.Scroll(tab.Scroll or 0)
 		view.Right.Scroll(0)
 		view.Refs.Scroll(0)
@@ -349,8 +357,7 @@ local function CreateModule(): any
 		local ticket = inputRevision
 		task.delay(0.1, function()
 			if not open or ticket ~= inputRevision then return end
-			Render()
-			view.Left.Scroll(0)
+			if Render() then view.Left.Scroll(0) end
 		end)
 	end
 	function events.Remember(query: string): ()

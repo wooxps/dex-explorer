@@ -7,7 +7,7 @@ local function InitDeps(deps: any): ()
 end
 
 local Excluded = { CorePackages = true, CoreGui = true, RobloxReplicatedStorage = true, RobloxPluginGuiService = true }
-local MaxValues = 12000
+local Empty = table.freeze({})
 
 ------------------------------ Project scripts ------------------------------
 
@@ -94,19 +94,21 @@ local function Sync(item: any): boolean
 	return Update(item, value, status)
 end
 
-local function ReadObject(object: any): (any, boolean, any)
+local function ReadObject(object: any): (any, boolean, any, string?)
 	local isValue = object:IsA("ValueBase")
 	local value
 	if isValue then value = object.Value end
-	return object:GetAttributes(), isValue, value
+	local attributes = object:GetAttributes()
+	local path = if isValue or next(attributes) ~= nil then object:GetFullName() else nil
+	return attributes, isValue, value, path
 end
 
 local function Scan(checkpoint: () -> boolean, identity: (any) -> string): any
-	local result: any = { Roots = {}, All = {} }
+	local result: any = { Roots = {}, Count = 0 }
 	local root = Apps.Explorer.GetNodes()[Game]
 	if not root then return result end
 	local byService, seen = {}, {}
-	local function Add(service: Instance, object: Instance, attribute: string?, value: any): ()
+	local function Group(service: Instance): any
 		local group = byService[service]
 		if not group then
 			group = {
@@ -117,19 +119,19 @@ local function Scan(checkpoint: () -> boolean, identity: (any) -> string): any
 			byService[service] = group
 			table.insert(result.Roots, group)
 		end
+		return group
+	end
+	local function Add(group: any, object: Instance, location: string, first: number, attribute: string?, value: any): ()
 		local id = "game/" .. identity(object) .. (if attribute then "/attribute/" .. attribute else "/value")
-		if seen[id] then return end
-		seen[id] = true
-		local location = object:GetFullName()
 		local suffix = if attribute then ":GetAttribute(" .. string.format("%q", attribute) .. ")" else ".Value"
 		local item = {
 			Id = id, Name = if attribute then object.Name .. "." .. attribute else object.Name,
 			Root = group, Parent = group, Object = object, Attribute = attribute, Location = location,
-			Path = location .. suffix, Suffix = suffix, Children = {}, References = {}, Game = true,
+			Path = location .. suffix, Suffix = suffix, Children = Empty, References = Empty, Game = true, First = first,
 		}
 		Update(item, value, "")
 		table.insert(group.Children, item)
-		table.insert(result.All, item)
+		result.Count += 1
 	end
 	local stack = { { Node = root, Next = 1 } }
 	local visited = 0
@@ -150,14 +152,16 @@ local function Scan(checkpoint: () -> boolean, identity: (any) -> string): any
 			or (frame.Node == root and Excluded[object.ClassName]) then continue end
 		local service = frame.Service or object
 		if #child > 0 then table.insert(stack, { Node = child, Service = service, Next = 1 }) end
-		local ok, attributes, isValue, value = pcall(ReadObject, object)
-		if not ok then continue end
-		if isValue then Add(service, object, nil, value) end
+		local ok, attributes, isValue, value, location = pcall(ReadObject, object)
+		if not ok or not location or seen[object] then continue end
+		seen[object] = true
+		local group = Group(service)
+		local first = #group.Children + 1
+		if isValue then Add(group, object, location, first, nil, value) end
 		for name, field in attributes do
-			if #result.All >= MaxValues then break end
-			Add(service, object, name, field)
+			if result.Count % 128 == 0 and not checkpoint() then return nil end
+			Add(group, object, location, first, name, field)
 		end
-		if #result.All >= MaxValues then result.Limited = true break end
 	end
 	table.sort(result.Roots, function(a, b) return a.Name < b.Name end)
 	return result

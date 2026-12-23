@@ -81,7 +81,7 @@ To find functions that share particular constants, choose **Create Signature** f
 
 **Threads** shows coroutines already reachable from `shared`, plus runs started from Script Editor while the inspector is open and threads in returned values or [registered plugin data](PLUGINS.md#data-inspector). Select a thread to see its state and available stack frames. Private script locals, other Luau contexts and threads outside these sources aren't visible. The inspector keeps the most recent 12 runs and their first return values in memory until the panel closes or deactivates. Opening the panel does not execute scripts.
 
-The inspector indexes up to 12,000 game values and 12,000 shared entries separately. Closed scripts have a separate budget of 2 MiB of source, 512 KiB per script, 2,048 scripts and 12,000 entries.
+The inspector searches all indexed entries and formats rows as you scroll. Large searches run in batches. Table inspection stops at 24 levels of nesting. Closed scripts have a separate budget of 2 MiB of source, 512 KiB per script and 2,048 scripts.
 
 ## Assets and 3D previews
 

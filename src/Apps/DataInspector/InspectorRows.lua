@@ -9,82 +9,120 @@ local function CreateModule(apps: any): any
 		if #item.Children > 0 then row.Expanded = tab.Expanded[item.Id] == true end
 		return row
 	end
-	local function Children(output: any, parent: any, depth: number, tab: any): ()
+	local function Children(parent: any, tab: any, output: any, append: (any) -> (), checkpoint: () -> boolean): boolean
 		for _, child in parent.Children do
-			local row = Item(child, depth, tab)
-			table.insert(output, row)
-			if row.Expanded then Children(output, child, depth + 1, tab) end
+			append(child)
+			if #output % 256 == 0 and not checkpoint() then return false end
+			if tab.Expanded[child.Id] and not Children(child, tab, output, append, checkpoint) then return false end
 		end
+		return true
+	end
+	local function Depth(item: any, parent: any): number
+		local depth, current = 0, item.Parent
+		while current and current ~= parent do
+			depth += 1
+			current = current.Parent
+		end
+		return depth
+	end
+	local function Collapsed(root: any, tab: any, browse: boolean): boolean
+		local collapsed = tab.Collapsed[root.Id]
+		if collapsed ~= nil then return collapsed end
+		return browse and root.Game == true and #root.Children > 64 and not tab.Scope
 	end
 	function rows.SourceSearch(tab: any): boolean
 		return tab.Mode == "Search" and (tab.Filter == "Constants" or tab.Filter == "Upvalues" or tab.Signature ~= nil)
 	end
-	function rows.Search(index: any, tab: any): (any, number, number)
-		local output, groups, count = {}, {}, 0
+	function rows.Search(index: any, tab: any, checkpoint: () -> boolean): any
+		local output = {}
+		local result: any = { Items = output, Count = 0, Groups = 0 }
 		local query = tab.Query:lower()
-		if tab.Mode == "Threads" then
-			for _, item in index.Threads do
-				if apps.InspectorData.Match(item, query, tab.Filter) then
-					table.insert(output, {
-						item.Name, item.Root.Name, item.State, State = item.State,
-						Key = item.Id, Item = item, Icon = "Thread",
-					})
-				end
-			end
-			return output, #output, 0
+		local threads = tab.Mode == "Threads"
+		local browse = not threads and query == "" and tab.Filter == "All" and not tab.Signature
+		local function Append(item: any): ()
+			table.insert(output, item)
+			if item.Id == tab.Selected then result.Selected = item end
+			if not result.Completion and query ~= "" and #item.Name > #query
+				and item.Name:sub(1, #query):lower() == query then result.Completion = item.Name end
 		end
-		if query == "" and tab.Filter == "All" and not tab.Signature then
-			for _, root in index.Roots do
+		function result.Format(item: any): any
+			if threads then
+				return {
+					item.Name, item.Root.Name, item.State, State = item.State,
+					Key = item.Id, Item = item, Icon = "Thread",
+				}
+			end
+			if item == item.Root then
+				local group = Item(item, 0, tab)
+				group.Expanded = not Collapsed(item, tab, browse)
+				return group
+			end
+			if browse then return Item(item, Depth(item, nil), tab) end
+			local row = Item(item, 1, tab)
+			row.Expanded = nil
+			if item.Parent ~= item.Root then row[1] = item.Path:sub(#item.Root.Name + 2) end
+			return row
+		end
+		if browse then
+			for i, root in index.Roots do
+				if (i % 256 == 0 or #output % 256 == 255) and not checkpoint() then return nil end
 				if tab.Scope and tab.Scope ~= root.Id then continue end
-				local row = Item(root, 0, tab)
-				local collapsed = tab.Collapsed[root.Id]
-				if collapsed == nil then collapsed = root.Game and #root.Children > 64 and not tab.Scope end
-				row[2], row.Expanded = root.Kind, not collapsed
-				table.insert(output, row)
-				if row.Expanded then Children(output, root, 1, tab) end
-				count += 1
+				Append(root)
+				if not Collapsed(root, tab, true) and not Children(root, tab, output, Append, checkpoint) then return nil end
+				result.Count += 1
 			end
-			return output, count, count
+			result.Groups = result.Count
+			return result
 		end
-		local groupCount = 0
-		local candidates = if rows.SourceSearch(tab) then index.Functions else index.All
-		for _, item in candidates do
+		local groups = {}
+		local candidates = if threads then index.Threads elseif rows.SourceSearch(tab) then index.Functions else index.All
+		for i, item in candidates do
+			if i % 256 == 0 and not checkpoint() then return nil end
 			local root = item.Root
 			if tab.Scope and tab.Scope ~= root.Id then continue end
 			local match, hitLine = apps.InspectorData.Match(item, query, tab.Filter, tab.Signature)
 			if not match then continue end
 			if hitLine then item.Line = hitLine end
-			count += 1
+			result.Count += 1
+			if threads then
+				Append(item)
+				continue
+			end
 			if not groups[root] then
-				local group = Item(root, 0, tab)
-				group.Expanded = not tab.Collapsed[root.Id]
-				table.insert(output, group)
-				groups[root] = group
-				groupCount += 1
+				Append(root)
+				groups[root] = true
+				result.Groups += 1
 			end
-			if groups[root].Expanded then
-				local row = Item(item, 1, tab)
-				row.Expanded = nil
-				if item.Parent ~= root then row[1] = item.Path:sub(#root.Name + 2) end
-				table.insert(output, row)
-			end
+			if not tab.Collapsed[root.Id] then Append(item) end
 		end
-		return output, count, groupCount
+		return result
 	end
-	function rows.Table(entry: any, tab: any): any
+	function rows.Table(entry: any, tab: any, checkpoint: () -> boolean): (any, any)
+		local function Format(item: any): any
+			return Item(item, Depth(item, entry), tab)
+		end
+		if not next(tab.Expanded) then return entry.Children, Format end
 		local output = {}
-		Children(output, entry, 0, tab)
-		return output
+		local function Append(child: any): ()
+			table.insert(output, child)
+		end
+		if not Children(entry, tab, output, Append, checkpoint) then return nil, nil end
+		return output, Format
 	end
-	function rows.Instance(entry: any, tab: any): any
+	function rows.Instance(entry: any, tab: any): (any, any)
 		local output = {}
-		for _, item in entry.Root.Children do
-			if item.Object ~= entry.Object then continue end
+		local children = entry.Root.Children
+		for i = entry.First, #children do
+			local item = children[i]
+			if item.Object ~= entry.Object then break end
+			table.insert(output, item)
+		end
+		local function Format(item: any): any
 			local row = Item(item, 0, tab)
 			row[1] = if item.Attribute == "Value" then "Value (attribute)" else item.Attribute or "Value"
-			table.insert(output, row)
+			return row
 		end
-		return output
+		return output, Format
 	end
 	function rows.References(entry: any): any
 		local output = {}
@@ -123,9 +161,17 @@ local function CreateModule(apps: any): any
 		end
 		return output
 	end
-	function rows.Details(item: any, tab: any): any
+	local function DetailRow(name: string, value: any, target: any?, line: number?): any
+		local check = if target and target.Kind == "Boolean" then value == "true" else nil
+		return { name, tostring(value), Field = true, Item = target, Line = line, Checked = check }
+	end
+	local function FormatDetail(row: any): any
+		if row.Field or row.Section then return row end
+		return DetailRow(row.Name, if row.Value == "" then row.Kind else row.Value, row)
+	end
+	function rows.Details(item: any, tab: any): (any, any)
 		local output = {}
-		if not item then return output end
+		if not item then return output, nil end
 		local function Section(name: string, count: number?, closed: boolean?): boolean
 			local key = item.Id .. ":" .. name
 			local expanded = tab.Sections[key]
@@ -135,8 +181,7 @@ local function CreateModule(apps: any): any
 			return expanded
 		end
 		local function Field(name: string, value: any, target: any?, line: number?): ()
-			local check = if target and target.Kind == "Boolean" then value == "true" else nil
-			table.insert(output, { name, tostring(value), Field = true, Item = target, Line = line, Checked = check })
+			table.insert(output, DetailRow(name, value, target, line))
 		end
 		if Section("General") then
 			Field("Name", item.Name)
@@ -165,9 +210,7 @@ local function CreateModule(apps: any): any
 			if item.Warning then Field("Syntax error", item.Warning) end
 		end
 		if #item.Children > 0 and not item.Game and Section("Fields", #item.Children, item.Kind ~= "Table" or #item.Children > 64) then
-			for _, child in item.Children do
-				Field(child.Name, if child.Value == "" then child.Kind else child.Value, child)
-			end
+			table.move(item.Children, 1, #item.Children, #output + 1, output)
 		end
 		if item.Frames and Section("Call Stack", #item.Frames) then
 			for _, frame in item.Frames do Field(frame.Name, frame.Location) end
@@ -188,7 +231,7 @@ local function CreateModule(apps: any): any
 		if not item.Game and Section("References", #item.References, true) then
 			for _, ref in item.References do Field(ref.Name, ref.Location, ref.Owner, ref.Line) end
 		end
-		return output
+		return output, FormatDetail
 	end
 
 	return table.freeze(rows)

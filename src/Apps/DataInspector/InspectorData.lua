@@ -2,7 +2,6 @@
 
 ------------------------------ Constants ------------------------------
 
-local MaxItems = 12000
 local MaxDocument = 524288
 local MaxSource = 2097152
 local MaxScripts = 2048
@@ -97,7 +96,6 @@ local function Document(index: any, parser: any, input: any, checkpoint: () -> b
 		return Text(source:sub(start, math.min(last, start + 256)))
 	end
 	local function Declare(parent: any, name: string, expr: any, line: number): any
-		if #index.All >= index.Limit then index.Limited = true return nil end
 		local kind = if expr then LiteralTypes[expr.kind] or "Expression" else "Nil"
 		local value = if not expr then "nil" elseif kind == "Table" or kind == "Function" then ""
 			elseif kind == "String" then Text(expr.value) else Slice(expr)
@@ -118,7 +116,7 @@ local function Document(index: any, parser: any, input: any, checkpoint: () -> b
 	end
 	for i, node, parent in parser.Nodes(record, checkpoint) do
 		if i % 128 == 0 and not checkpoint() then return false end
-		if #index.All >= index.Limit or i > 100000 then index.Limited = true break end
+		if i > 100000 then index.Limited = true break end
 		local kind = node.kind
 		local owner = owners[parent] or root
 		local line = node.location and node.location.begin.x + 1
@@ -252,6 +250,48 @@ local function InspectThread(entry: any, thread: thread): ()
 	end
 end
 
+local function ByName(a: any, b: any): boolean
+	return a.Name < b.Name
+end
+
+local function SortChildren(items: any, checkpoint: () -> boolean): boolean
+	local count, width = #items, 1024
+	if count <= width then
+		table.sort(items, ByName)
+		return true
+	end
+	local run = table.create(width)
+	for first = 1, count, width do
+		if not checkpoint() then return false end
+		table.clear(run)
+		table.move(items, first, math.min(first + width - 1, count), 1, run)
+		table.sort(run, ByName)
+		table.move(run, 1, #run, first, items)
+	end
+	local source, target = items, table.create(count)
+	while width < count do
+		for first = 1, count, width * 2 do
+			local middle = math.min(first + width, count + 1)
+			local last = math.min(first + width * 2 - 1, count)
+			local left, right = first, middle
+			for i = first, last do
+				if i % 512 == 0 and not checkpoint() then return false end
+				if right > last or (left < middle and source[left].Name <= source[right].Name) then
+					target[i] = source[left]
+					left += 1
+				else
+					target[i] = source[right]
+					right += 1
+				end
+			end
+		end
+		source, target = target, source
+		width *= 2
+	end
+	if source ~= items then table.move(source, 1, count, 1, items) end
+	return true
+end
+
 local function Runtime(index: any, input: any, seen: any, checkpoint: () -> boolean): boolean
 	local root = Root(index, input)
 	local scanned = 0
@@ -289,7 +329,6 @@ local function Runtime(index: any, input: any, seen: any, checkpoint: () -> bool
 			end
 			local key
 			while true do
-				if #index.All >= index.Limit then index.Limited = true break end
 				scanned += 1
 				if scanned % 64 == 0 and not checkpoint() then return nil end
 				local ok, nextKey, child = pcall(next, value, key)
@@ -300,7 +339,7 @@ local function Runtime(index: any, input: any, seen: any, checkpoint: () -> bool
 				local item = Visit(entry, Text(key), child, depth + 1)
 				if not item then return nil end
 			end
-			table.sort(entry.Children, function(a: any, b: any): boolean return a.Name < b.Name end)
+			if not SortChildren(entry.Children, checkpoint) then return nil end
 			DescribeTable(entry)
 			entry.Metatable = if getmetatable(value) then "Present" else "None"
 		end
@@ -315,7 +354,7 @@ local function CreateModule(apps: any): any
 	local function NewIndex(): any
 		return {
 			Roots = {}, All = {}, ById = {}, Counts = {}, Threads = {}, Functions = {},
-			Skipped = 0, Limit = MaxItems, Bytes = 0, Unavailable = 0,
+			Skipped = 0, Bytes = 0, Unavailable = 0,
 		}
 	end
 	local function AddDocument(index: any, input: any, checkpoint: () -> boolean): boolean
@@ -334,7 +373,7 @@ local function CreateModule(apps: any): any
 		local project = NewIndex()
 		for _, input in scripts do
 			if not checkpoint() then return nil end
-			if #project.All >= project.Limit or #project.Roots >= MaxScripts then project.Limited = true break end
+			if #project.Roots >= MaxScripts then project.Limited = true break end
 			local source = read(input.Object)
 			if not source then
 				project.Unavailable += 1
@@ -374,7 +413,6 @@ local function CreateModule(apps: any): any
 		if sharedInput then
 			if not Runtime(index, sharedInput, seen, checkpoint) then return nil end
 			index.SharedLimited, index.Limited = index.Limited, nil
-			index.Limit += #index.All
 			if #index.All == 0 then
 				table.remove(index.Roots)
 				index.ById[sharedInput.Id] = nil
@@ -382,12 +420,10 @@ local function CreateModule(apps: any): any
 		end
 		for _, input in documents do
 			if not checkpoint() then return nil end
-			if #index.All >= index.Limit then index.Limited = true break end
 			if not AddDocument(index, input, checkpoint) then return nil end
 		end
 		for _, input in inputs do
 			if not checkpoint() then return nil end
-			if #index.All >= index.Limit then index.Limited = true break end
 			if not Runtime(index, input, seen, checkpoint) then return nil end
 		end
 		for i, item in index.All do
@@ -403,7 +439,6 @@ local function CreateModule(apps: any): any
 			item.Search = table.concat(values, "\n"):lower()
 		end
 		if gameData then
-			index.GameLimited = gameData.Limited
 			for _, root in gameData.Roots do
 				index.ById[root.Id] = root
 				table.insert(index.Roots, root)
