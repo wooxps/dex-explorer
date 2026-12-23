@@ -1,0 +1,251 @@
+--!strict
+
+local Main, Lib, Settings, Create
+
+------------------------------ Initialization ------------------------------
+
+local function InitDeps(deps: any): ()
+	Main, Lib, Settings, Create = deps.Main, deps.Lib, deps.Settings, deps.createSimple
+end
+
+------------------------------ Module ------------------------------
+
+local function CreateModule(): any
+	local palette = Lib.Palette
+	local colors = {
+		Function = Color3.fromRGB(198, 142, 255), Table = Color3.fromRGB(92, 215, 243),
+		Thread = Color3.fromRGB(201, 139, 254), Number = Color3.fromRGB(255, 211, 93),
+		String = Color3.fromRGB(136, 219, 88), Boolean = Color3.fromRGB(136, 219, 88),
+		Running = Color3.fromRGB(80, 196, 94), Suspended = Color3.fromRGB(251, 194, 62), Dead = palette.Text,
+	}
+	local glyphs = { Function = "ƒ", Table = "▦", Thread = "≡", Number = "#", String = "ABC", Boolean = "✓" }
+	local height = 21
+
+	local function Node(class: string, parent: any, name: string, color: Color3?): any
+		local object = Create(class, {
+			Parent = parent, Name = name, BackgroundColor3 = color or palette.Surface,
+			BackgroundTransparency = if color then 0 else 1, BorderSizePixel = 0,
+			Size = UDim2.fromScale(1, 1),
+		})
+		if class == "TextButton" or class == "TextLabel" or class == "TextBox" then
+			Lib.StudioText(object)
+			object.Text = ""
+			object.TextSize = 13
+			object.TextXAlignment = Enum.TextXAlignment.Left
+			object.TextTruncate = Enum.TextTruncate.AtEnd
+			if class == "TextButton" then object.AutoButtonColor = false end
+		end
+		return object
+	end
+
+	local function Bounds(gui: any, x: number, y: number, width: number, h: number): ()
+		gui.Position = UDim2.fromOffset(x, y)
+		gui.Size = UDim2.fromOffset(math.max(0, width), math.max(0, h))
+	end
+
+	local function Icon(parent: any): any
+		local label = Node("TextLabel", parent, "TypeIcon")
+		label.TextXAlignment = Enum.TextXAlignment.Center
+		local image = Node("ImageLabel", label, "Image")
+		image.ScaleType = Enum.ScaleType.Fit
+		local previous
+		return function(kind: string?, x: number, y: number): ()
+			Bounds(label, x, y, 16, 16)
+			label.Visible = kind ~= nil
+			if not kind or previous == kind then return end
+			previous = kind
+			local asset
+			if kind == "Script" or kind == "ModuleScript" or kind == "LocalScript" then
+				asset = Main.GetStudioIcon("class/" .. kind)
+			elseif kind == "Search" then
+				asset = Main.GetStudioIcon("bridge/search")
+			elseif kind == "Function" then
+				asset = Main.GetStudioIcon("native/editor/completion/function")
+			end
+			image.Visible = asset ~= nil
+			if asset then Main.SetIcon(image, asset) end
+			label.Text = if asset then "" else glyphs[kind] or "◇"
+			label.TextSize = if kind == "String" then 9 else 16
+			label.TextColor3 = colors[kind] or palette.Text
+		end
+	end
+
+	local function New(parent: any, name: string, events: any): any
+		local pane = Node("Frame", parent, name, palette.Surface)
+		pane.ClipsDescendants = true
+		local header = Node("Frame", pane, "Header", palette.Field)
+		header.Size = UDim2.new(1, 0, 0, 23)
+		local headerIcon = Icon(header)
+		local titles, rules = {}, {}
+		for i = 1, 3 do
+			titles[i] = Node("TextLabel", header, "Column" .. i)
+			rules[i] = Node("Frame", header, "Rule", palette.Hover)
+		end
+		local list = Node("ScrollingFrame", pane, "Rows")
+		list.Position = UDim2.fromOffset(0, 23)
+		list.Size = UDim2.new(1, 0, 1, -23)
+		list.CanvasSize = UDim2.fromOffset(0, 0)
+		list.CanvasPosition = Vector2.new(0, 0)
+		list.ScrollBarThickness = 5
+		list.ScrollBarImageColor3 = Settings.Theme.PlaceholderText
+		list.ScrollingDirection = Enum.ScrollingDirection.Y
+		local empty = Node("TextLabel", pane, "Empty")
+		empty.Position = UDim2.fromOffset(12, 26)
+		empty.Size = UDim2.new(1, -24, 1, -30)
+		empty.TextXAlignment = Enum.TextXAlignment.Center
+		empty.TextTruncate = Enum.TextTruncate.None
+		empty.TextWrapped = true
+		empty.TextColor3 = palette.Text
+		local grid: any = { Pane = pane, List = list, Header = header, Items = {}, Columns = {}, Slots = {} }
+		local selected, previousStart, previousWidth, previousHeight
+		local clickItem, clickTime = nil, 0
+
+		local function Paint(slot: any): ()
+			local row = slot.Item
+			local active = row and selected ~= nil and row.Key == selected
+			local band = row and (row.Section or row.Current)
+			local fill = if active then Settings.Theme.ListSelection elseif slot.Hover then palette.Hover
+				elseif band then palette.Header else palette.Surface
+			slot.Button.BackgroundColor3 = fill
+			for i, cell in slot.Cells do
+				cell.TextColor3 = if active then Settings.Theme.SelectedText or Color3.new(1, 1, 1)
+					elseif i == 1 or band then palette.MenuText else palette.Text
+			end
+		end
+		local function Slot(): any
+			local button = Node("TextButton", list, "Row", palette.Surface)
+			button.ClipsDescendants = true
+			local slot: any = { Button = button, Cells = {}, Icon = Icon(button) }
+			local arrow = Node("TextButton", button, "Expand")
+			arrow.TextXAlignment = Enum.TextXAlignment.Center
+			slot.Arrow = arrow
+			slot.Dot = Node("Frame", button, "State", palette.Text)
+			slot.Checkbox = Node("ImageLabel", button, "Checkbox")
+			slot.Checkbox.ScaleType = Enum.ScaleType.Fit
+			Lib.StudioCorner(slot.Dot, 5)
+			slot.Rule = Node("Frame", button, "Rule", palette.Outline)
+			slot.Line = Node("Frame", button, "Line", palette.Header)
+			slot.Guide = Node("Frame", button, "Indent", palette.Outline)
+			for i = 1, 3 do
+				slot.Cells[i] = Node("TextLabel", button, "Cell" .. i)
+			end
+			button.MouseEnter:Connect(function() slot.Hover = true Paint(slot) end)
+			button.MouseLeave:Connect(function() slot.Hover = false Paint(slot) end)
+			arrow.Activated:Connect(function()
+				if slot.Item then events.Toggle(slot.Item) end
+			end)
+			button.Activated:Connect(function()
+				local item = slot.Item
+				if not item then return end
+				if item.Section then events.Toggle(item) return end
+				local now = os.clock()
+				local double = clickItem == item and now - clickTime < 0.4
+				clickItem, clickTime = if double then nil else item, now
+				events.Select(item, double, name)
+			end)
+			button.MouseButton2Click:Connect(function()
+				if slot.Item then events.Context(slot.Item, name) end
+			end)
+			return slot
+		end
+		local function Render(force: boolean?): ()
+			local width = math.floor(pane.AbsoluteSize.X) - 5
+			local h = list.AbsoluteSize.Y
+			local start = math.max(1, math.floor(list.CanvasPosition.Y / height) + 1)
+			if not force and start == previousStart and width == previousWidth and h == previousHeight then return end
+			previousStart, previousWidth, previousHeight = start, width, h
+			local columns = grid.Columns
+			local x = { 0, 0, 0, width }
+			for i = 1, 3 do
+				local col = columns[i]
+				titles[i].Visible = col ~= nil
+				rules[i].Visible = col ~= nil and i > 1
+				if col then
+					x[i] = math.floor(col[2] * width)
+					x[i+1] = if columns[i+1] then math.floor(columns[i+1][2] * width) else width
+					local pad = if i == 1 and grid.HeaderIcon then 28 else 8
+					Bounds(titles[i], x[i] + pad, 0, (if grid.HeaderIcon then width - 26 else x[i+1]) - x[i] - pad - 4, 23)
+					rules[i].Visible = i > 1 and not grid.HeaderIcon
+					Bounds(rules[i], x[i], 0, 1, 23)
+					titles[i].Text = col[1]
+				end
+			end
+			headerIcon(grid.HeaderIcon, 6, 3)
+			local count = math.min(math.ceil(h / height) + 1, #grid.Items - start + 1)
+			for i = 1, math.max(count, #grid.Slots) do
+				local index = start + i - 1
+				local item = if i <= count then grid.Items[index] else nil
+				local slot = grid.Slots[i] or Slot()
+				grid.Slots[i], slot.Item = slot, item
+				slot.Button.Visible = item ~= nil
+				if not item then slot.Hover = false continue end
+				Bounds(slot.Button, 0, (index - 1) * height, width, height)
+				local inset = math.min((item.Depth or 0) * 16, math.max(0, x[2] - 100))
+				slot.Guide.Visible = inset > 0
+				Bounds(slot.Guide, inset - 5, 0, 1, height)
+				slot.Arrow.Visible = item.Expanded ~= nil
+				if item.Expanded ~= nil then
+					Bounds(slot.Arrow, inset + 2, 0, 17, height)
+					local icon = Lib.StudioChevron(slot.Arrow, item.Expanded, false, item.Section)
+					slot.Arrow.Text = if icon then "" elseif item.Expanded then "▾" else "▸"
+				end
+				local pad = inset + (if item.Expanded ~= nil or item.Tree then 20 elseif item.Field then 22 else 7)
+				slot.Icon(item.Icon, pad, 2)
+				if item.Icon then pad += 20 end
+				local checkbox
+				if item.Checked ~= nil then
+					checkbox = Main.GetStudioIcon(if item.Checked then "prop/checkbox_on" else "prop/checkbox_off")
+				end
+				slot.Checkbox.Visible = checkbox ~= nil
+				if checkbox then
+					Main.SetIcon(slot.Checkbox, checkbox)
+					Bounds(slot.Checkbox, (if item.Field then x[2] else 0) + 6, 2, 16, 16)
+				end
+				slot.Dot.Visible = item.State ~= nil
+				if item.State then
+					slot.Dot.BackgroundColor3 = colors[item.State] or palette.Text
+					Bounds(slot.Dot, x[3] + 7, 7, 7, 7)
+				end
+				slot.Rule.Visible = item.Field == true
+				slot.Line.Visible = item.Field == true or item.Section == true
+				Bounds(slot.Rule, x[2], 0, 1, height)
+				Bounds(slot.Line, 0, height - 1, width, 1)
+				for j, cell in slot.Cells do
+					local text = item[j]
+					cell.Visible = text ~= nil and not (checkbox and j == (if item.Field then 2 else 1))
+					if text == nil then continue end
+					local left = x[j] + (if j == 1 then pad elseif j == 3 and item.State then 20 else 8)
+					Bounds(cell, left, 0, (if item.Section then width else x[j+1]) - left - 4, height)
+					cell.Font = if item.Code then Enum.Font.Code else Lib.StudioFont
+					cell.RichText = item.Code and j == 2 and item.Rich == true or false
+					cell.Text = text
+				end
+				Paint(slot)
+			end
+		end
+		function grid.Set(columns: any, items: any, message: string, key: any?, icon: string?): ()
+			clickItem = nil
+			grid.Columns, grid.Items, grid.HeaderIcon, selected = columns, items, icon, key
+			empty.Visible, empty.Text = #items == 0, message
+			list.CanvasSize = UDim2.fromOffset(0, #items * height)
+			local limit = math.max(0, #items * height - list.AbsoluteSize.Y)
+			if list.CanvasPosition.Y > limit then list.CanvasPosition = Vector2.new(0, limit) end
+			Render(true)
+		end
+		function grid.Select(key: any): ()
+			selected = key
+			for _, slot in grid.Slots do Paint(slot) end
+		end
+		function grid.Scroll(y: number): ()
+			list.CanvasPosition = Vector2.new(0, y)
+			Render(true)
+		end
+		list:GetPropertyChangedSignal("CanvasPosition"):Connect(function() Render(false) end)
+		list:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() Render(false) end)
+		return grid
+	end
+
+	return table.freeze({ New = New, Node = Node, Bounds = Bounds, Icon = Icon })
+end
+
+return table.freeze({ InitDeps = InitDeps, Main = CreateModule })

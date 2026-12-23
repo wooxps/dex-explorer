@@ -57,6 +57,7 @@ for source in sorted(root.rglob('*.lua')):
     subprocess.run([args.compiler, str(source)], stdout=subprocess.DEVNULL, check=True)
 print('PASS: all source files and out.lua compile', flush=True)
 subprocess.run([args.luau, str(root / 'tests/search.spec.lua')], check=True)
+subprocess.run([args.luau, str(root / 'tests/inspector_data.spec.luau')], check=True)
 subprocess.run([args.luau,str(root/'tests/performance_infrastructure.spec.luau')],check=True)
 subprocess.run([args.luau,str(root/'tests/projection.spec.luau')],check=True)
 subprocess.run([args.luau,str(root/'tests/search_engine.spec.luau')],check=True)
@@ -372,6 +373,9 @@ parts += [f'local editorControl=(function()\n{source}\nend)()\neditorControl.Ini
           (root / 'tests/editor.spec.luau').read_text(), (root/'tests/editor_find_widget.spec.luau').read_text(encoding='utf-8'), (root / 'tests/editor_reconstruction.spec.luau').read_text(), (root / 'tests/editor_reference.spec.luau').read_text(), (root / 'tests/editor_menu_tabs.spec.luau').read_text(), (root / 'tests/editor_undo_integration.spec.luau').read_text(encoding='utf-8'), (root/'tests/editor_native_operations.spec.luau').read_text(encoding='utf-8'), (root/'tests/editor_selection_lines.spec.luau').read_text(encoding='utf-8')]
 parts += [(root / 'tests/editor_reference_results.spec.luau').read_text(encoding='utf-8')]
 parts += [(root / 'tests/editor_global_search_integration.spec.luau').read_text(encoding='utf-8')]
+for name in ['InspectorGrid', 'InspectorView', 'InspectorRows', 'InspectorData', 'DataInspector']:
+    parts.append('do local control=(function()\n'+ui_source(name)+'\nend)() if control.InitDeps then control.InitDeps(deps) end Apps.'+name+'=control.Main(Apps) end\n')
+parts += [(root / 'tests/inspector_ui.spec.luau').read_text(encoding='utf-8')]
 
 def luau_fixture(value):
     if isinstance(value, dict):
@@ -481,17 +485,17 @@ local menu=Main.MainGui.OpenButton.MainFrame
 assert(Main.AppsContainerGrid.CellSize==UDim2.fromOffset(44,42) and Main.AppsContainerGrid.FillDirectionMaxCells==5,"five-column tool grid")
 Main.SetMainGuiOpen(true)
 assert(menu.Visible and menu.Size.X.Offset==268,"menu opens at the compact desktop width")
-assert(Main.AppsContainerGrid.AbsoluteContentSize.Y==142,"fifteen tools fit in three desktop rows")
+assert(Main.AppsContainerGrid.AbsoluteContentSize.Y==192,"sixteen tools fit in four desktop rows")
 local screen=Main.MainGui
 screen.ViewportSize=Vector2.new(224,320)
 screen:GetPropertyChangedSignal("AbsoluteSize"):Fire()
 Main.AppsContainerGrid:GetPropertyChangedSignal("AbsoluteContentSize"):Fire()
 assert(menu.Size.X.Offset==208 and menu.Size.Y.Offset<=264,"narrow and short viewports keep the launcher in view")
-assert(Main.AppsContainerGrid.AbsoluteContentSize.Y==242 and Main.AppsFrame.CanvasSize.Y.Offset>Main.AppsFrame.AbsoluteSize.Y,"tool rows wrap and remain scrollable")
+assert(Main.AppsContainerGrid.AbsoluteContentSize.Y==292 and Main.AppsFrame.CanvasSize.Y.Offset>Main.AppsFrame.AbsoluteSize.Y,"tool rows wrap and remain scrollable")
 screen.ViewportSize=nil
 screen:GetPropertyChangedSignal("AbsoluteSize"):Fire()
 Main.AppsContainerGrid:GetPropertyChangedSignal("AbsoluteContentSize"):Fire()
-assert(menu.Size.X.Offset==268 and Main.AppsContainerGrid.AbsoluteContentSize.Y==142,"wider viewports restore the shorter grid")
+assert(menu.Size.X.Offset==268 and Main.AppsContainerGrid.AbsoluteContentSize.Y==192,"wider viewports restore the shorter grid")
 assert(Main.MainGui.OpenButton.Text=="" and not Main.MainGui.OpenButton:FindFirstChild("Caption") and not Main.MainGui.OpenButton:FindFirstChild("Chevron"),"compact launcher has no caption or arrow")
 assert(Main.MainGui.OpenButton.Size==UDim2.fromOffset(32,32) and Main.MainGui.OpenButton.DexIcon.Image=="mockasset://branding/dex/toolbar-white-v1","square launcher uses its monochrome toolbar mark")
 service.UserInputService.InputBegan:Fire({KeyCode=Enum.KeyCode.Escape,UserInputType=Enum.UserInputType.Keyboard})
@@ -623,7 +627,7 @@ do
   local button=Main.AppsContainer[name].Main
   assert(button.Icon.Image:match("^legacy://") or #button.Text>0,"missing fallback for "..name)
  end
- assert(toolCount==15, "all built-in tools must remain available without image APIs")
+ assert(toolCount==16, "all built-in tools must remain available without image APIs")
  Main.GetStudioAsset,Main.LargeIcons,Main.MiscIcons=native,large,misc
 end
 instMT.__index=originalIndex

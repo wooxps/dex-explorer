@@ -7,6 +7,7 @@ Hover over an icon in the main menu to see the tool's name. Open a tool from the
 - [Explorer and Properties](#explorer-and-properties)
 - [Script Editor](#script-editor)
 - [Find in Place](#find-in-place)
+- [Data Inspector](#data-inspector)
 - [Assets and 3D previews](#assets-and-3d-previews)
 - [Save Instance](#save-instance)
 - [Input Macros](#input-macros)
@@ -59,6 +60,22 @@ Use the editor's find and replace controls to search the current document. Use *
 Open **Find in Place** from the main menu and enter the text to search for. Click a result to open the script at that line. Replacement edits the source in editor tabs.
 
 Searches can only include source available to your client and executor. They skip CoreScripts.
+
+## Data Inspector
+
+Open **Data Inspector** from the launcher or type `/open Data Inspector` in Terminal. To start with one script, choose **Inspect Script Data** from the Explorer context menu or the Script Editor's **…** menu.
+
+**Search** includes open editor documents, including unsaved changes. Use **Filters** to choose a source or data type. Tab accepts the suggested name. Press Enter to remember a search. Use **Refresh** after editing a script or changing a table.
+
+Select a result to see its details. Double-click to open a tab. In a narrow dock, **Details** and **List** switch panes. Right-click an entry for copy and reference actions. Double-click a source reference to jump to its line in Script Editor.
+
+Functions show a source preview, references, constants, captured locals and the globals they use. The source view reports declarations and initial values. A script can change those values when it runs. References follow bindings and recognizable table fields within the document. Dynamic calls and computed keys can be missing.
+
+To find functions that share particular constants, choose **Create Signature** from a function's menu. Select the constants and click **Save Signature**. Use the history button in **Search** to run or remove a saved signature. Dex stores the chosen text in settings when file saving is available.
+
+**Threads** shows runs started from Script Editor while the inspector is open, plus threads in returned values and [registered plugin data](PLUGINS.md#data-inspector). Select a thread to see its state and any available stack frames. The inspector keeps the most recent 12 runs and their first return values in memory until the panel closes or deactivates. Opening the panel does not execute scripts.
+
+Very large documents and deeply nested data can reach the inspection limits. If the status bar reports a limit, close unrelated documents or register a smaller table.
 
 ## Assets and 3D previews
 

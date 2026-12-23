@@ -41,6 +41,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/wooxps/dex-explorer/m
 - [Explorer and Properties](docs/USAGE.md#explorer-and-properties) with searches by class or property, editing several objects at once, and actions such as highlighting objects or viewing players.
 - [Script Editor](docs/USAGE.md#script-editor) with Luau autocomplete, types and docs on hover, formatting, and navigation to definitions.
 - [Find in Place](docs/USAGE.md#find-in-place) to search scripts and open a result at its line.
+- [Data Inspector](docs/USAGE.md#data-inspector) to browse functions, tables, references and threads.
 - [Asset Manager and 3D Viewer](docs/USAGE.md#assets-and-3d-previews) to preview assets, download them, and see where they're used.
 - [Save Instance](docs/USAGE.md#save-instance) with UniversalSynSaveInstance by default and an option to use the executor's version.
 - [Input Macros](docs/USAGE.md#input-macros) to record and replay keyboard and mouse input, with speed, timing, and loop controls.

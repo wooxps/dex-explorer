@@ -2805,6 +2805,7 @@ local function CreateModule(): any
 		if presentClasses["LuaSourceContainer"] then
 			local first = sList[1] and sList[1].Obj
 			local generated = first and Apps.ModuleReconstruction and Apps.ModuleReconstruction.GetSource(first)
+			context:AddRegistered("INSPECT_DATA", not first or not first:IsA("LuaSourceContainer"))
 			context:AddRegistered(
 				"DUMP_FUNCTIONS",
 				not presentClasses.isViableDecompileScript or env.getupvalues == nil or env.getconstants == nil
@@ -3700,6 +3701,13 @@ local function CreateModule(): any
 			end,
 		})
 
+		context:Register("INSPECT_DATA", {
+			Name = "Inspect Script Data",
+			OnClick = function(): ()
+				local object = selection.List[1] and selection.List[1].Obj
+				if object and object:IsA("LuaSourceContainer") then Apps.DataInspector.InspectScript(object) end
+			end,
+		})
 		context:Register("DUMP_FUNCTIONS", {
 			Name = "Dump Functions",
 			IconMap = Explorer.MiscIcons,

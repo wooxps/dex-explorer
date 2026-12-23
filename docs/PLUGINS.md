@@ -108,6 +108,7 @@ Use `local plugin = ...` to get the plugin API.
 | `plugin:RegisterAction(definition, callback)` | Adds a menu action or shortcut. Returns a function that removes it. |
 | `plugin:RegisterSearchFilter(definition, match)` | Adds a `name:value` filter to Explorer. Returns a function that removes it. |
 | `plugin:RegisterCommand(definition, callback)` | Adds a slash command to Terminal, autocomplete and `/help`. Returns a function that removes it. |
+| `plugin:RegisterInspectorData(name, value)` | Makes a named value available in Data Inspector. Returns a function that removes it. |
 | `plugin:CreateWindow(title, width, height)` | Returns a Dex window and its content frame. Call `window:Show()` to open it. Dex closes and cleans up the window when the plugin stops. |
 | `plugin:Track(resource)` | Destroy an instance, disconnect a connection, or run a cleanup function when the plugin stops. Returns the resource. The entry script can also return a cleanup function. |
 | `plugin:GetSetting(key, fallback)` | Read a saved setting, or return the fallback. |
@@ -154,6 +155,21 @@ In Terminal, try `/count-children Part` or `/help count-children`. Set `Argument
 Use a lowercase letter followed by lowercase letters, digits, underscores or hyphens, up to 32 characters total. Leave the slash and colon out of `Name`. Commands and filters have separate names. Each must be unique within its own list, including built-ins. A plugin can register up to 40 commands and filters combined.
 
 Registrations become visible after the entry script succeeds. Call `removeZone()` or `removeCount()` to withdraw one early. Dex removes both automatically on disable, reload or uninstall.
+
+## Data Inspector
+
+Register the values you want to inspect while your plugin runs. For example, this exposes a table and a suspended coroutine.
+
+```luau
+local plugin = ...
+local state = {
+    Items = { Sword = 1, Potion = 3 },
+    Worker = coroutine.create(function() end),
+}
+local remove = plugin:RegisterInspectorData("Inventory", state)
+```
+
+Open **Data Inspector** to explore the table or select **Threads** to find `Worker`. Use **Refresh** to see changes. Dex reads table entries without calling their iteration or indexing methods. Repeated references share one entry, including circular links. Register only the data you want visible. Dex keeps the value in memory until you call `remove()` or the plugin stops.
 
 ## Properties panel rows
 

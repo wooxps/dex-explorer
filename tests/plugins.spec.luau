@@ -332,6 +332,7 @@ local function verifyPluginExtensions()
 	local source = [[local plugin = ...
 local commands = plugin.Apps.TerminalCommands.new(function() end, function() end)
 local search = plugin.Apps.SearchQuery
+plugin:RegisterInspectorData("InspectorFixture", { Points = 12 })
 local removeCommand = plugin:RegisterCommand({
 	Name = "test-echo", Description = "Echo text", Arguments = "<message>",
 }, function(text) return text end)
@@ -397,7 +398,19 @@ plugin:RegisterCommand({Name = "test-echo"}, function() end)]])
 	assert(not runtime.Reload("test.conflict"))
 	assert(not query.Compile("temporary:test") and #commands.Suggest("/temporary") == 0)
 	assert(runtime.Remove("test.conflict") and commands.Run("/test-echo OK") == "OK")
+	Apps.DataInspector.Open()
+	local inspector = Apps.DataInspector.Window.GuiElems.Content
+	local function findFixture()
+		local search = inspector.Tools.SearchField.Search
+		search.Text = "InspectorFixture"
+		search:GetPropertyChangedSignal("Text"):Fire()
+		flushTasks()
+		return not inspector.InspectorBody.Results.Empty.Visible
+	end
+	assert(findFixture(), "registered plugin data appears in the inspector")
 	assert(runtime.SetEnabled(id, false) and #commands.Suggest("/test-echo") == 0)
+	assert(not findFixture(), "disabling the plugin withdraws its inspector data")
+	Apps.DataInspector.Hide()
 	assert(not query.Compile("exact_name:Ball") and runtime.SetEnabled(id, true) and runtime.Reload(id))
 	assert(runtime.Remove(id) and #query.FilterNames("") == 0 and not pcall(commands.Run, "/test-echo"))
 	part:Destroy()

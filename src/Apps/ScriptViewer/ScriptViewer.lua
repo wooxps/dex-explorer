@@ -1189,6 +1189,7 @@ local function CreateModule(): any
 					message("Compile error: " .. tostring(ok and err or fn), true)
 					return
 				end
+				local finish = ScriptViewer.InspectorRun and ScriptViewer.InspectorRun(document, coroutine.running())
 				local success, result = pcall(function()
 					if bindOwner then
 						if checkedCompiler ~= compile then
@@ -1206,6 +1207,9 @@ local function CreateModule(): any
 					end
 					return fn()
 				end)
+				if finish then
+					if success then finish(result) else finish(nil) end
+				end
 				message(success and "Execution completed" or "Runtime error: " .. tostring(result), not success)
 			end)
 		end, env.loadstring ~= nil)
@@ -1219,21 +1223,24 @@ local function CreateModule(): any
 			codeFrame:SetCopyableSelection()
 			boundary()
 		end)
+		function ScriptViewer.GoToLine(n: number): ()
+			local row = math.clamp(math.floor(n), 1, #codeFrame.Lines) - 1
+			codeFrame.AdditionalSelections = {}
+			codeFrame.SelectionRange = { { 0, row }, { 0, row } }
+			codeFrame:MoveCursor(0, row)
+			codeFrame.ScrollV:ScrollTo(
+				math.max(0, (codeFrame:SourceToDisplay(codeFrame.CursorY, codeFrame.CursorX) or codeFrame.CursorY) - 2)
+			)
+			codeFrame:SetCopyableSelection()
+			codeFrame:Refresh()
+			codeFrame.GuiElems.EditBox:CaptureFocus()
+		end
 		local gotoBox = box(toolbar, "GoToLine", "Line…", 416, 4, UDim2.fromOffset(64, 24))
 		gotoBox.FocusLost:Connect(function(enter)
 			if enter then
 				local n = tonumber(gotoBox.Text)
 				if n then
-					local row = math.clamp(math.floor(n), 1, #codeFrame.Lines) - 1
-					codeFrame.AdditionalSelections = {}
-					codeFrame.SelectionRange = { { 0, row }, { 0, row } }
-					codeFrame:MoveCursor(0, row)
-					codeFrame.ScrollV:ScrollTo(
-						math.max(0, (codeFrame:SourceToDisplay(codeFrame.CursorY, codeFrame.CursorX) or codeFrame.CursorY) - 2)
-					)
-					codeFrame:SetCopyableSelection()
-					codeFrame:Refresh()
-					codeFrame.GuiElems.EditBox:CaptureFocus()
+					ScriptViewer.GoToLine(n)
 				else
 					message("Enter a line number", true)
 				end
@@ -1410,6 +1417,13 @@ local function CreateModule(): any
 				end,
 			})
 			menu:Add({ Text = "Quick Open", Shortcut = "Ctrl+P", OnClick = ScriptViewer.OpenScriptPicker })
+			menu:Add({
+				Text = "Inspect Script Data",
+				Disabled = not ScriptViewer.ActiveDocument,
+				OnClick = function(): ()
+					if ScriptViewer.ActiveDocument then Apps.DataInspector.InspectDocument(ScriptViewer.ActiveDocument) end
+				end,
+			})
 			local preferences = ScriptViewer.EditorPreferences
 			local options, widths = {}, {}
 			for width = 1, 8 do

@@ -205,6 +205,11 @@ Main = (function()
 		"ReferenceFinder",
 		"ActivitySession",
 		"ActivityViewer",
+		"InspectorGrid",
+		"InspectorView",
+		"InspectorRows",
+		"InspectorData",
+		"DataInspector",
 		"EditorHitTest",
 		"EditorTabs",
 		"EditorKeyboardLayout",
@@ -601,6 +606,8 @@ Main = (function()
 				or v == "PluginManager"
 				or v == "PluginOutput"
 				or v == "ActivityViewer"
+				or v:sub(1, 9) == "Inspector"
+				or v == "DataInspector"
 				or v == "ReferenceFinder"
 			local s, e = true, nil
 			if optional then

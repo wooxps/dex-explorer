@@ -591,7 +591,7 @@ named("History").Activated:Fire()
 completeTab("/open Script Editor", "    ", true)
 assert(#rows() == before and not popup.Visible, "Tab recalls history without running it")
 do
-	local available = { "3D Viewer", "Asset Manager", "Dex MCP", "Explorer", "Find in Place", "Input Macros",
+	local available = { "3D Viewer", "Asset Manager", "Data Inspector", "Dex MCP", "Explorer", "Find in Place", "Input Macros",
 		"Properties", "Reconstructor", "Save Instance", "Script Editor", "Terminal" }
 	local api = apps.TerminalCommands.new(function() end, function() end)
 	local suggestions = api.Suggest("/open ")
@@ -600,7 +600,7 @@ do
 		assert(suggestions[i].Insert == "/open " .. title)
 	end
 	assert(not pcall(api.Run, "/open Spy") and not pcall(api.Run, "/open Transform Tools"))
-	for _, name in { "AssetManager", "AIBridge", "Reconstructor", "InputMacros" } do
+	for _, name in { "AssetManager", "AIBridge", "DataInspector", "Reconstructor", "InputMacros" } do
 		local app = {}
 		function app.Open()
 			app.Window = app.Window or newPanel()
@@ -617,6 +617,7 @@ do
 		assert(api.Run("/open " .. string.lower(title)) == "Opened " .. title)
 	end
 	assert(apps.ScriptViewer.FindInPlaceWindow.Focused and apps.InputMacros.Window.Focused)
+	assert(apps.DataInspector.Window.Focused)
 	assert(apps.AssetManager.Window.Focused and apps.AIBridge.Window.Focused and apps.Reconstructor.Window.Focused)
 	local opens = 0
 	local extra = newPanel()

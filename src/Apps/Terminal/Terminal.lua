@@ -672,6 +672,7 @@ local function CreateModule()
 		local logService = game:GetService("LogService")
 		local inputService = game:GetService("UserInputService")
 		local highlighter = createHighlighter()
+		terminal.HighlightSource = highlighter.run
 		local entries = {}
 		local rows = {}
 		local firstId, lastId, paintedId = 1, 0, 0

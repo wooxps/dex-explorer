@@ -608,6 +608,17 @@ local function CreateModule()
 			window:Resize(width or 520, height or 340)
 			return window, window.GuiElems.Content
 		end
+		function plugin:RegisterInspectorData(name: string, value: any): () -> ()
+			assert(current(), "This plugin is no longer running.")
+			local title = assert(label(name, 100), "Provide a label for the inspector.")
+			local remove = Apps.DataInspector.Register(title, value)
+			self:Track(remove)
+			return function(): ()
+				local position = table.find(session.Cleanup, remove)
+				if position then table.remove(session.Cleanup, position) end
+				remove()
+			end
+		end
 		function plugin:RegisterPropertyRow(definition, read)
 			assert(current(), "This plugin is no longer running.")
 			assert(type(definition) == "table" and validId(definition.ID), "A property row needs a lowercase ID.")

@@ -345,6 +345,16 @@ local function CreateModule(): any
 			CloseWindow = function(): () ScriptViewer.CloseFindAll() end,
 		})
 		Main.CreateApp({
+			Name = "Data Inspector",
+			Description = "Inspect script data, references and threads",
+			Icon = Main.GetStudioIcon("bridge/commands"),
+			OpenWindow = function(): any
+				Apps.DataInspector.Open()
+				return Apps.DataInspector.Window
+			end,
+			CloseWindow = function(): () Apps.DataInspector.Hide() end,
+		})
+		Main.CreateApp({
 			Name = "Asset Manager",
 			Description = "Browse and preview assets used by game objects",
 			Icon = Main.GetStudioIcon("native/asset-manager/icon"),

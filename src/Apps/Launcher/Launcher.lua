@@ -33,6 +33,7 @@ local function CreateModule(): any
 		["Save Instance"] = { Order = 13, Label = "Save" },
 		["Dex MCP"] = { Order = 14, Label = "MCP" },
 		["Input Macros"] = { Order = 15, Label = "Input" },
+		["Data Inspector"] = { Order = 16, Label = "Data" },
 	})
 
 	Launcher.CreateApp = function(data: any): any

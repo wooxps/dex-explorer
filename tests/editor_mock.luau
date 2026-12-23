@@ -12,6 +12,9 @@ Lib.Window.new = function()
 		self.SizeY = y
 		self.GuiElems.Main.Size = UDim2.fromOffset(x, y)
 	end
+	function w:SetResizeHandleStyle(style)
+		self.ResizeHandleStyle = style
+	end
 	function w:Show()
 		local first = self.Closed
 		self.Closed = false

@@ -1,0 +1,586 @@
+--!strict
+
+local Main, Apps, Lib, Settings, env
+
+local function InitDeps(deps: any): ()
+	Main, Apps, Lib, Settings, env = deps.Main, deps.Apps, deps.Lib, deps.Settings, deps.env
+end
+
+------------------------------ Helpers ------------------------------
+
+local function Tab(name: string, mode: string, icon: string, id: string?): any
+	return {
+		Name = name, Mode = mode, Icon = icon, Id = id, Fixed = not id,
+		Query = "", Filter = "All", Collapsed = {}, Expanded = {}, Sections = {}, Checked = {},
+	}
+end
+
+local function Count(n: number, word: string, plural: string?): string
+	return tostring(n) .. " " .. (if n == 1 then word else plural or word .. "s")
+end
+
+------------------------------ Module ------------------------------
+
+local function CreateModule(): any
+	local app: any = {}
+	local events: any = {}
+	local search = Tab("Search", "Search", "Search")
+	local threads = Tab("Threads", "Threads", "Thread")
+	local tabs = { search, threads }
+	local past, future, history = {}, {}, {}
+	local active, view, menu, index = search, nil, nil, nil
+	local open, revision, inputRevision = false, 0, 0
+	local identities, nextId = setmetatable({}, { __mode = "k" }), 0
+	local registrations, runs = {}, {}
+	local requested, chosenScript
+	local rows = Apps.InspectorRows
+	local Refresh, Render, Activate
+
+	local function Identity(key: any): string
+		if not identities[key] then
+			nextId += 1
+			identities[key] = tostring(nextId)
+		end
+		return identities[key]
+	end
+	local function Message(text: string): ()
+		if view then view.Status.Text = text end
+	end
+	local function Selected(): any
+		return index and (index.ById[active.Selected] or index.ById[active.Id])
+	end
+	local function OpenSource(item: any, line: number?): ()
+		if not item or not item.Root.Source then return end
+		local root = item.Root
+		local viewer = Apps.ScriptViewer
+		local doc = viewer.OpenDocument(if root.Document then root.Document.id else root.Object,
+			root.Name, root.Source, root.Object)
+		if not doc then return end
+		if viewer.CodeFrame:GetText() ~= root.Source then
+			Message("The document changed. Refresh to update line numbers.")
+			return
+		end
+		viewer.GoToLine(line or item.Line or 1)
+	end
+	local function Details(item: any): ()
+		view.Right.Set({ { if item then item.Name else "Details", 0 }, { "", 0.46 } },
+			rows.Details(item, active), "Select a result to view details.", nil, if item then item.Kind else nil)
+	end
+	local function SearchResults(): ()
+		local output, count, groupCount = rows.Search(index, active)
+		local isThread = active == threads
+		local columns = if isThread then { { "Name", 0 }, { "Source", 0.4 }, { "State", 0.72 } }
+			else { { "Name", 0 }, { "Type", 0.62 } }
+		local item, completion
+		local prefix = active.Query:lower()
+		for _, row in output do
+			if row.Key == active.Selected then item = row.Item end
+			local name = row.Item.Name
+			if not completion and prefix ~= "" and #name > #prefix and name:sub(1, #prefix):lower() == prefix then
+				completion = name
+			end
+			if item and (completion or prefix == "") then break end
+		end
+		view.Suggest(completion)
+		local first = if not isThread and prefix ~= "" and output[2] then output[2] else output[1]
+		item = item or (first and first.Item)
+		active.Selected = item and item.Id
+		local empty = "No matches"
+		if isThread and #index.Threads == 0 then
+			empty = "Run a document in Script Editor or register a thread from a plugin."
+		elseif #index.Roots == 0 then
+			empty = "Open a script in Script Editor or choose Inspect Script Data in Explorer."
+		end
+		view.Left.Set(columns, output, empty, active.Selected)
+		Details(item)
+		if isThread then
+			Message(Count(count, "thread"))
+		elseif active.Signature then
+			Message(Count(count, "match", "matches") .. " for " .. active.SignatureName)
+		elseif active.Query == "" and active.Filter == "All" then
+			Message(Count(count, "source"))
+		else
+			Message(Count(count, "match", "matches") .. " in " .. Count(groupCount, "source"))
+		end
+	end
+	Render = function(): ()
+		if not index or not open then return end
+		local item = index.ById[active.Id]
+		local source = item and item.Root.Source ~= nil
+		local preview = active.Mode == "Inspect" and source and item.Kind ~= "Table" and item ~= item.Root
+		active.Source = source
+		local scope = index.ById[active.Scope]
+		active.ScopeName = scope and ("Search " .. scope.Name)
+		view.Tabs(tabs, active)
+		view.Tools(active, preview == true, item and item.Path or "")
+		if active.Fixed then
+			SearchResults()
+		elseif not item then
+			view.Left.Set({}, {}, "This item is no longer available.")
+			Details(nil)
+			Message("Source unavailable")
+		elseif active.Mode == "Signature" then
+			local choices = {}
+			for i, value in item.Constants or {} do
+				choices[i] = { if active.Checked[value] then "✓" else "", value, Constant = value, Key = i,
+					Checked = active.Checked[value] == true }
+			end
+			view.Left.Set({ { "Use", 0 }, { "Constant", 0.15 } }, choices, "No constants")
+			Details(item)
+			Message("Choose constants to match together, then save the signature.")
+		elseif active.Mode == "References" then
+			view.Left.Set({ { "Name", 0 }, { "Location", 0.5 } }, rows.References(item), "No references found", active.Ref)
+			Details(Selected())
+			Message(Count(#item.References, "reference"))
+		elseif preview then
+			view.Left.Set({ { "Line", 0 }, { "Source", 0.13 } }, rows.Source(item), "Source preview unavailable")
+			view.Refs.Set({ { "References (" .. #item.References .. ")", 0 }, { "Location", 0.5 } },
+				rows.References(item), "No references found", active.Ref)
+			Details(item)
+			Message(if item.Last and item.Last - item.Line >= 400 then "Showing the first 400 lines"
+				else Count(#item.References, "reference"))
+		elseif item.Kind == "Thread" then
+			local stack = {}
+			for i, frame in item.Frames or {} do
+				stack[i] = { frame.Name, frame.Location, Icon = "Function", Key = i, Frame = frame }
+			end
+			view.Left.Set({ { "Call Stack", 0 }, { "Location", 0.5 } }, stack, "No stack frames available")
+			Details(item)
+			Message(item.State)
+		else
+			local children = rows.Table(item, active)
+			if #children == 0 and item ~= item.Root and item.Kind ~= "Table" then
+				view.Left.Set({ { "Name", 0 }, { "Location", 0.5 } }, rows.References(item), "No references found")
+			else
+				view.Left.Set({ { "Key", 0 }, { "Type", 0.45 }, { "Value", 0.65 } }, children, "No entries", active.Selected)
+			end
+			Details(Selected())
+			Message(Count(#item.Children, "entry", "entries"))
+		end
+		if index.Limited then Message("Inspection limit reached. Select a smaller source.")
+		elseif index.Skipped > 0 then Message("Skipped " .. Count(index.Skipped, "large document"))
+		elseif index.Changed then Message("A table changed during inspection. Refresh to try again.") end
+	end
+	local function Push(stack: any, tab: any): ()
+		if #stack >= 64 then table.remove(stack, 1) end
+		table.insert(stack, tab)
+	end
+	Activate = function(tab: any, navigating: boolean?): ()
+		if not tab or not table.find(tabs, tab) then return end
+		if tab ~= active then
+			if not navigating then
+				Push(past, active)
+				table.clear(future)
+			end
+			active.Scroll = view.Left.List.CanvasPosition.Y
+			active = tab
+			inputRevision += 1
+		end
+		Render()
+		view.Left.Scroll(tab.Scroll or 0)
+		view.Right.Scroll(0)
+		view.Refs.Scroll(0)
+	end
+	events.Activate = Activate
+	function events.Close(tab: any): ()
+		local i = table.find(tabs, tab)
+		if not i or tab.Fixed then return end
+		table.remove(tabs, i)
+		for _, stack in { past, future } do
+			for j = #stack, 1, -1 do
+				if stack[j] == tab then table.remove(stack, j) end
+			end
+		end
+		if active == tab then Activate(table.remove(past) or tabs[i - 1], true) else view.Tabs(tabs, active) end
+	end
+	local function Inspect(item: any, mode: string?): ()
+		if not item then return end
+		item = item.Target or item
+		mode = mode or "Inspect"
+		for _, tab in tabs do
+			if tab.Id == item.Id and tab.Mode == mode then Activate(tab) return end
+		end
+		local title = if mode == "References" then "Refs: " .. item.Name elseif mode == "Signature" then "Signature" else item.Name
+		local tab = Tab(title, mode, item.Kind, item.Id)
+		if mode == "Signature" then
+			for i, value in item.Constants do
+				if i <= 16 then tab.Checked[value] = true end
+			end
+		end
+		table.insert(tabs, tab)
+		Activate(tab)
+	end
+	function events.Toggle(row: any): ()
+		if row.Section then
+			active.Sections[row.Key] = not row.Expanded
+			Details(Selected())
+			return
+		end
+		if row.Item == row.Item.Root then active.Collapsed[row.Key] = row.Expanded
+		else active.Expanded[row.Key] = not row.Expanded end
+		Render()
+	end
+	function events.Select(row: any, double: boolean, pane: string): ()
+		if row.Constant then
+			active.Checked[row.Constant] = not active.Checked[row.Constant]
+			Render()
+			return
+		end
+		local item = row.Item
+		if not item then return end
+		if pane == "Details" then
+			if row.Line then OpenSource(item, row.Line) else Inspect(item) end
+		elseif row.Code then
+			if double then OpenSource(item, row.Line) end
+		elseif row.Reference then
+			active.Ref = row.Key
+			if double then
+				if row.Reference.Line then OpenSource(item, row.Reference.Line) else Inspect(item) end
+			elseif pane == "References" then
+				view.Refs.Select(row.Key)
+			else
+				active.Selected = item.Id
+				view.Left.Select(row.Key)
+				Details(item)
+			end
+		elseif double then
+			Inspect(item)
+		else
+			active.Selected = item.Id
+			view.Left.Select(row.Key)
+			view.Right.Scroll(0)
+			Details(item)
+		end
+	end
+	function events.Search(query: string): ()
+		active.Query = query
+		active.Signature, active.SignatureName = nil, nil
+		active.Scroll = 0
+		inputRevision += 1
+		local ticket = inputRevision
+		task.delay(0.1, function()
+			if not open or ticket ~= inputRevision then return end
+			Render()
+			view.Left.Scroll(0)
+		end)
+	end
+	function events.Remember(query: string): ()
+		if not query:find("%S") or #query > 256 then return end
+		local old = table.find(history, query)
+		if old then table.remove(history, old) end
+		table.insert(history, 1, query)
+		if #history > 10 then table.remove(history) end
+	end
+
+------------------------------ Commands ------------------------------
+
+	local function Menu(): any
+		if not menu then
+			menu = Apps.ContextMenu.CreateCompact()
+			menu.Width = 210
+		end
+		menu:Hide()
+		menu:Clear()
+		menu.Iconless = false
+		return menu
+	end
+	local function Copy(text: string): ()
+		local ok = type(env.setclipboard) == "function" and pcall(env.setclipboard, text)
+		Message(if ok then "Copied to clipboard" else "Clipboard unavailable")
+	end
+	function events.Context(row: any, pane: string, button: any?): ()
+		if row.Section then return end
+		local item = row.Item
+		local actions = Menu()
+		local function Add(name: string, callback: () -> (), icon: string?): ()
+			actions:Add({ Name = name, OnClick = callback, Icon = icon and Main.GetStudioIcon(icon) })
+		end
+		if item then
+			Add("Open in New Tab", function() Inspect(item) end, "bridge/external-v2")
+			Add("Find References", function() Inspect(item, "References") end, "bridge/search")
+			if item.Root.Source then
+				Add("Open Script", function() OpenSource(item, row.Line or (row.Reference and row.Reference.Line)) end)
+			end
+			if item.Constants and #item.Constants > 0 then
+				Add("Create Signature", function() Inspect(item, "Signature") end)
+			end
+			if item.Object and typeof(item.Object) == "Instance" then
+				Add("Show in Explorer", function()
+					if Apps.Explorer.SelectObject(item.Object) then Apps.Explorer.Window:Show() end
+				end)
+				Add("Find Instance References", function() Apps.ReferenceFinder.Open(item.Object) end)
+			end
+			actions:AddDivider()
+		end
+		if row[1] then Add("Copy Key", function() Copy(row[1]) end, "bridge/copy") end
+		local value = if row.Code and item then item.Root.Source:split("\n")[row.Line]
+			elseif pane == "Details" or row.Constant then row[2] elseif item then item.Copy or item.Value else row[2]
+		if value ~= nil then Add("Copy Value", function() Copy(value) end, "bridge/copy") end
+		if item then Add("Copy Path", function() Copy(item.Path) end, "bridge/connection-v2") end
+		if button then actions:ShowAtButton(button, true) else actions:Show() end
+	end
+	local function Filters(button: any): ()
+		local popup = Menu()
+		local types = if active == threads then { "All", "Running", "Suspended", "Normal", "Dead" }
+			else { "All", "Function", "Table", "String", "Number", "Boolean", "Thread", "Constants", "Upvalues" }
+		for _, kind in types do
+			popup:Add({ Name = kind, Checked = active.Filter == kind, OnClick = function()
+				active.Filter = kind
+				active.Scroll = 0
+				Activate(active)
+			end })
+		end
+		if active == search and index then
+			local sources = { { Name = "All sources", Checked = not search.Scope, OnClick = function()
+				search.Scope = nil
+				Activate(search)
+			end } }
+			for _, root in index.Roots do
+				table.insert(sources, { Name = root.Name, Checked = search.Scope == root.Id, OnClick = function()
+					search.Scope = root.Id
+					search.Scroll = 0
+					Activate(search)
+				end })
+			end
+			popup:AddDivider()
+			popup:Add({ Name = "Source", Submenu = sources })
+		end
+		popup:ShowAtButton(button, true)
+	end
+	local function Signatures(): any
+		if type(Settings.InspectorSignatures) ~= "table" then Settings.InspectorSignatures = {} end
+		return Settings.InspectorSignatures
+	end
+	local function UseSignature(signature: any): ()
+		search.Signature, search.SignatureName = signature.Values, signature.Name
+		search.Query, search.Filter, search.Scope, search.Scroll = "", "All", nil, 0
+		Activate(search)
+	end
+	local function SaveSignature(): ()
+		local item = index.ById[active.Id]
+		if not item or not item.Constants then return end
+		local values = {}
+		for _, value in item.Constants do
+			if active.Checked[value] then table.insert(values, value) end
+		end
+		if #values < 1 or #values > 32 then Message("Choose 1 to 32 constants.") return end
+		local list = Signatures()
+		local signature = { Name = item.Path, Values = values }
+		for i = #list, 1, -1 do
+			if list[i].Name == signature.Name then table.remove(list, i) end
+		end
+		table.insert(list, 1, signature)
+		if #list > 32 then table.remove(list) end
+		local saved = Main.SaveSettings and Main.SaveSettings()
+		UseSignature(signature)
+		if not saved then Message("Signature saved for this session.") end
+	end
+	local function History(button: any): ()
+		local popup = Menu()
+		local count = 0
+		if active == search then
+			for i, signature in Signatures() do
+				if type(signature) ~= "table" or type(signature.Name) ~= "string"
+					or type(signature.Values) ~= "table" then continue end
+				count += 1
+				popup:Add({ Name = signature.Name, Icon = Main.GetStudioIcon("native/editor/completion/function"),
+					Submenu = {
+						{ Name = "Find Matches", OnClick = function() UseSignature(signature) end },
+						{ Name = "Remove Signature", OnClick = function()
+							table.remove(Signatures(), i)
+							if Main.SaveSettings then Main.SaveSettings() end
+							if active.Signature == signature.Values then events.Action("Clear") end
+						end },
+					},
+				})
+			end
+		end
+		if count > 0 and #history > 0 then popup:AddDivider() end
+		for _, value in history do
+			popup:Add({ Name = value, OnClick = function()
+				active.Query, active.Signature, active.SignatureName, active.Scroll = value, nil, nil, 0
+				Activate(active)
+			end })
+		end
+		if count == 0 and #history == 0 then Message("No recent searches or saved signatures.") return end
+		popup:ShowAtButton(button, true)
+	end
+	function events.Action(action: string, button: any?): ()
+		if action == "Refresh" then Refresh() return end
+		if action == "Filters" then Filters(button) return end
+		if action == "History" then History(button) return end
+		if action == "Clear" then
+			active.Query, active.Signature, active.SignatureName, active.Scope, active.Filter, active.Scroll = "", nil, nil, nil, "All", 0
+			Activate(active)
+			return
+		end
+		if action == "Back" or action == "Forward" then
+			local stack = if action == "Back" then past else future
+			local tab = table.remove(stack)
+			if tab then
+				Push(if action == "Back" then future else past, active)
+				Activate(tab, true)
+			end
+			return
+		end
+		local item = Selected()
+		if not item then return end
+		if action == "Script" then OpenSource(index.ById[active.Id] or item)
+		elseif action == "Find" and active.Mode == "Signature" then SaveSignature()
+		elseif action == "Find" then Inspect(item, "References")
+		elseif action == "Options" then events.Context({ item.Name, Item = item }, "Options", button) end
+	end
+
+------------------------------ Session ------------------------------
+
+	local function Collect(): (any, any)
+		local docs, inputs, known = {}, {}, {}
+		local viewer = Apps.ScriptViewer
+		local function Include(doc: any): ()
+			local source = if viewer.ActiveDocument == doc then viewer.CodeFrame:GetText() else doc.text
+			if not source or source == "" then return end
+			local key = doc.script or doc
+			if known[key] then return end
+			known[key] = true
+			table.insert(docs, {
+				Name = doc.title, Id = Identity(key), Object = doc.script, Source = source, Document = doc,
+				Kind = if doc.script then doc.script.ClassName else "Script",
+			})
+		end
+		if viewer.ActiveDocument then Include(viewer.ActiveDocument) end
+		for _, doc in rawget(viewer, "Documents") or {} do Include(doc) end
+		if chosenScript and not known[chosenScript] then
+			local ok, source = pcall(function() return chosenScript.Source end)
+			if ok and type(source) == "string" and source ~= "" then
+				table.insert(docs, 1, { Name = chosenScript.Name, Id = Identity(chosenScript),
+					Object = chosenScript, Kind = chosenScript.ClassName, Source = source })
+			end
+		end
+		for _, input in registrations do table.insert(inputs, input) end
+		for _, run in runs do
+			table.insert(inputs, run.Thread)
+			if run.Result then table.insert(inputs, run.Result) end
+		end
+		return docs, inputs
+	end
+	Refresh = function(): ()
+		if not open then return end
+		revision += 1
+		local ticket = revision
+		Message("Reading data…")
+		task.defer(function()
+			local deadline = os.clock() + 0.004
+			local function Current(): boolean
+				if os.clock() >= deadline then
+					task.wait()
+					deadline = os.clock() + 0.004
+				end
+				return ticket == revision and open and Main.Alive ~= false
+			end
+			if not Current() then return end
+			local ok, result = pcall(function()
+				local docs, inputs = Collect()
+				return Apps.InspectorData.Build(docs, inputs, Current)
+			end)
+			if not Current() then return end
+			if not ok then Message("Could not read data: " .. tostring(result)) return end
+			if not result then return end
+			index = result
+			if menu then menu:Hide() menu:Clear() end
+			if search.Scope and not index.ById[search.Scope] then search.Scope = nil end
+			if requested then
+				local root = index.ById[requested]
+				requested = nil
+				search.Scope = root and root.Id
+				search.Query, search.Signature, search.SignatureName, search.Filter, search.Scroll = "", nil, nil, "All", 0
+				if root then search.Collapsed[root.Id], search.Selected = nil, root.Id end
+				Activate(search)
+				if not root then Message("Source unavailable. Open the script in Script Editor first.") end
+			else
+				Render()
+			end
+		end)
+	end
+	function app.Register(name: string, value: any): () -> ()
+		assert(type(name) == "string" and name:find("%S") and #name <= 100, "Provide an inspector label.")
+		local record: any = { Name = name, Kind = "Plugin", Value = value }
+		record.Id = Identity(record)
+		table.insert(registrations, record)
+		Refresh()
+		return function()
+			local i = table.find(registrations, record)
+			if not i then return end
+			table.remove(registrations, i)
+			record.Value = nil
+			Refresh()
+		end
+	end
+	local function BeginRun(doc: any, thread: thread): any
+		if not open or not doc then return nil end
+		local run: any = { Thread = { Name = doc.title, Kind = "Run", Label = doc.title, Value = thread } }
+		run.Thread.Id = Identity(run.Thread)
+		table.insert(runs, 1, run)
+		if #runs > 12 then table.remove(runs) end
+		Refresh()
+		return function(value: any)
+			if not open or not table.find(runs, run) then return end
+			if value ~= nil then
+				run.Result = { Id = Identity(run), Name = doc.title, Kind = "Return", Label = "Result", Value = value }
+			end
+			Refresh()
+		end
+	end
+	local function Stop(): ()
+		open = false
+		revision += 1
+		inputRevision += 1
+		Apps.ScriptViewer.InspectorRun = nil
+		index, chosenScript, requested = nil, nil, nil
+		if menu then menu:Hide() menu:Clear() end
+		if view then view.Reset() end
+		table.clear(runs)
+	end
+	local function Start(): ()
+		open = true
+		Apps.ScriptViewer.InspectorRun = BeginRun
+		view.Tabs(tabs, active)
+		view.Tools(active, false, "")
+		Refresh()
+	end
+	function app.Open(): ()
+		if not view then
+			view = Apps.InspectorView.New(events)
+			app.Window = view.Window
+			Main.TrackSignal(app.Window.OnDeactivate, Stop)
+			Main.TrackSignal(app.Window.OnActivate, Start)
+			Main.TrackSignal(app.Window.OnMinimize, Stop)
+			Main.TrackSignal(app.Window.OnRestore, Start)
+		end
+		app.Window:Show()
+		if not open then Start() elseif requested then Refresh() end
+	end
+	function app.Hide(): ()
+		if app.Window then app.Window:Close() end
+	end
+	local function ShowRequested(): ()
+		local panel = Main.MenuApps and Main.MenuApps["Data Inspector"]
+		if panel and panel.OpenPanel then panel.OpenPanel() else app.Open() end
+		if open then Refresh() end
+	end
+	function app.InspectScript(object: Instance): ()
+		chosenScript, requested = object, Identity(object)
+		ShowRequested()
+	end
+	function app.InspectDocument(doc: any): ()
+		requested = Identity(doc.script or doc)
+		ShowRequested()
+	end
+	Main.AddCleanup(function()
+		Stop()
+		if menu then menu:Destroy() end
+		table.clear(registrations)
+	end)
+	return app
+end
+
+return table.freeze({ InitDeps = InitDeps, Main = CreateModule })
