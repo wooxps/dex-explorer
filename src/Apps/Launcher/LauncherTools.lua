@@ -347,7 +347,7 @@ local function CreateModule(): any
 		Main.CreateApp({
 			Name = "Data Inspector",
 			Description = "Inspect script data, references and threads",
-			Icon = Main.GetStudioIcon("bridge/commands"),
+			Icon = Main.GetStudioIcon("bridge/activity"),
 			OpenWindow = function(): any
 				Apps.DataInspector.Open()
 				return Apps.DataInspector.Window
