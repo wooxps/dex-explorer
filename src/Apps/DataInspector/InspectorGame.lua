@@ -229,21 +229,28 @@ local function RuntimeInputs(checkpoint: () -> boolean, identity: (any) -> strin
 			for _, thread in threads do
 				if not checkpoint() then return nil end
 				if type(thread) ~= "thread" or seenThreads[thread] then continue end
-				local object
-				if type(env.getscriptfromthread) == "function" then
-					local success, script = pcall(env.getscriptfromthread, thread)
-					if success and typeof(script) == "Instance" then object = script end
-					if not checkpoint() then return nil end
-				end
 				table.insert(inputs, {
-					Name = if object then object.Name else "Thread " .. identity(thread),
-					Kind = "Thread", Id = "thread/" .. identity(thread), Object = object,
+					Name = "Thread " .. identity(thread), Kind = "Thread", Id = "thread/" .. identity(thread),
 					Runtime = "Thread", Value = thread,
 				})
 			end
 		end
 	end
 	return inputs
+end
+
+local function ResolveThreadOwner(item: any): boolean
+	if item.OwnerChecked or item.Root ~= item or item.Runtime ~= "Thread" then return false end
+	item.OwnerChecked = true
+	if type(env.getscriptfromthread) ~= "function" then return false end
+	local ok, object = pcall(env.getscriptfromthread, item.Raw)
+	if not ok or typeof(object) ~= "Instance" then return false end
+	local success, path = pcall(object.GetFullName, object)
+	item.Object, item.Name = object, object.Name
+	item.Location = if success then path else object.Name
+	item.Path = item.Location
+	item.Search = string.lower(table.concat({ item.Name, item.Kind, item.Value, item.Location }, "\n"))
+	return true
 end
 
 local function Watch(item: any, changed: () -> ()): () -> ()
@@ -429,6 +436,7 @@ local function CreateModule(): any
 	return table.freeze({
 		Scan = Scan, SharedInput = SharedInput, Watch = Watch, Sync = Sync, CopyPath = CopyPath,
 		Scripts = Scripts, SourceReader = SourceReader, RuntimeInputs = RuntimeInputs,
+		ResolveThreadOwner = ResolveThreadOwner,
 		GetConstants = GetConstants, GetUpvalues = GetUpvalues,
 		ActiveClosures = ActiveClosures, Decompile = Decompile, GetGC = GetGC,
 		FunctionCandidates = FunctionCandidates, CanScanFunctions = CanScanFunctions,

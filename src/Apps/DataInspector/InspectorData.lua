@@ -326,6 +326,7 @@ local function Runtime(index: any, input: any, seen: any, checkpoint: () -> bool
 		if kind == "thread" then
 			if input.Runtime and entry.Name == "Thread" then entry.Name = input.Name end
 			InspectThread(entry, value)
+			entry.Search = string.lower(table.concat({ entry.Name, entry.Kind, entry.Value, entry.Root.Name }, "\n"))
 			table.insert(index.Threads, entry)
 		elseif kind == "function" then
 			if input.Runtime then entry.Function = value end

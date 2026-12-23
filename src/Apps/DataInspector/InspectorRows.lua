@@ -77,7 +77,8 @@ local function CreateModule(apps: any): any
 		local groups = {}
 		local candidates = if threads then index.Threads elseif rows.SourceSearch(tab) then index.Functions else index.All
 		for i, item in candidates do
-			if i % 256 == 0 and not checkpoint() then return nil end
+			if (threads and query ~= "" or i % 256 == 0) and not checkpoint() then return nil end
+			if threads and query ~= "" then apps.InspectorGame.ResolveThreadOwner(item) end
 			local root = item.Root
 			if tab.Scope and tab.Scope ~= root.Id then continue end
 			local match, hitLine = apps.InspectorData.Match(item, query, tab.Filter, tab.Signature)

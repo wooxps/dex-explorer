@@ -337,18 +337,30 @@ ChangeBalance(3)]])
 			return functionEnvironment
 		end }
 		for _, key in runtimeKeys do previousRuntime[key] = deps.env[key] end
-		deps.env.getrunningscripts = function() return { runtimeScript } end
+		local scriptScans = 0
+		deps.env.getrunningscripts = function()
+			scriptScans += 1
+			return { runtimeScript }
+		end
 		deps.env.getloadedmodules = function() return {} end
 		deps.env.getsenv = function(script) assert(script == runtimeScript) return runtimeEnvironment end
 		deps.env.getscriptclosure = function(script) assert(script == runtimeScript) return runtimeClosure end
 		deps.env.getscriptthread = function(script) assert(script == runtimeScript) return runtimeThread end
+		local allThreads = { runtimeThread, otherThread }
+		for _ = 1, 200 do
+			local thread = coroutine.create(function() coroutine.yield() end)
+			assert(coroutine.resume(thread))
+			table.insert(allThreads, thread)
+		end
 		local threadScans = 0
 		deps.env.getallthreads = function()
 			threadScans += 1
-			return { runtimeThread, otherThread }
+			return allThreads
 		end
+		local threadOwnerReads = 0
 		deps.env.getscriptfromthread = function(thread)
-			return if thread == runtimeThread then runtimeScript else nil
+			threadOwnerReads += 1
+			return if thread == runtimeThread or thread == otherThread then runtimeScript else nil
 		end
 		deps.env.getconstants = function(value)
 			if value == gcClosure then return { "GCUnique" } end
@@ -359,9 +371,6 @@ ChangeBalance(3)]])
 			if value == gcClosure then return { "GCValue" } end
 			assert(value == runtimeClosure)
 			return { 73 }
-		end
-		deps.env.filtergc = function(kind, options)
-			return if kind == "function" and options.IgnoreExecutor then { gcClosure } else {}
 		end
 		local previousGC = deps.env.getgc
 		local filteredOwner = { Callback = runtimeClosure }
@@ -374,8 +383,13 @@ ChangeBalance(3)]])
 		local filtered, filterWarning = Apps.InspectorGame.ReferenceCandidates(runtimeClosure)
 		assert(table.find(filtered, filteredOwner) and filterWarning:find("Some GC filters unavailable"))
 		deps.env.getgc = previousGC
+		local gcScans = 0
 		deps.env.filtergc = function(kind, options)
-			return if kind == "function" and options.IgnoreExecutor then { gcClosure } else {}
+			if kind == "function" and options.IgnoreExecutor then
+				gcScans += 1
+				return { gcClosure }
+			end
+			return {}
 		end
 		deps.env.gettenv = function(value) assert(value == runtimeThread) return { ThreadScore = 5 } end
 		deps.env.decompile = function(value)
@@ -416,16 +430,38 @@ ChangeBalance(3)]])
 		flushTasks()
 		assert(row(results, "Secret").Cell3.Text == "17")
 		tab("Search").Activated:Fire()
+		local beforeSourceScans = scriptScans
+		local originalData = Apps.InspectorData
+		local projectCalls = 0
+		Apps.InspectorData = setmetatable({ Project = function(...)
+			projectCalls += 1
+			if projectCalls == 1 then tab("Closure").Activated:Fire() end
+			return originalData.Project(...)
+		end }, { __index = originalData })
 		toolbar.Filters.Activated:Fire()
 		command("Constants").OnClick()
 		menu:Hide()
 		flushTasks()
+		assert(projectCalls == 1)
+		Apps.InspectorData = originalData
+		tab("Search").Activated:Fire()
 		query("gcunique")
 		for _ = 1, 20 do
 			if not content.Status.Text:find("reading runtime functions", 1, true) then break end
 			flushTasks()
 		end
 		assert(content.Status.Text:find("1 match") and row(body.Details.Rows, "Name").Cell2.Text:find("Function"))
+		assert(scriptScans == beforeSourceScans + 1 and gcScans == 1)
+		toolbar.Filters.Activated:Fire()
+		command("Upvalues").OnClick()
+		menu:Hide()
+		flushTasks()
+		toolbar.Filters.Activated:Fire()
+		command("Constants").OnClick()
+		menu:Hide()
+		flushTasks()
+		assert(scriptScans == beforeSourceScans + 1 and gcScans == 1,
+			"switching source filters must reuse loaded runtime data")
 		toolbar.SearchField.Clear.Activated:Fire()
 		query("livescore")
 		assert(row(results, "Environment.LiveScore").Cell2.Text == "Number")
@@ -438,7 +474,11 @@ ChangeBalance(3)]])
 		tab("Threads").Activated:Fire()
 		flushTasks()
 		assert(row(results, "RuntimeFixture").Cell3.Text == "Suspended")
+		assert(content.Status.Text == "202 threads" and threadOwnerReads < 100,
+			"thread loading must resolve only visible owners")
+		query("RuntimeFixture")
 		assert(content.Status.Text == "2 threads")
+		toolbar.SearchField.Clear.Activated:Fire()
 		local scans = threadScans
 		tab("Search").Activated:Fire()
 		tab("Threads").Activated:Fire()
@@ -528,6 +568,7 @@ end]]
 		app.Open()
 		flushTasks()
 		tab("Checkout").Activated:Fire()
+		flushTasks()
 		assert(body.References.Visible and row(results, "3") and reads[closed] == 3)
 		toolbar.Script.Activated:Fire()
 		assert(viewer.ActiveDocument.script == closed and viewer.CodeFrame.CursorY == 2)

@@ -38,7 +38,7 @@ local function CreateModule(): any
 	local identities, nextId = setmetatable({}, { __mode = "k" }), 0
 	local registrations, runs = {}, {}
 	local requested, chosenScript, gameData
-	local includeProject, project, projectLoading, threadsLoaded = false, nil, false, false
+	local includeProject, project, projectLoading, threadsLoaded, refreshLoading = false, nil, false, false, false
 	local gameSource = Apps.InspectorGame
 	local watching, queued = {}, false
 	local rows = Apps.InspectorRows
@@ -114,10 +114,14 @@ local function CreateModule(): any
 		if not open or not index then queued = false return end
 		local selected = Selected()
 		local visible = {}
+		local visibleThreads = {}
 		if selected and selected.Suffix then visible[selected] = true end
 		for _, slot in view.Left.Slots do
 			local row = slot.Item
 			if row and row.Tree and row.Item.Suffix then visible[row.Item] = true end
+			if active == threads and row and row.Item and row.Item.Kind == "Thread" then
+				visibleThreads[row.Item] = true
+			end
 		end
 		for item, disconnect in watching do
 			if not visible[item] then
@@ -136,6 +140,19 @@ local function CreateModule(): any
 				if active == search and not Apps.InspectorData.Match(item, active.Query:lower(), active.Filter) then
 					refilter = true
 				end
+			end
+		end
+		local snapshot, deadline = revision, os.clock() + 0.004
+		for item in visibleThreads do
+			if not open or snapshot ~= revision or active ~= threads then queued = false return end
+			if os.clock() >= deadline then
+				task.wait()
+				deadline = os.clock() + 0.004
+			end
+			if not open or snapshot ~= revision or active ~= threads then queued = false return end
+			if gameSource.ResolveThreadOwner(item) then
+				changed = true
+				if active.Query ~= "" then refilter = true end
 			end
 		end
 		if refilter then
@@ -292,6 +309,47 @@ local function CreateModule(): any
 		elseif index.Changed then Message("A table changed during inspection. Refresh to try again.") end
 		return true
 	end
+	local function EnsureGCScan(): ()
+		if not open or refreshLoading or not index or not index.Project or not index.ModulesLoaded or index.GCStatus
+			or active ~= search or not rows.SourceSearch(active) or active.Scope
+			or not gameSource.CanScanFunctions() then return end
+		local result, ticket = index, revision
+		result.GCStatus = "Reading"
+		Message("Reading runtime functions...")
+		task.defer(function()
+			local deadline = os.clock() + 0.004
+			local function Current(): boolean
+				if os.clock() >= deadline then
+					task.wait()
+					deadline = os.clock() + 0.004
+				end
+				return open and ticket == revision and index == result and active == search
+					and rows.SourceSearch(active) and not active.Scope
+			end
+			local function Cancel(): ()
+				if not open or ticket ~= revision or index ~= result then return end
+				result.GCStatus = nil
+				if active == search and rows.SourceSearch(active) and not active.Scope then
+					task.defer(EnsureGCScan)
+				end
+			end
+			if not Current() then Cancel() return end
+			local valid, functions = pcall(gameSource.FunctionCandidates)
+			if not Current() then Cancel() return end
+			if not valid or type(functions) ~= "table" then
+				result.GCStatus = "Unavailable"
+				Render()
+				return
+			end
+			for _, value in functions do
+				if not Current() then Cancel() return end
+				Apps.InspectorData.AddGCFunction(result, value, Identity, Current)
+			end
+			if not Current() then Cancel() return end
+			result.GCStatus = "Done"
+			Render()
+		end)
+	end
 	local function Push(stack: any, tab: any): ()
 		if #stack >= 64 then table.remove(stack, 1) end
 		table.insert(stack, tab)
@@ -308,11 +366,22 @@ local function CreateModule(): any
 			active = tab
 			inputRevision += 1
 		end
+		if tab.Project and index and not index.ById[tab.Id] then
+			includeProject = true
+			if not refreshLoading then Refresh() end
+			view.Tabs(tabs, active)
+			view.Tools(active, false, "")
+			view.Left.Set({}, {}, "Reading script sources...")
+			Details(nil)
+			Message("Reading script sources...")
+			return
+		end
 		if not Render() then return end
 		view.Left.Scroll(tab.Scroll or 0)
 		view.Right.Scroll(0)
 		view.Refs.Scroll(0)
 		if tab == threads and previous ~= threads and not threadsLoaded then Refresh() end
+		EnsureGCScan()
 	end
 	events.Activate = Activate
 	function events.Close(tab: any): ()
@@ -343,7 +412,7 @@ local function CreateModule(): any
 		if not tab then
 			local title = if mode == "References" then "Refs: " .. item.Name elseif mode == "Signature" then "Signature" else item.Name
 			tab = Tab(title, mode, item.Icon or item.Kind, item.Id)
-			tab.Project = item.Root.Location ~= nil
+			tab.Project = item.Root.Source ~= nil and item.Root.Location ~= nil
 			if mode == "Signature" then
 				for i, value in item.Constants do
 					if i <= 16 then tab.Checked[value] = true end
@@ -380,6 +449,7 @@ local function CreateModule(): any
 					local success, source = pcall(gameSource.Decompile, item.Object)
 					if success and source and source ~= "" then item.DecompiledSource = source end
 				elseif item.Kind == "Thread" and item.Raw then
+					gameSource.ResolveThreadOwner(item)
 					local ok, environment = pcall(gameSource.GetThreadEnvironment, item.Raw)
 					if ok and type(environment) == "table" then
 						item.ThreadEnvironment = Apps.InspectorData.AttachRuntime(index, environment, Identity)
@@ -561,7 +631,16 @@ local function CreateModule(): any
 			popup:Add({ Name = kind, Checked = active.Filter == kind, OnClick = function()
 				active.Filter = kind
 				active.Scroll = 0
-				if rows.SourceSearch(active) then Refresh() else Activate(active) end
+				if rows.SourceSearch(active) then
+					includeProject = true
+					if index and ((index.Project and index.ModulesLoaded) or projectLoading) then
+						Activate(active)
+					else
+						Refresh()
+					end
+				else
+					Activate(active)
+				end
 			end })
 		end
 		if active == search and index then
@@ -705,26 +784,20 @@ local function CreateModule(): any
 		if rescan then gameData, project = nil, nil end
 		revision += 1
 		local ticket = revision
-		local refreshTab = active
 		local loadThreads = active == threads
 		local loadSources = rows.SourceSearch(active)
-		local loadProject = includeProject and not project and not loadThreads
-		if includeProject and not project and loadThreads then
-			for _, tab in tabs do
-				if tab.Project then loadProject = true break end
-			end
-		end
-		projectLoading, threadsLoaded = loadProject, false
+		local useProject = includeProject and not loadThreads and (loadSources or active.Project)
+		local loadProject = useProject and not project
+		projectLoading, threadsLoaded, refreshLoading = loadProject, false, true
 		Message(if loadProject then "Reading script sources..." else "Reading data...")
 		task.defer(function()
 			local deadline = os.clock() + 0.004
 			local function Current(): boolean
-				if ticket == revision and active ~= refreshTab then projectLoading = false end
 				if os.clock() >= deadline then
 					task.wait()
 					deadline = os.clock() + 0.004
 				end
-				return ticket == revision and active == refreshTab and open and Main.Alive ~= false
+				return ticket == revision and open and Main.Alive ~= false
 			end
 			if not Current() then return end
 			local ok, result = pcall(function()
@@ -739,12 +812,9 @@ local function CreateModule(): any
 				for _, input in runtime do table.insert(inputs, input) end
 				local data = Apps.InspectorData
 				local built = data.Build(docs, inputs, Current, gameData)
-				if not built or not includeProject or not project and not loadProject then return built end
+				if not built or not useProject then return built end
+				built.ModulesLoaded = loadSources
 				if not project then
-					if not Current() then return nil end
-					Disconnect()
-					index = built
-					Render()
 					local scripts = data.Project(known, Current, Identity)
 					if not scripts or not Current() then return nil end
 					project = scripts
@@ -753,7 +823,7 @@ local function CreateModule(): any
 				return built
 			end)
 			if not Current() then return end
-			projectLoading = false
+			projectLoading, refreshLoading = false, false
 			if not ok then Message("Could not read data: " .. tostring(result)) return end
 			if not result then return end
 			threadsLoaded = loadThreads
@@ -761,6 +831,10 @@ local function CreateModule(): any
 			index = result
 			if menu then menu:Hide() menu:Clear() end
 			if search.Scope and not index.ById[search.Scope] then search.Scope = nil end
+			if not useProject and active.Project and not index.ById[active.Id] then
+				Activate(active)
+				return
+			end
 			if requested then
 				local root = index.ById[requested]
 				requested = nil
@@ -772,39 +846,7 @@ local function CreateModule(): any
 			else
 				Render()
 			end
-			if active == search and rows.SourceSearch(active) and not active.Scope
-				and gameSource.CanScanFunctions() then
-				result.GCStatus = "Reading"
-				task.defer(function()
-					local deadline, lastRender = os.clock() + 0.004, os.clock()
-					local function Current(): boolean
-						if os.clock() >= deadline then
-							task.wait()
-							deadline = os.clock() + 0.004
-						end
-						return open and ticket == revision and index == result
-					end
-					if not Current() then return end
-					local valid, functions = pcall(gameSource.FunctionCandidates)
-					if not Current() then return end
-					if not valid or type(functions) ~= "table" then
-						result.GCStatus = "Unavailable"
-						if active == search then Render() end
-						return
-					end
-					for _, value in functions do
-						if not Current() then return end
-						Apps.InspectorData.AddGCFunction(result, value, Identity, Current)
-						if os.clock() - lastRender >= 0.25 and active == search then
-							Render()
-							lastRender = os.clock()
-						end
-					end
-					if not Current() then return end
-					result.GCStatus = nil
-					if active == search then Render() end
-				end)
-			end
+			EnsureGCScan()
 		end)
 	end
 	function app.Register(name: string, value: any): () -> ()
@@ -843,7 +885,7 @@ local function CreateModule(): any
 		Apps.ScriptViewer.InspectorRun = nil
 		Disconnect()
 		index, chosenScript, requested, gameData, project = nil, nil, nil, nil, nil
-		projectLoading, threadsLoaded = false, false
+		projectLoading, threadsLoaded, refreshLoading = false, false, false
 		includeProject = rows.SourceSearch(active) and not active.Scope
 		for _, tab in tabs do
 			if tab.Project then includeProject = true break end
