@@ -201,6 +201,7 @@ local function CreateModule(apps: any): any
 				Field("Thread environment", item.ThreadEnvironment.Path, item.ThreadEnvironment)
 			end
 			if item.State then Field("State", item.State) end
+			if item.DecompiledSource then Field("Code", "Decompiled preview") end
 			if item.Suffix then
 				Field("Instance", item.Location)
 				Field(if item.Attribute then "Attribute" else "Property", item.Attribute or "Value")

@@ -291,17 +291,30 @@ local function GetGC(): any
 end
 
 local function ReferenceCandidates(value: any): any
-	local candidates
+	local candidates, warning
 	if type(env.filtergc) == "function" then
 		local okTables, tables = pcall(env.filtergc, "table", { Values = { value } }, false)
 		local okKeys, keys = pcall(env.filtergc, "table", { Keys = { value } }, false)
 		local okFunctions, functions = pcall(env.filtergc, "function", { Upvalues = { value } }, false)
+		local okMetatables, metatables = true, {}
+		if type(value) == "table" then
+			if type(env.getrawmetatable) == "function" then
+				okMetatables, metatables = pcall(env.filtergc, "table", { Metatable = value }, false)
+			else
+				warning = "Metatable search unavailable"
+			end
+		end
 		if okTables and okKeys and okFunctions and type(tables) == "table"
 			and type(keys) == "table" and type(functions) == "table" then
 			candidates = {}
 			for _, candidate in tables do candidates[#candidates + 1] = candidate end
 			for _, candidate in keys do candidates[#candidates + 1] = candidate end
 			for _, candidate in functions do candidates[#candidates + 1] = candidate end
+			if okMetatables and type(metatables) == "table" then
+				for _, candidate in metatables do candidates[#candidates + 1] = candidate end
+			elseif type(env.getrawmetatable) == "function" then
+				warning = "Metatable search unavailable"
+			end
 		end
 	end
 	if not candidates then candidates = GetGC() end
@@ -309,12 +322,24 @@ local function ReferenceCandidates(value: any): any
 		local ok, registry = pcall(env.getreg)
 		if ok and type(registry) == "table" then candidates[#candidates + 1] = registry end
 	end
-	return candidates
+	return candidates, warning
 end
 
 local function GetThreadEnvironment(value: thread): any
 	if type(env.gettenv) ~= "function" then return nil end
 	return env.gettenv(value)
+end
+
+local function GetMetatable(value: any): any
+	if type(env.getrawmetatable) ~= "function" then return nil end
+	return env.getrawmetatable(value)
+end
+
+local function HasFunctionEnvironment(value: (...any) -> ...any, environment: any): boolean?
+	if type(env.filtergc) ~= "function" then return nil end
+	local ok, functions = pcall(env.filtergc, "function", { Environment = environment }, false)
+	if not ok or type(functions) ~= "table" then return nil end
+	return table.find(functions, value) ~= nil
 end
 
 local function CreateModule(): any
@@ -324,7 +349,8 @@ local function CreateModule(): any
 		GetConstants = GetConstants, GetUpvalues = GetUpvalues,
 		ActiveClosures = ActiveClosures, Decompile = Decompile, GetGC = GetGC,
 		ReferenceCandidates = ReferenceCandidates,
-		GetThreadEnvironment = GetThreadEnvironment,
+		GetThreadEnvironment = GetThreadEnvironment, HasFunctionEnvironment = HasFunctionEnvironment,
+		GetMetatable = GetMetatable,
 	})
 end
 

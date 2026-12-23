@@ -315,7 +315,7 @@ ChangeBalance(3)]])
 		local runtimeEnvironment = { LiveScore = 73 }
 		local runtimeKeys = { "getrunningscripts", "getloadedmodules", "getsenv", "getscriptclosure",
 			"getscriptthread", "getallthreads", "getscriptfromthread", "getconstants", "getupvalues",
-			"gettenv", "decompile" }
+			"gettenv", "decompile", "filtergc" }
 		local previousRuntime = {}
 		for _, key in runtimeKeys do previousRuntime[key] = deps.env[key] end
 		deps.env.getrunningscripts = function() return { runtimeScript } end
@@ -331,6 +331,9 @@ ChangeBalance(3)]])
 		deps.env.getupvalues = function(value) assert(value == runtimeClosure) return { 73 } end
 		deps.env.gettenv = function(value) assert(value == runtimeThread) return { ThreadScore = 5 } end
 		deps.env.decompile = function(value) assert(value == runtimeClosure) return "return 'DecompiledRuntime'" end
+		deps.env.filtergc = function(kind, options)
+			return if kind == "function" and options.Environment == runtimeEnvironment then { runtimeClosure } else {}
+		end
 		game.DescendantAdded:Fire(runtimeScript)
 		app.Open()
 		flushTasks()
@@ -341,6 +344,7 @@ ChangeBalance(3)]])
 		doubleClick(row(results, "Closure"))
 		flushTasks()
 		assert(row(results, "1") and row(results, "1").Cell2.Text:find("DecompiledRuntime"))
+		assert(row(body.Details.Rows, "Environment"))
 		tab("Search").Activated:Fire()
 		query("livescore")
 		assert(row(results, "Environment.LiveScore").Cell2.Text == "Number")

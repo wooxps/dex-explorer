@@ -712,6 +712,7 @@ Main = (function()
 		env.islclosure = islclosure or is_l_closure
 		env.checkcaller = checkcaller
 		env.getreg = getreg
+		env.getrawmetatable = getrawmetatable or debug.getmetatable
 		env.getgc = getgc
 		if type(filtergc) == "function" then
 			env.filtergc = filtergc

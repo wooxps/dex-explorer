@@ -531,7 +531,7 @@ local function CreateModule(apps: any): any
 		if not target or not apps.InspectorGame.ReferenceCandidates and not apps.InspectorGame.GetGC then
 			return true, "Runtime reference search unavailable"
 		end
-		local ok, candidates = pcall(apps.InspectorGame.ReferenceCandidates or apps.InspectorGame.GetGC, target)
+		local ok, candidates, warning = pcall(apps.InspectorGame.ReferenceCandidates or apps.InspectorGame.GetGC, target)
 		if not ok or type(candidates) ~= "table" then return true, "Runtime reference search unavailable" end
 		if not checkpoint() then return false, nil end
 		local found, keys = {}, {}
@@ -547,6 +547,16 @@ local function CreateModule(apps: any): any
 		for i, candidate in candidates do
 			if i % 64 == 0 and not checkpoint() then return false, nil end
 			if candidate == target then continue end
+			if type(target) == "table" and apps.InspectorGame.GetMetatable then
+				local kind = typeof(candidate)
+				if kind == "table" or kind == "userdata" or kind == "Instance" then
+					local visible, metatable = pcall(getmetatable, candidate)
+					if not visible or metatable ~= nil then
+						local valid, metatable = pcall(apps.InspectorGame.GetMetatable, candidate)
+						if valid and metatable == target then AddReference(candidate, "Metatable") end
+					end
+				end
+			end
 			if type(candidate) == "table" then
 				local key, n
 				n = 0
@@ -594,7 +604,7 @@ local function CreateModule(apps: any): any
 				if not existing[owner] or not existing[owner][label] then Reference(item, entry, nil, label) end
 			end
 		end
-		return true, nil
+		return true, if warning then tostring(#item.References) .. " observed references (" .. warning .. ")" else nil
 	end
 	local function ExpandRuntime(index: any, item: any, checkpoint: () -> boolean): boolean
 		if not item.GCShallow then return true end

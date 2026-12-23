@@ -184,6 +184,16 @@ assert(data.FindRuntimeReferences(runtime, closure, current, id))
 assert(#closure.References == beforeReferences + 3)
 assert(data.FindRuntimeReferences(runtime, closure, current, id))
 assert(#closure.References == beforeReferences + 3)
+local environment = child(runningRoot, "Environment")
+local metaOwner = setmetatable({}, environment.Raw)
+apps.InspectorGame.GetMetatable = getmetatable
+apps.InspectorGame.GetGC = function() return { owner, holder, metaOwner } end
+assert(data.FindRuntimeReferences(runtime, environment, current, id))
+local hasMetatableReference = false
+for _, reference in environment.References do
+	if reference.Name == "Metatable" and reference.Owner.Raw == metaOwner then hasMetatableReference = true end
+end
+assert(hasMetatableReference)
 local gcOwner = runtime.ByValue[owner]
 assert(gcOwner and gcOwner.GCShallow and #gcOwner.Children == 0)
 assert(not data.ExpandRuntime(runtime, gcOwner, function() return false end))

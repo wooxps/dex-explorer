@@ -326,13 +326,21 @@ local function CreateModule(): any
 		local function LoadDetails(): ()
 			if item.FunctionDetailsAttempted or not item.Function and item.Kind ~= "Thread" then return end
 			item.FunctionDetailsAttempted = true
+			Message(if item.Function then "Reading function..." else "Reading thread...")
 			local snapshot = revision
 			task.defer(function()
+				task.wait()
 				if not open or snapshot ~= revision or not table.find(tabs, tab) then
 					item.FunctionDetailsAttempted = nil
 					return
 				end
 				if item.Function then
+					for _, child in item.Root.Children do
+						if child.Name ~= "Environment" or not child.Raw then continue end
+						local ok, matches = pcall(gameSource.HasFunctionEnvironment, item.Function, child.Raw)
+						if ok and matches then item.FunctionEnvironment = child.Target or child end
+						break
+					end
 					local success, source = pcall(gameSource.Decompile, item.Function)
 					if success and source and source ~= "" then item.DecompiledSource = source end
 				elseif item.Kind == "Thread" and item.Raw then
