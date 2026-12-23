@@ -326,7 +326,7 @@ ChangeBalance(3)]])
 		deps.env.getrawmetatable = previousMetatableReader
 		local runtimeKeys = { "getrunningscripts", "getloadedmodules", "getsenv", "getscriptclosure",
 			"getscriptthread", "getallthreads", "getscriptfromthread", "getconstants", "getupvalues",
-			"gettenv", "decompile", "getcallbackvalue", "filtergc" }
+			"gettenv", "decompile", "getcallbackvalue", "getrendersteppedlist", "filtergc" }
 		local previousRuntime = {}
 		local previousEnvironmentReader = Apps.InspectorFunctionEnvironment
 		Apps.InspectorFunctionEnvironment = { Read = function(value)
@@ -356,6 +356,20 @@ ChangeBalance(3)]])
 		deps.env.filtergc = function(kind, options)
 			return if kind == "function" and options.IgnoreExecutor then { gcClosure } else {}
 		end
+		local previousGC = deps.env.getgc
+		local filteredOwner = { Callback = runtimeClosure }
+		deps.env.filtergc = function(_, options)
+			if options.Values then return { filteredOwner } end
+			if options.Keys then error("unsupported key filter") end
+			return {}
+		end
+		deps.env.getgc = function() error("unexpected broad GC scan") end
+		local filtered, filterWarning = Apps.InspectorGame.ReferenceCandidates(runtimeClosure)
+		assert(table.find(filtered, filteredOwner) and filterWarning:find("Some GC filters unavailable"))
+		deps.env.getgc = previousGC
+		deps.env.filtergc = function(kind, options)
+			return if kind == "function" and options.IgnoreExecutor then { gcClosure } else {}
+		end
 		deps.env.gettenv = function(value) assert(value == runtimeThread) return { ThreadScore = 5 } end
 		deps.env.decompile = function(value)
 			if value == runtimeClosure then return "return 'DecompiledRuntime'" end
@@ -365,13 +379,16 @@ ChangeBalance(3)]])
 		deps.env.getcallbackvalue = function(object, property)
 			return if object == callbackOwner and property == "OnInvoke" then runtimeClosure else nil
 		end
+		deps.env.getrendersteppedlist = function()
+			return { { Function = runtimeClosure, Name = "RenderFixture" } }
+		end
 		game.DescendantAdded:Fire(runtimeScript)
 		game.DescendantAdded:Fire(callbackOwner)
 		local callbackNodes = Apps.Explorer.GetNodes()
 		local previousCallbackNode = callbackNodes[callbackOwner]
 		callbackNodes[callbackOwner] = { Obj = callbackOwner }
 		local callbacks = Apps.InspectorGame.CallbackOwners(runtimeClosure, function() return true end)
-		assert(#callbacks == 1 and callbacks[1].Object == callbackOwner)
+		assert(#callbacks == 2 and callbacks[1].Object == callbackOwner)
 		app.Open()
 		flushTasks()
 		tab("Search").Activated:Fire()
@@ -385,6 +402,7 @@ ChangeBalance(3)]])
 		toolbar.Find.Activated:Fire()
 		flushTasks()
 		assert(row(results, "OnInvoke"))
+		assert(row(results, "BindToRenderStep: RenderFixture"))
 		tab("Closure").Activated:Fire()
 		local environmentName = row(body.Details.Rows, "Environment").Cell2.Text
 		row(body.Details.Rows, "Environment").Activated:Fire()

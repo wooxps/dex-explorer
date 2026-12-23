@@ -715,6 +715,7 @@ Main = (function()
 		env.getreg = getreg
 		env.getrawmetatable = getrawmetatable or debug.getmetatable
 		env.getcallbackvalue = getcallbackvalue or getcallbackmember
+		env.getrendersteppedlist = getrendersteppedlist
 		env.getgc = getgc
 		if type(filtergc) == "function" then
 			env.filtergc = filtergc

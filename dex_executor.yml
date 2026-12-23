@@ -77,6 +77,8 @@ globals:
     any: true
   getcallbackmember:
     any: true
+  getrendersteppedlist:
+    any: true
   setreadonly:
     any: true
   isreadonly:

@@ -305,24 +305,35 @@ local function ReferenceCandidates(value: any): any
 		local okTables, tables = pcall(env.filtergc, "table", { Values = { value } }, false)
 		local okKeys, keys = pcall(env.filtergc, "table", { Keys = { value } }, false)
 		local okFunctions, functions = pcall(env.filtergc, "function", { Upvalues = { value } }, false)
-		local okMetatables, metatables = true, {}
-		if type(value) == "table" then
-			if type(env.getrawmetatable) == "function" then
-				okMetatables, metatables = pcall(env.filtergc, "table", { Metatable = value }, false)
-			else
-				warning = "Metatable search unavailable"
+		local validTables = okTables and type(tables) == "table"
+		local validKeys = okKeys and type(keys) == "table"
+		local validFunctions = okFunctions and type(functions) == "table"
+		if validTables or validKeys or validFunctions then
+			candidates = {}
+			if validTables then
+				for _, candidate in tables do candidates[#candidates + 1] = candidate end
+			end
+			if validKeys then
+				for _, candidate in keys do candidates[#candidates + 1] = candidate end
+			end
+			if validFunctions then
+				for _, candidate in functions do candidates[#candidates + 1] = candidate end
+			end
+			if not validTables or not validKeys or not validFunctions then
+				warning = "Some GC filters unavailable"
 			end
 		end
-		if okTables and okKeys and okFunctions and type(tables) == "table"
-			and type(keys) == "table" and type(functions) == "table" then
-			candidates = {}
-			for _, candidate in tables do candidates[#candidates + 1] = candidate end
-			for _, candidate in keys do candidates[#candidates + 1] = candidate end
-			for _, candidate in functions do candidates[#candidates + 1] = candidate end
+		if type(value) == "table" then
+			local okMetatables, metatables
+			if type(env.getrawmetatable) == "function" then
+				okMetatables, metatables = pcall(env.filtergc, "table", { Metatable = value }, false)
+			end
 			if okMetatables and type(metatables) == "table" then
+				if not candidates then candidates = {} end
 				for _, candidate in metatables do candidates[#candidates + 1] = candidate end
-			elseif type(env.getrawmetatable) == "function" then
-				warning = "Metatable search unavailable"
+			else
+				warning = if warning then warning .. "; metatable search unavailable"
+					else "Metatable search unavailable"
 			end
 		end
 	end
@@ -363,19 +374,47 @@ local function ScriptFromEnvironment(environment: any): (Instance?, string?)
 end
 
 local function CallbackOwners(target: (...any) -> ...any, checkpoint: () -> boolean): any
-	if type(env.getcallbackvalue) ~= "function" then return {}, "Callback search unavailable" end
 	local found, scanned = {}, 0
-	for object, node in Apps.Explorer.GetNodes() do
-		scanned += 1
-		if scanned % 128 == 0 and not checkpoint() then return nil end
-		if node.Del or node.Inferred or not node.Obj or node.Obj ~= object then continue end
-		local property = if object.ClassName == "BindableFunction" then "OnInvoke"
-			elseif object.ClassName == "RemoteFunction" then "OnClientInvoke" else nil
-		if not property then continue end
-		local ok, callback = pcall(env.getcallbackvalue, object, property)
-		if ok and callback == target then found[#found + 1] = { Object = object, Property = property } end
+	local warnings = {}
+	if type(env.getcallbackvalue) == "function" then
+		for object, node in Apps.Explorer.GetNodes() do
+			scanned += 1
+			if scanned % 128 == 0 and not checkpoint() then return nil end
+			if node.Del or node.Inferred or not node.Obj or node.Obj ~= object then continue end
+			local property = if object.ClassName == "BindableFunction" then "OnInvoke"
+				elseif object.ClassName == "RemoteFunction" then "OnClientInvoke" else nil
+			if not property then continue end
+			local ok, callback = pcall(env.getcallbackvalue, object, property)
+			if ok and callback == target then found[#found + 1] = { Object = object, Property = property } end
+		end
+	else
+		warnings[#warnings + 1] = "Callback property search unavailable"
 	end
-	return found
+	if type(env.getrendersteppedlist) == "function" then
+		local ok, callbacks = pcall(env.getrendersteppedlist)
+		if ok and type(callbacks) == "table" then
+			local serviceAvailable, runService = pcall(Game.GetService, Game, "RunService")
+			if serviceAvailable then
+				for i, callback in callbacks do
+					if i % 64 == 0 and not checkpoint() then return nil end
+					local readable, callbackFunction, callbackName = pcall(function()
+						return callback.Function, callback.Name
+					end)
+					if readable and callbackFunction == target then
+						found[#found + 1] = { Object = runService,
+							Property = "BindToRenderStep: " .. tostring(callbackName) }
+					end
+				end
+			else
+				warnings[#warnings + 1] = "Render step search unavailable"
+			end
+		else
+			warnings[#warnings + 1] = "Render step search unavailable"
+		end
+	else
+		warnings[#warnings + 1] = "Render step search unavailable"
+	end
+	return found, if #warnings > 0 then table.concat(warnings, "; ") else nil
 end
 
 local function CreateModule(): any
