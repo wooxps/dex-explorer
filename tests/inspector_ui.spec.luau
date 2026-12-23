@@ -216,6 +216,8 @@ ChangeBalance(3)]])
 	end }, { __index = original })
 	body.Details.Header.Options.Activated:Fire()
 	Apps.ContextMenu = original
+	assert(menu.Iconless)
+	for _, option in menu.Items do assert(not option.Icon) end
 	local function command(name)
 		for _, option in menu.Items do
 			if option.Name == name then return option end
@@ -233,6 +235,8 @@ ChangeBalance(3)]])
 	toolbar.Find.Activated:Fire()
 	assert(Settings.InspectorSignatures[1].Values[1] == "Coins" and row(results, "ChangeBalance"))
 	toolbar.SearchField.History.Activated:Fire()
+	assert(menu.Iconless)
+	for _, option in menu.Items do assert(not option.Icon) end
 	command(Settings.InspectorSignatures[1].Name).Submenu[2].OnClick()
 	menu:Hide()
 	assert(#Settings.InspectorSignatures == 0)

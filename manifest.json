@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "07bda2904e3e6466c1cf",
+  "release": "8fa3c006e8fd84807bc7",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -393,9 +393,9 @@
       "sha256": "64bbbf5cd46bd80021ece447c7aaa3d7ea495ad43919e99ca41decbb066bc70c"
     },
     "src/Apps/DataInspector/DataInspector.lua": {
-      "bytes": 32619,
-      "checksum": 1583530168,
-      "sha256": "39f480059bd1f8cf5a82ba7e6162aa854a8c4b27a27dc71465cfd7a1bae7b1d1"
+      "bytes": 32437,
+      "checksum": 1299088205,
+      "sha256": "9de29775c0fad323e5c01f1923f3cbb0ec1adb22e790f0284da308dd41067de0"
     },
     "src/Apps/DataInspector/InspectorData.lua": {
       "bytes": 29636,

@@ -483,7 +483,7 @@ local function CreateModule(): any
 		end
 		menu:Hide()
 		menu:Clear()
-		menu.Iconless = false
+		menu.Iconless = true
 		return menu
 	end
 	local function Copy(text: string): ()
@@ -494,12 +494,12 @@ local function CreateModule(): any
 		if row.Section then return end
 		local item = row.Item
 		local actions = Menu()
-		local function Add(name: string, callback: () -> (), icon: string?): ()
-			actions:Add({ Name = name, OnClick = callback, Icon = icon and Main.GetStudioIcon(icon) })
+		local function Add(name: string, callback: () -> ()): ()
+			actions:Add({ Name = name, OnClick = callback })
 		end
 		if item then
-			Add("Open in New Tab", function() Inspect(item) end, "bridge/external-v2")
-			if not item.Game then Add("Find References", function() Inspect(item, "References") end, "bridge/search") end
+			Add("Open in New Tab", function() Inspect(item) end)
+			if not item.Game then Add("Find References", function() Inspect(item, "References") end) end
 			if item.Root.Source or (item.Root.Runtime and typeof(item.Root.Object) == "Instance") then
 				Add("Open Script", function() OpenSource(item, row.Line or (row.Reference and row.Reference.Line)) end)
 			end
@@ -514,14 +514,14 @@ local function CreateModule(): any
 			end
 			actions:AddDivider()
 		end
-		if row[1] then Add("Copy Key", function() Copy(row[1]) end, "bridge/copy") end
-		local value = if row.Code and item then item.Root.Source:split("\n")[row.Line]
+		if row[1] then Add("Copy Key", function() Copy(row[1]) end) end
+		local value = if row.Code and item then string.split(item.DecompiledSource or item.Root.Source, "\n")[row.Line]
 			elseif pane == "Details" or row.Constant then row[2] elseif item then item.Copy or item.Value else row[2]
-		if value ~= nil then Add("Copy Value", function() Copy(value) end, "bridge/copy") end
+		if value ~= nil then Add("Copy Value", function() Copy(value) end) end
 		if item then
 			Add("Copy Path", function()
 				Copy(if item.Game then gameSource.CopyPath(item) else item.Path)
-			end, "bridge/connection-v2")
+			end)
 		end
 		if button then actions:ShowAtButton(button, true) else actions:Show() end
 	end
@@ -589,7 +589,7 @@ local function CreateModule(): any
 				if type(signature) ~= "table" or type(signature.Name) ~= "string"
 					or type(signature.Values) ~= "table" then continue end
 				count += 1
-				popup:Add({ Name = signature.Name, Icon = Main.GetStudioIcon("native/editor/completion/function"),
+				popup:Add({ Name = signature.Name,
 					Submenu = {
 						{ Name = "Find Matches", OnClick = function() UseSignature(signature) end },
 						{ Name = "Remove Signature", OnClick = function()
