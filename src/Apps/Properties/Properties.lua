@@ -1382,6 +1382,20 @@ local function CreateModule(): any
 		ReadHiddenProperty = type(gethiddenproperty) == "function" and gethiddenproperty or nil,
 	})
 	Properties.GetPropVal = propertyReader.Read
+	function Properties.GetSharedValue(row: any): (boolean, any)
+		local prop, object = row.BoundProperty, row.BoundObject
+		if not object or prop.MultiType then return false, nil end
+		local kind = prop.ValueType
+		local value = propertyReader.Read(prop, object)
+		if kind.Name == "PhysicalProperties" and value then
+			local key = prop.Class .. "." .. prop.Name .. "."
+			for _, field in Properties.ConflictSubProps.PhysicalProperties do
+				if not autoUpdateObjs[key .. field] then return false, nil end
+			end
+		end
+		return value ~= nil or kind.Category == "Class" or kind.Name == "PhysicalProperties", value
+	end
+
 	Properties.GetFirstPropVal = function(property)
 		return propertyReader.Read(property, Properties.FindFirstObjWhichIsA(property.Class))
 	end

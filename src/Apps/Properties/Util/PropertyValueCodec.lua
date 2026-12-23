@@ -10,6 +10,43 @@ end
 
 local numberTypes = { int = true, int64 = true, float = true, double = true }
 
+local function Number(value: number): string
+	if value ~= value then return "(0/0)" end
+	if value == math.huge then return "math.huge" end
+	if value == -math.huge then return "-math.huge" end
+	return tostring(value)
+end
+
+local function Construct(name: string, ...: number): string
+	local args = table.create(select("#", ...))
+	for i = 1, select("#", ...) do
+		args[i] = Number(select(i, ...))
+	end
+	return name .. ".new(" .. table.concat(args, ", ") .. ")"
+end
+
+local function Quote(text: string): string
+	return '"' .. Lib.FormatLuaString(text) .. '"'
+end
+
+local function Color(value: Color3): string
+	local r, g, b = math.round(value.R * 255), math.round(value.G * 255), math.round(value.B * 255)
+	local rgb = Color3.fromRGB(r, g, b)
+	if rgb.R == value.R and rgb.G == value.G and rgb.B == value.B then
+		return `Color3.fromRGB({r}, {g}, {b})`
+	end
+	return Construct("Color3", value.R, value.G, value.B)
+end
+
+local function Vector(value: Vector3): string
+	return Construct("Vector3", value.X, value.Y, value.Z)
+end
+
+local function InstanceExpression(value: Instance, path: (Instance, boolean) -> string): string?
+	if value ~= game and not value:IsDescendantOf(game) then return nil end
+	return path(value, true)
+end
+
 local function parseNumbers(text: string, minimum: number, maximum: number)
 	local parts = string.split((text:gsub("[{}]", "")), ",")
 	if #parts < minimum or #parts > maximum then
@@ -135,6 +172,56 @@ local function Main()
 			return value.Min .. ", " .. value.Max
 		end
 		return tostring(value)
+	end
+
+	function ValueCodec.ToLuau(value: any, path: (Instance, boolean) -> string): string?
+		local kind = typeof(value)
+		if value == nil or kind == "boolean" or kind == "EnumItem" then return tostring(value) end
+		if kind == "string" then return Quote(value) end
+		if kind == "number" then return Number(value) end
+		if kind == "Instance" then return InstanceExpression(value, path) end
+		if kind == "Color3" then return Color(value) end
+		if kind == "BrickColor" then return Construct(kind, value.Number) end
+		if kind == "Vector2" or kind == "Vector2int16" then return Construct(kind, value.X, value.Y) end
+		if kind == "Vector3" or kind == "Vector3int16" then return Construct(kind, value.X, value.Y, value.Z) end
+		if kind == "CFrame" then return Construct(kind, value:GetComponents()) end
+		if kind == "UDim" then return Construct(kind, value.Scale, value.Offset) end
+		if kind == "UDim2" then return Construct(kind, value.X.Scale, value.X.Offset, value.Y.Scale, value.Y.Offset) end
+		if kind == "NumberRange" then return Construct(kind, value.Min, value.Max) end
+		if kind == "Rect" then return Construct(kind, value.Min.X, value.Min.Y, value.Max.X, value.Max.Y) end
+		if kind == "Ray" then return `Ray.new({Vector(value.Origin)}, {Vector(value.Direction)})` end
+		if kind == "Font" then return `Font.new({Quote(value.Family)}, {value.Weight}, {value.Style})` end
+		if kind == "DateTime" then return `DateTime.fromUnixTimestampMillis({value.UnixTimestampMillis})` end
+		if kind == "PhysicalProperties" then
+			local args = { value.Density, value.Friction, value.Elasticity, value.FrictionWeight, value.ElasticityWeight }
+			local ok, absorption = pcall(function(): number return value.AcousticAbsorption end)
+			if ok then args[6] = absorption end
+			return Construct(kind, table.unpack(args))
+		end
+		if kind == "ColorSequence" or kind == "NumberSequence" then
+			local points = {}
+			for i, point in value.Keypoints do
+				points[i] = if kind == "ColorSequence"
+					then `ColorSequenceKeypoint.new({Number(point.Time)}, {Color(point.Value)})`
+					else Construct("NumberSequenceKeypoint", point.Time, point.Value, point.Envelope)
+			end
+			return kind .. ".new({" .. table.concat(points, ", ") .. "})"
+		end
+		if kind == "Axes" or kind == "Faces" then
+			local items = {}
+			local enum = if kind == "Axes" then Enum.Axis else Enum.NormalId
+			for _, item in enum:GetEnumItems() do
+				if value[item.Name] then table.insert(items, tostring(item)) end
+			end
+			return kind .. ".new(" .. table.concat(items, ", ") .. ")"
+		end
+		if kind == "Content" then
+			if value == Content.none then return "Content.none" end
+			if value.Uri then return `Content.fromUri({Quote(value.Uri)})` end
+			local object = value.Object and InstanceExpression(value.Object, path)
+			if object then return `Content.fromObject({object})` end
+		end
+		return nil
 	end
 
 	return ValueCodec

@@ -186,6 +186,7 @@ Main = (function()
 		"StudioPropertiesView",
 		"PropertyColumnSplitter",
 		"PropertyValueCodec",
+		"PropertyContextMenu",
 		"PropertySchema",
 		"PropertyVisibility",
 		"PropertyReader",
@@ -592,6 +593,7 @@ Main = (function()
 				or v == "ReferenceScan"
 				or v == "ActivitySession"
 				or v == "TerminalCommands"
+				or v == "PropertyContextMenu"
 				or v == "AIBridge"
 				or v == "MacroEngine"
 				or v == "MacroStore"

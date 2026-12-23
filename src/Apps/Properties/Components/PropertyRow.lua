@@ -125,6 +125,15 @@ local function CreateModule()
 			end)
 			checkboxes[index] = newCheckbox
 
+			local function ShowValueMenu(): ()
+				Apps.PropertyContextMenu.Show(row)
+			end
+			newEntry.MouseButton2Click:Connect(ShowValueMenu)
+			valueFrame.ValueBox.MouseButton2Click:Connect(ShowValueMenu)
+			valueFrame.ColorButton.MouseButton2Click:Connect(ShowValueMenu)
+			valueFrame.RightButton.MouseButton2Click:Connect(ShowValueMenu)
+			newCheckbox.Gui.MouseButton2Click:Connect(ShowValueMenu)
+
 			local iconFrame = Main.MiscIcons:GetLabel()
 			iconFrame.Position = UDim2.new(0, 2, 0, 3)
 			iconFrame.Parent = newEntry.ValueFrame.RightButton

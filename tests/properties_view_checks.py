@@ -1114,7 +1114,9 @@ Properties.FullNameFrameAttach={SetData=function() end,Enable=function() attache
 local dropdown = (function()
 """ + (ROOT/'src/Apps/Properties/Components/PropertyDropdown.lua').read_text(encoding='utf-8') + """
 end)().Main()
-module.InitDeps({Main=Main,Lib=Lib,Apps={PropertyDropdown=dropdown},service=service})
+local rightClicks = {}
+local context = { Show = function(entry) table.insert(rightClicks, entry) end }
+module.InitDeps({Main=Main,Lib=Lib,Apps={PropertyDropdown=dropdown,PropertyContextMenu=context},service=service})
 local items={{CategoryName="Appearance"}}
 Properties.Index=0
 local boxes = {}
@@ -1175,6 +1177,11 @@ assert(presses==2 and selected==items[1])
 row.GuiElems.ValueBox.MouseButton1Down:Fire()
 assert(presses==3)
 local cell, button=row.GuiElems.ValueFrame,row.GuiElems.ValueBox
+for _, control in { row.Gui, button, row.GuiElems.ColorButton, row.GuiElems.RightButton, boxes[1].Gui } do
+ control.MouseButton2Click:Fire()
+ assert(rightClicks[#rightClicks]==row)
+end
+assert(#rightClicks==5 and presses==3 and edits==2, "the row and value controls share one right-click menu without editing")
 row.Editing=true
 row.GuiElems.EnumArrow.Visible=true
 row.PaintHover()

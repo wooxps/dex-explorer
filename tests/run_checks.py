@@ -190,6 +190,7 @@ local propertyControl=(function()
 end)()
 propertyControl.InitDeps(deps)
 local propertyApi=propertyControl.Main()
+propertyControl.InitAfterMain()
 assert(type(propertyApi)=="table", "Properties main returns an API")
 assert(table.find(propertyApi.AllowedAttributeTypes,"CFrame") and propertyApi.DefaultPropValue.CFrame)
 assert(table.find(propertyApi.AllowedAttributeTypes,"Font") and propertyApi.DefaultPropValue.Font)
@@ -200,6 +201,8 @@ assert(propertyApi.StringToValue({ValueType={Name="int"}},"42")==42)
 assert(propertyApi.GetPropVal({Name="Enabled",ValueType={Name="bool"}},{Enabled=false})==false)
 BrickColor,NumberSequence,ColorSequence,NumberRange=savedBrickColor,savedNumberSequence,savedColorSequence,savedNumberRange
 print("PASS: complete Properties controller loads and wires its real component APIs")
+''', (root / 'tests/property_context_menu.spec.luau').read_text(encoding='utf-8').replace(
+    '-- PropertyContextMenu', ui_source('PropertyContextMenu')), '''
 end
 ''']
 parts += [(root / 'tests/attribute_dialog_mock.luau').read_text(encoding='utf-8'),

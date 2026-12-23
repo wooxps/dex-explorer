@@ -20,6 +20,10 @@ Hover over an icon in the main menu to see the tool's name. Open a tool from the
 
 Select an object in Explorer to show its properties. Select several objects to change their properties together.
 
+Right-click a property name or value to open its menu. **Copy Value** uses the displayed formatting and copies strings in full. **Copy Value as Luau** copies a paste-ready expression, such as `Color3.fromRGB(255, 128, 0)`. When several objects are selected, you can copy a value they share, including an individual component such as Position.X.
+
+For a property that points to another instance, choose **Show in Explorer** to select that instance and reveal its location. Dex clears the Explorer search if it hides the target. The property stays unchanged.
+
 Type in the Explorer search field to filter the tree. You can search for a name or combine a class with property values:
 
 | Search | Finds |
