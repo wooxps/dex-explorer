@@ -173,6 +173,25 @@ assert(runningRoot.Runtime == "Running" and closure.Upvalues[1].Value == "93")
 assert(child(closure.Upvalues[2], "Item").Value == "LiveItem")
 assert(data.Match(closure, "livetoken", "Constants") and data.Match(closure, "93", "Upvalues"))
 assert(#runtime.Threads == 1 and runtime.Threads[1].State == "Dead")
+local owner = { Function = liveClosure, [liveClosure] = "key" }
+local function holder() end
+apps.InspectorGame.GetGC = function() return { owner, holder } end
+apps.InspectorGame.GetUpvalues = function(value)
+	return if value == holder then { liveClosure } else { 93, { Item = "LiveItem" } }
+end
+local beforeReferences = #closure.References
+assert(data.FindRuntimeReferences(runtime, closure, current, id))
+assert(#closure.References == beforeReferences + 3)
+assert(data.FindRuntimeReferences(runtime, closure, current, id))
+assert(#closure.References == beforeReferences + 3)
+local gcOwner = runtime.ByValue[owner]
+assert(gcOwner and gcOwner.GCShallow and #gcOwner.Children == 0)
+assert(not data.ExpandRuntime(runtime, gcOwner, function() return false end))
+assert(gcOwner.GCShallow and #gcOwner.Children == 0)
+assert(data.ExpandRuntime(runtime, gcOwner, current))
+assert(not gcOwner.GCShallow and child(gcOwner, "Function").Target == closure)
+closure.DecompiledSource = "local result = 1\nreturn result"
+assert(#rows.Source(closure) == 2)
 apps.InspectorGame = previousGame
 print("PASS: closed script source, top-level literals, nested captures, access failures, independent limits and cancellation")
 print("PASS: large shared tables keep document and plugin inspection available")

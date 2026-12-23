@@ -134,8 +134,8 @@ local function CreateModule(apps: any): any
 		return output
 	end
 	function rows.Source(entry: any): any
-		local line = entry.Line or 1
-		local source = entry.Root.Source
+		local line = if entry.DecompiledSource then 1 else entry.Line or 1
+		local source = entry.DecompiledSource or entry.Root.Source
 		local start = 1
 		for _ = 2, line do
 			local pos = source:find("\n", start, true)
@@ -144,7 +144,8 @@ local function CreateModule(apps: any): any
 		end
 		local parts = {}
 		local total = 0
-		for _ = line, math.min(entry.Last or line, line + 399) do
+		for _ = line, math.min(if entry.DecompiledSource then 400 else entry.Last or line, line + 399) do
+			if start > #source then break end
 			local pos = source:find("\n", start, true) or (#source + 1)
 			local text = source:sub(start, pos - 1):gsub("\t", "    ")
 			total += #text
@@ -189,6 +190,16 @@ local function CreateModule(apps: any): any
 			if item.Root.Runtime then Field("Data", "Runtime") end
 			if item.Runtime then Field("Status", item.Runtime) end
 			if item.Root.Runtime and item.Root.Location then Field("Path", item.Root.Location) end
+			if item.FunctionEnvironment then
+				Field("Environment", item.FunctionEnvironment.Path, item.FunctionEnvironment)
+			elseif item.Function then
+				for _, child in item.Root.Children do
+					if child.Name == "Environment" then Field("Script environment", child.Path, child) break end
+				end
+			end
+			if item.ThreadEnvironment then
+				Field("Thread environment", item.ThreadEnvironment.Path, item.ThreadEnvironment)
+			end
 			if item.State then Field("State", item.State) end
 			if item.Suffix then
 				Field("Instance", item.Location)

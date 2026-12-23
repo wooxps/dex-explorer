@@ -314,7 +314,8 @@ ChangeBalance(3)]])
 		local function runtimeClosure() end
 		local runtimeEnvironment = { LiveScore = 73 }
 		local runtimeKeys = { "getrunningscripts", "getloadedmodules", "getsenv", "getscriptclosure",
-			"getscriptthread", "getallthreads", "getscriptfromthread", "getconstants", "getupvalues" }
+			"getscriptthread", "getallthreads", "getscriptfromthread", "getconstants", "getupvalues",
+			"gettenv", "decompile" }
 		local previousRuntime = {}
 		for _, key in runtimeKeys do previousRuntime[key] = deps.env[key] end
 		deps.env.getrunningscripts = function() return { runtimeScript } end
@@ -328,6 +329,8 @@ ChangeBalance(3)]])
 		end
 		deps.env.getconstants = function(value) assert(value == runtimeClosure) return { "RuntimeToken" } end
 		deps.env.getupvalues = function(value) assert(value == runtimeClosure) return { 73 } end
+		deps.env.gettenv = function(value) assert(value == runtimeThread) return { ThreadScore = 5 } end
+		deps.env.decompile = function(value) assert(value == runtimeClosure) return "return 'DecompiledRuntime'" end
 		game.DescendantAdded:Fire(runtimeScript)
 		app.Open()
 		flushTasks()
@@ -335,6 +338,10 @@ ChangeBalance(3)]])
 		toolbar.SearchField.Clear.Activated:Fire()
 		query("runtimetoken")
 		assert(row(results, "Closure") and row(body.Details.Rows, "Data").Cell2.Text == "Runtime")
+		doubleClick(row(results, "Closure"))
+		flushTasks()
+		assert(row(results, "1") and row(results, "1").Cell2.Text:find("DecompiledRuntime"))
+		tab("Search").Activated:Fire()
 		query("livescore")
 		assert(row(results, "Environment.LiveScore").Cell2.Text == "Number")
 		assert(row(body.Details.Rows, "Value").Cell2.Text == "73")
@@ -342,6 +349,12 @@ ChangeBalance(3)]])
 		flushTasks()
 		assert(row(results, "RuntimeFixture").Cell3.Text == "Suspended")
 		assert(content.Status.Text == "2 threads")
+		doubleClick(row(results, "RuntimeFixture"))
+		flushTasks()
+		assert(row(body.Details.Rows, "Thread environment"))
+		tab("Search").Activated:Fire()
+		tab("Closure").Close.Activated:Fire()
+		tab("RuntimeFixture").Close.Activated:Fire()
 		app.Hide()
 		for _, key in runtimeKeys do deps.env[key] = previousRuntime[key] end
 		game.DescendantRemoving:Fire(runtimeScript)

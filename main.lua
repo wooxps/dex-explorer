@@ -707,6 +707,8 @@ Main = (function()
 
 		env.getupvalues = debug.getupvalues or getupvalues or getupvals
 		env.getconstants = debug.getconstants or getconstants or getconsts
+		env.getprotos = debug.getprotos or getprotos
+		env.getproto = debug.getproto or getproto
 		env.islclosure = islclosure or is_l_closure
 		env.checkcaller = checkcaller
 		env.getreg = getreg

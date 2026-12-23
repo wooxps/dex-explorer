@@ -109,6 +109,10 @@ globals:
     any: true
   getupvalues:
     any: true
+  getprotos:
+    any: true
+  getproto:
+    any: true
   getupvalue:
     any: true
   setupvalue:

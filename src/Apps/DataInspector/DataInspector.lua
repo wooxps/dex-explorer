@@ -194,8 +194,9 @@ local function CreateModule(): any
 			return open and ticket == renderRevision and input == inputRevision and snapshot == revision
 		end
 		local item = index.ById[active.Id]
-		local source = item and item.Root.Source ~= nil
-		local preview = active.Mode == "Inspect" and source and item.Kind ~= "Table" and item ~= item.Root
+		local source = item and (item.Root.Source ~= nil or item.DecompiledSource ~= nil)
+		local preview = active.Mode == "Inspect" and source and item.Kind ~= "Table"
+			and (item ~= item.Root or item.DecompiledSource ~= nil)
 		active.Source = source or (item and item.Root.Runtime and typeof(item.Root.Object) == "Instance")
 		local scope = index.ById[active.Scope]
 		active.ScopeName = scope and ("Search " .. scope.Name)
@@ -219,7 +220,8 @@ local function CreateModule(): any
 		elseif active.Mode == "References" then
 			view.Left.Set({ { "Name", 0 }, { "Location", 0.5 } }, rows.References(item), "No references found", active.Ref)
 			Details(Selected())
-			Message(Count(#item.References, "reference"))
+			Message(item.ReferenceStatus or (if item.ReferencesScanned and item.Raw
+				then Count(#item.References, "observed reference") else Count(#item.References, "reference")))
 		elseif preview then
 			view.Left.Set({ { "Line", 0 }, { "Source", 0.13 } }, rows.Source(item), "Source preview unavailable")
 			view.Refs.Set({ { "References (" .. #item.References .. ")", 0 }, { "Location", 0.5 } },
@@ -287,6 +289,12 @@ local function CreateModule(): any
 	function events.Close(tab: any): ()
 		local i = table.find(tabs, tab)
 		if not i or tab.Fixed then return end
+		if tab.Mode == "References" and index then
+			local item = index.ById[tab.Id]
+			if item and item.ReferenceStatus == "Finding runtime references..." then
+				item.ReferencesScanned, item.ReferenceStatus = nil, nil
+			end
+		end
 		table.remove(tabs, i)
 		for _, stack in { past, future } do
 			for j = #stack, 1, -1 do
@@ -299,19 +307,93 @@ local function CreateModule(): any
 		if not item then return end
 		item = item.Target or item
 		mode = mode or "Inspect"
-		for _, tab in tabs do
-			if tab.Id == item.Id and tab.Mode == mode then Activate(tab) return end
+		local tab
+		for _, existing in tabs do
+			if existing.Id == item.Id and existing.Mode == mode then tab = existing break end
 		end
-		local title = if mode == "References" then "Refs: " .. item.Name elseif mode == "Signature" then "Signature" else item.Name
-		local tab = Tab(title, mode, item.Icon or item.Kind, item.Id)
-		tab.Project = item.Root.Location ~= nil
-		if mode == "Signature" then
-			for i, value in item.Constants do
-				if i <= 16 then tab.Checked[value] = true end
+		if not tab then
+			local title = if mode == "References" then "Refs: " .. item.Name elseif mode == "Signature" then "Signature" else item.Name
+			tab = Tab(title, mode, item.Icon or item.Kind, item.Id)
+			tab.Project = item.Root.Location ~= nil
+			if mode == "Signature" then
+				for i, value in item.Constants do
+					if i <= 16 then tab.Checked[value] = true end
+				end
 			end
+			table.insert(tabs, tab)
 		end
-		table.insert(tabs, tab)
 		Activate(tab)
+		local function LoadDetails(): ()
+			if item.FunctionDetailsAttempted or not item.Function and item.Kind ~= "Thread" then return end
+			item.FunctionDetailsAttempted = true
+			local snapshot = revision
+			task.defer(function()
+				if not open or snapshot ~= revision or not table.find(tabs, tab) then
+					item.FunctionDetailsAttempted = nil
+					return
+				end
+				if item.Function then
+					local success, source = pcall(gameSource.Decompile, item.Function)
+					if success and source and source ~= "" then item.DecompiledSource = source end
+				elseif item.Kind == "Thread" and item.Raw then
+					local ok, environment = pcall(gameSource.GetThreadEnvironment, item.Raw)
+					if ok and type(environment) == "table" then
+						item.ThreadEnvironment = Apps.InspectorData.AttachRuntime(index, environment, Identity)
+					end
+				end
+				if not open or snapshot ~= revision or not table.find(tabs, tab) then
+					item.FunctionDetailsAttempted = nil
+					return
+				end
+				if active == tab then Render() end
+			end)
+		end
+		if mode == "References" and item.Raw and not item.ReferencesScanned then
+			item.ReferencesScanned = true
+			item.ReferenceStatus = "Finding runtime references..."
+			Render()
+			local snapshot = revision
+			task.defer(function()
+				local deadline = os.clock() + 0.004
+				local function Current(): boolean
+					if os.clock() >= deadline then
+						task.wait()
+						deadline = os.clock() + 0.004
+					end
+					return open and snapshot == revision and table.find(tabs, tab) ~= nil
+				end
+				if not Current() then return end
+				local complete, status = Apps.InspectorData.FindRuntimeReferences(index, item, Current, Identity)
+				if not complete or not Current() then
+					if snapshot == revision then item.ReferencesScanned, item.ReferenceStatus = nil, nil end
+					return
+				end
+				item.ReferenceStatus = status
+				if active == tab then Render() end
+			end)
+		end
+		if mode == "Inspect" and item.GCShallow and not item.ExpansionPending then
+			item.ExpansionPending = true
+			local snapshot = revision
+			task.defer(function()
+				local deadline = os.clock() + 0.004
+				local function Current(): boolean
+					if os.clock() >= deadline then
+						task.wait()
+						deadline = os.clock() + 0.004
+					end
+					return open and snapshot == revision and table.find(tabs, tab) ~= nil
+				end
+				if not Current() or not Apps.InspectorData.ExpandRuntime(index, item, Current) then
+					item.ExpansionPending = nil
+					return
+				end
+				item.ExpansionPending = nil
+				if active == tab then Render() end
+				LoadDetails()
+			end)
+		end
+		if mode == "Inspect" then LoadDetails() end
 	end
 	function events.Toggle(row: any): ()
 		if row.Section then

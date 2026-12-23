@@ -294,7 +294,7 @@ local function SortChildren(items: any, checkpoint: () -> boolean): boolean
 end
 
 local function Runtime(index: any, input: any, seen: any, checkpoint: () -> boolean, reader: any): boolean
-	local root = Root(index, input)
+	local root = input.Root or Root(index, input)
 	local scanned = 0
 	local function Visit(parent: any, name: string, value: any, depth: number): any
 		local kind = typeof(value)
@@ -302,8 +302,10 @@ local function Runtime(index: any, input: any, seen: any, checkpoint: () -> bool
 		local direct = (input.Include or input.Runtime) and depth == 0
 		local entry = if direct then root else Add(index, parent, name, label, Text(value), nil)
 		if kind == "string" then entry.Copy = value end
-		local reference = kind == "table" or kind == "thread" or kind == "function" or type(value) == "userdata"
+		local reference = kind == "table" or kind == "thread" or kind == "function"
+			or kind == "Instance" or type(value) == "userdata"
 		if reference then
+			entry.Raw = value
 			entry.Target = seen[value]
 			if entry.Target then
 				entry.Value = entry.Target.Path
@@ -311,6 +313,7 @@ local function Runtime(index: any, input: any, seen: any, checkpoint: () -> bool
 				return entry
 			end
 			seen[value] = entry
+			index.ByValue[value] = entry
 			if not direct then Reference(entry, parent, nil, entry.Name) end
 		end
 		if kind == "thread" then
@@ -318,6 +321,7 @@ local function Runtime(index: any, input: any, seen: any, checkpoint: () -> bool
 			InspectThread(entry, value)
 			table.insert(index.Threads, entry)
 		elseif kind == "function" then
+			if input.Runtime then entry.Function = value end
 			if debug and debug.info then
 				local ok, file, line = pcall(debug.info, value, "sl")
 				if ok then entry.File, entry.Line = file, line end
@@ -343,6 +347,16 @@ local function Runtime(index: any, input: any, seen: any, checkpoint: () -> bool
 				end
 			end
 			if entry.Constants or entry.Upvalues then table.insert(index.Functions, entry) end
+			if input.Runtime and entry.Name:sub(1, 7) == "Closure" and reader and reader.ActiveClosures then
+				local ok, closures = pcall(reader.ActiveClosures, value, checkpoint)
+				if ok and type(closures) == "table" then
+					for i, closure in closures do
+						if i % 32 == 0 and not checkpoint() then return nil end
+						if depth >= 24 then index.Limited = true break end
+						if not Visit(entry, "Closure " .. i, closure, depth + 1) then return nil end
+					end
+				end
+			end
 		elseif kind == "Instance" then
 			entry.Object = value
 			entry.Kind = value.ClassName
@@ -378,7 +392,7 @@ end
 local function CreateModule(apps: any): any
 	local function NewIndex(): any
 		return {
-			Roots = {}, All = {}, ById = {}, Counts = {}, Threads = {}, Functions = {},
+			Roots = {}, All = {}, ById = {}, ByValue = {}, Counts = {}, Threads = {}, Functions = {},
 			Skipped = 0, Bytes = 0, Unavailable = 0,
 		}
 	end
@@ -511,7 +525,133 @@ local function CreateModule(apps: any): any
 		end
 		return query == "" or entry.Search:find(query, 1, true) ~= nil, nil
 	end
-	return table.freeze({ Build = Build, Project = Project, Attach = Attach, Match = Match, Text = Text })
+	local function FindRuntimeReferences(index: any, item: any, checkpoint: () -> boolean,
+		identity: (any) -> string): (boolean, string?)
+		local target = item.Raw
+		if not target or not apps.InspectorGame.ReferenceCandidates and not apps.InspectorGame.GetGC then
+			return true, "Runtime reference search unavailable"
+		end
+		local ok, candidates = pcall(apps.InspectorGame.ReferenceCandidates or apps.InspectorGame.GetGC, target)
+		if not ok or type(candidates) ~= "table" then return true, "Runtime reference search unavailable" end
+		if not checkpoint() then return false, nil end
+		local found, keys = {}, {}
+		local function AddReference(owner: any, label: string): ()
+			local labels = keys[owner]
+			if not labels then
+				labels = {}
+				keys[owner] = labels
+				found[#found + 1] = owner
+			end
+			labels[label] = true
+		end
+		for i, candidate in candidates do
+			if i % 64 == 0 and not checkpoint() then return false, nil end
+			if candidate == target then continue end
+			if type(candidate) == "table" then
+				local key, n
+				n = 0
+				while true do
+					n += 1
+					if n % 64 == 0 and not checkpoint() then return false, nil end
+					local valid, nextKey, value = pcall(next, candidate, key)
+					if not valid or nextKey == nil then break end
+					key = nextKey
+					if value == target then AddReference(candidate, Text(key)) end
+					if key == target then AddReference(candidate, "Key: " .. Text(value)) end
+				end
+			elseif type(candidate) == "function" and apps.InspectorGame.GetUpvalues then
+				local valid, values = pcall(apps.InspectorGame.GetUpvalues, candidate)
+				if not valid or type(values) ~= "table" then continue end
+				local n = 0
+				for key, value in values do
+					n += 1
+					if n % 64 == 0 and not checkpoint() then return false, nil end
+					if value == target then AddReference(candidate, "Upvalue " .. tostring(key)) end
+				end
+			end
+		end
+		if not checkpoint() then return false, nil end
+		local existing = {}
+		for _, reference in item.References do
+			local owner = reference.Owner.Raw
+			if owner then
+				if not existing[owner] then existing[owner] = {} end
+				existing[owner][reference.Name] = true
+			end
+		end
+		for _, owner in found do
+			local entry = index.ByValue[owner]
+			if not entry then
+				local kind = typeof(owner)
+				local id = identity(owner)
+				local name = kind:sub(1, 1):upper() .. kind:sub(2) .. " " .. id
+				entry = Root(index, { Id = "gc/" .. id, Name = name,
+					Kind = kind:sub(1, 1):upper() .. kind:sub(2), Runtime = "GC" })
+				entry.Raw, entry.Value, entry.GCShallow = owner, Text(owner), true
+				index.ByValue[owner] = entry
+			end
+			for label in keys[owner] do
+				if not existing[owner] or not existing[owner][label] then Reference(item, entry, nil, label) end
+			end
+		end
+		return true, nil
+	end
+	local function ExpandRuntime(index: any, item: any, checkpoint: () -> boolean): boolean
+		if not item.GCShallow then return true end
+		local staged = NewIndex()
+		local input = { Id = item.Id, Name = item.Name, Kind = item.Kind, Runtime = "GC", Value = item.Raw }
+		if not Runtime(staged, input, {}, checkpoint, apps.InspectorGame) then return false end
+		if not checkpoint() then return false end
+		local root = staged.Roots[1]
+		for _, entry in staged.All do
+			entry.Root = item
+			if entry.Parent == root then entry.Parent = item end
+			if entry.Target == root then entry.Target = item end
+			if entry.Raw and index.ByValue[entry.Raw] and entry.Raw ~= item.Raw then
+				entry.Target = index.ByValue[entry.Raw]
+			end
+			for _, reference in entry.References do
+				if reference.Owner == root then reference.Owner = item end
+			end
+			entry.Search = table.concat({ entry.Name, entry.Kind, entry.Value, item.Name }, "\n"):lower()
+			index.ById[entry.Id] = entry
+			index.All[#index.All + 1] = entry
+		end
+		for _, reference in root.References do
+			if reference.Owner == root then reference.Owner = item end
+			item.References[#item.References + 1] = reference
+		end
+		for value, entry in staged.ByValue do
+			if not index.ByValue[value] then
+				index.ByValue[value] = if entry == root then item else entry
+			end
+		end
+		for _, entry in staged.Functions do
+			index.Functions[#index.Functions + 1] = if entry == root then item else entry
+		end
+		for _, entry in staged.Threads do
+			index.Threads[#index.Threads + 1] = if entry == root then item else entry
+		end
+		item.Children = root.Children
+		item.Function, item.Constants, item.Upvalues = root.Function, root.Constants, root.Upvalues
+		item.File, item.Line, item.Frames = root.File, root.Line, root.Frames
+		item.State, item.Metatable, item.Value = root.State, root.Metatable, root.Value
+		item.GCShallow = nil
+		return true
+	end
+	local function AttachRuntime(index: any, value: any, identity: (any) -> string): any
+		local entry = index.ByValue[value]
+		if entry then return entry end
+		local kind = typeof(value)
+		local id = identity(value)
+		entry = Root(index, { Id = "gc/" .. id, Name = kind:sub(1, 1):upper() .. kind:sub(2) .. " " .. id,
+			Kind = kind:sub(1, 1):upper() .. kind:sub(2), Runtime = "GC" })
+		entry.Raw, entry.Value, entry.GCShallow = value, Text(value), true
+		index.ByValue[value] = entry
+		return entry
+	end
+	return table.freeze({ Build = Build, Project = Project, Attach = Attach, Match = Match, Text = Text,
+		FindRuntimeReferences = FindRuntimeReferences, ExpandRuntime = ExpandRuntime, AttachRuntime = AttachRuntime })
 end
 
 return table.freeze({ Main = CreateModule })

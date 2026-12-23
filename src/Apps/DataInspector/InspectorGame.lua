@@ -264,11 +264,67 @@ local function GetUpvalues(value: (...any) -> ...any): any
 	return env.getupvalues(value)
 end
 
+local function ActiveClosures(value: (...any) -> ...any, checkpoint: () -> boolean): any
+	if type(env.getprotos) ~= "function" or type(env.getproto) ~= "function" then return nil end
+	local protos = env.getprotos(value)
+	local active = {}
+	for i in protos do
+		if i % 32 == 0 and not checkpoint() then return nil end
+		local ok, functions = pcall(env.getproto, value, i, true)
+		if not ok or type(functions) ~= "table" then continue end
+		for _, closure in functions do
+			if type(closure) == "function" then table.insert(active, closure) end
+		end
+	end
+	return active
+end
+
+local function Decompile(value: (...any) -> ...any): string?
+	if type(env.decompile) ~= "function" then return nil end
+	local source = env.decompile(value)
+	return if type(source) == "string" then source else nil
+end
+
+local function GetGC(): any
+	if type(env.getgc) ~= "function" then return nil end
+	return env.getgc(true)
+end
+
+local function ReferenceCandidates(value: any): any
+	local candidates
+	if type(env.filtergc) == "function" then
+		local okTables, tables = pcall(env.filtergc, "table", { Values = { value } }, false)
+		local okKeys, keys = pcall(env.filtergc, "table", { Keys = { value } }, false)
+		local okFunctions, functions = pcall(env.filtergc, "function", { Upvalues = { value } }, false)
+		if okTables and okKeys and okFunctions and type(tables) == "table"
+			and type(keys) == "table" and type(functions) == "table" then
+			candidates = {}
+			for _, candidate in tables do candidates[#candidates + 1] = candidate end
+			for _, candidate in keys do candidates[#candidates + 1] = candidate end
+			for _, candidate in functions do candidates[#candidates + 1] = candidate end
+		end
+	end
+	if not candidates then candidates = GetGC() end
+	if type(candidates) == "table" and type(env.getreg) == "function" then
+		local ok, registry = pcall(env.getreg)
+		if ok and type(registry) == "table" then candidates[#candidates + 1] = registry end
+	end
+	return candidates
+end
+
+local function GetThreadEnvironment(value: thread): any
+	if type(env.gettenv) ~= "function" then return nil end
+	return env.gettenv(value)
+end
+
 local function CreateModule(): any
 	return table.freeze({
 		Scan = Scan, SharedInput = SharedInput, Watch = Watch, Sync = Sync, CopyPath = CopyPath,
 		Scripts = Scripts, SourceReader = SourceReader, RuntimeInputs = RuntimeInputs,
 		GetConstants = GetConstants, GetUpvalues = GetUpvalues,
+		ActiveClosures = ActiveClosures, Decompile = Decompile, GetGC = GetGC,
+		ReferenceCandidates = ReferenceCandidates,
+		GetThreadEnvironment = GetThreadEnvironment,
 	})
 end
 
