@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "b806a6e6bb69727b311e",
+  "release": "7baeac2ffbd7579cb1f1",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -1040,9 +1040,9 @@
       "sha256": "2f02f628dffc6e6b0013798f9bd1dea31e4ef6f59a4389849955f27b9c0edcd1"
     },
     "src/Apps/Terminal/TerminalInput.lua": {
-      "bytes": 9880,
-      "checksum": 880554111,
-      "sha256": "0f2239080545c3385d4a2cbe88a7568779e92fc5b8274aa3e5783d27cd200304"
+      "bytes": 10311,
+      "checksum": 3385306729,
+      "sha256": "54f8e039fb1e24d4f99b60baade18f6c2451bd8bcb8d4c920e27fdefb12469fe"
     },
     "src/Apps/TransformTools/GuiAlignment.lua": {
       "bytes": 4952,

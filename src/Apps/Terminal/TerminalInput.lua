@@ -43,6 +43,7 @@ local function CreateModule(apps: any): any
 		local selected, pageSize = 0, 0
 		local showingHistory = false
 		local inserted: string?
+		local tabExpires = 0
 		local commands
 
 		local popup = Create("Frame", {
@@ -81,8 +82,7 @@ local function CreateModule(apps: any): any
 			return commands
 		end
 
-		local function Fill(text: string): ()
-			Close()
+		local function SetText(text: string): ()
 			inserted = text
 			command.Text = text
 			if not command:IsFocused() then command:CaptureFocus() end
@@ -95,7 +95,8 @@ local function CreateModule(apps: any): any
 			local choice = choices[index]
 			if not choice then return end
 			cursor = 0
-			Fill(choice.Insert)
+			Close()
+			SetText(choice.Insert)
 			if string.sub(choice.Insert, -1) == " " and string.sub(choice.Insert, 1, 1) == "/" then
 				Show(Commands().Suggest(choice.Insert), false)
 			end
@@ -177,6 +178,15 @@ local function CreateModule(apps: any): any
 		local function Suggest(): ()
 			local text = command.Text
 			if text == inserted then return end
+			if inserted and os.clock() <= tabExpires and (text == inserted .. "\t" or text == inserted .. "    ") then
+				SetText(inserted)
+				return
+			end
+			if selected > 0 and Input:IsKeyDown(Enum.KeyCode.Tab)
+				and (string.find(text, "\t", 1, true) or string.find(text, "    ", 1, true)) then
+				return
+			end
+			tabExpires = 0
 			inserted = nil
 			cursor, draft = 0, ""
 			if not command:IsFocused() or not string.find(text, "^%s*/") then
@@ -222,6 +232,7 @@ local function CreateModule(apps: any): any
 			if not showingHistory then Suggest() end
 		end)
 		command.FocusLost:Connect(function(enterPressed: boolean, cause: InputObject?)
+			tabExpires = 0
 			if enterPressed then
 				if showingHistory then
 					if selected == 0 then Close() else Choose(selected) end
@@ -236,6 +247,7 @@ local function CreateModule(apps: any): any
 		Main.TrackSignal(Input.InputBegan, function(input: InputObject)
 			if not popup.Visible and not command:IsFocused() then return end
 			local kind, key = input.UserInputType, input.KeyCode
+			tabExpires = 0
 			if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.MouseButton2
 				or kind == Enum.UserInputType.Touch then
 				if popup.Visible and not Lib.CheckMouseInGui(popup, input.Position)
@@ -245,7 +257,8 @@ local function CreateModule(apps: any): any
 			end
 			if key == Enum.KeyCode.Escape then Close() return end
 			if not command:IsFocused() or not window:IsContentVisible() then return end
-			if key == Enum.KeyCode.Tab and popup.Visible then
+			if key == Enum.KeyCode.Tab and selected > 0 then
+				tabExpires = os.clock() + 0.25
 				Choose(selected)
 			elseif key == Enum.KeyCode.Up or key == Enum.KeyCode.Down then
 				if Lib.IsCtrlDown() or Lib.IsShiftDown() then return end
@@ -255,7 +268,7 @@ local function CreateModule(apps: any): any
 				elseif #history > 0 then
 					if cursor == 0 then draft = command.Text end
 					cursor = math.clamp(cursor - step, 0, #history)
-					Fill(history[cursor] or draft)
+					SetText(history[cursor] or draft)
 				end
 			end
 		end)

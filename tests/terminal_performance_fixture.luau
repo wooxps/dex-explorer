@@ -159,8 +159,9 @@ function input:Create(control, _, target)
 end
 function input:IsClient() return true end
 function input:GetFocusedTextBox() return focused end
-function input:IsKeyDown()
-	return false
+local tabDown = false
+function input:IsKeyDown(key)
+	return tabDown and key == Enum.KeyCode.Tab
 end
 game = {
 	GetService = function(_, name)
@@ -496,8 +497,37 @@ assert(named("Description").Visible and not named("EmptyHistory").Visible)
 assert(not syntax.Visible and command.TextTransparency == 0)
 press(Enum.KeyCode.Down)
 assert(choice.BackgroundTransparency == 1, "only one row can be highlighted")
+local function completeTab(expected: string, payload: string, nativeFirst: boolean): ()
+	tabDown = true
+	if nativeFirst then typeText(command.Text .. payload) end
+	press(Enum.KeyCode.Tab)
+	tabDown = false
+	input.InputEnded:Fire({ KeyCode = Enum.KeyCode.Tab, UserInputType = Enum.UserInputType.Keyboard })
+	assert(command.Text == expected, "Tab accepts the highlighted suggestion")
+	drain()
+	typeText(command.Text .. payload)
+	assert(command.Text == expected, "native Tab must not indent the completed command")
+	assert(command.CursorPosition == #expected + 1 and command.SelectionStart == -1)
+end
+completeTab("/select ", "\t", false)
+assert(not popup.Visible and #rows() == 0)
+typeText("/s")
+press(Enum.KeyCode.Down)
+completeTab("/select ", "    ", true)
+typeText("/op")
+completeTab("/open ", "\t", true)
+assert(popup.Visible, "Tab preserves the next set of suggestions")
+completeTab("/open " .. choice.Text, "    ", false)
+assert(not popup.Visible and #rows() == 0)
+typeText("/selection")
+completeTab("/selection", "\t", false)
 press(Enum.KeyCode.Tab)
-assert(command.Text == "/select " and not popup.Visible and #rows() == 0)
+typeText("/selection\t")
+assert(command.Text == "/selection\t", "a second Tab with no suggestion is a new edit")
+typeText("local x = 1")
+press(Enum.KeyCode.Tab)
+typeText("local x = 1\t")
+assert(command.Text == "local x = 1\t", "normal Tab input is preserved without suggestions")
 assert(submit("/select workspace.Test Map"):find("Selected Workspace.Test Map", 1, true))
 assert(explorer.Selection.List[1].Obj == map and panel.Shown)
 assert(submit("/children"):find("Spawn.1  (SpawnLocation)", 1, true))
@@ -527,6 +557,9 @@ press(Enum.KeyCode.Down)
 local before = #rows()
 enter()
 assert(#rows() == before and command.Text == "/HELP select" and not popup.Visible, "recall does not run a command")
+named("History").Activated:Fire()
+completeTab("/open Script Editor", "    ", true)
+assert(#rows() == before and not popup.Visible, "Tab recalls history without running it")
 typeText("/")
 window.GuiElems.Content.AbsoluteSize = vector(284, 140)
 field.AbsoluteSize = vector(225, 22)
