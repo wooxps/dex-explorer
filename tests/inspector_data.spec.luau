@@ -64,4 +64,13 @@ local large = { Name = "Many", Id = "3", Value = table.create(15000, 1) }
 assert(data.Build({}, { large }, function() checkpoints += 1 return checkpoints < 3 end) == nil)
 assert(data.Build({}, { large }, current).Limited)
 assert(data.Build({ { Id = "4", Name = "Huge", Source = string.rep("x", 524289) } }, {}, current).Skipped == 1)
+local public = { Items = table.create(12000, 1) }
+apps.InspectorGame = { SharedInput = function()
+	return { Name = "shared", Id = "shared", Kind = "Table", Value = public, Include = function() return true end }
+end }
+local combined = assert(data.Build({ doc }, inputs, current))
+assert(combined.SharedLimited and not combined.Limited)
+assert(combined.ById[doc.Id] and combined.ById["2"] and combined.Threads[1].State == "Dead")
+assert(child(combined.ById.shared, "Items").Path == "shared.Items")
+print("PASS: large shared tables keep document and plugin inspection available")
 print("PASS: Data Inspector parses scoped references, fields, constants and upvalues, respects cycles, raw tables, thread state, cancellation and limits")

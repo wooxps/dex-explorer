@@ -1,7 +1,31 @@
 --!strict
 
 do
+	local originalIsA = methods.IsA
+	function methods:IsA(kind)
+		return (kind == "ValueBase" and self.ClassName:sub(-5) == "Value") or originalIsA(self, kind)
+	end
+	function methods:GetAttributes()
+		local fields = {}
+		for key, value in self._props do
+			if key:sub(1, 5) == "attr_" then fields[key:sub(6)] = value end
+		end
+		return fields
+	end
+	function methods:GetAttributeChangedSignal(key)
+		return self:GetPropertyChangedSignal("attr_" .. key)
+	end
 	local app, viewer = Apps.DataInspector, Apps.ScriptViewer
+	local amount = Instance.new("IntValue", workspace)
+	amount.Name, amount.Value = "InspectorBalance", 930
+	amount:SetAttribute("Available", false)
+	amount:SetAttribute("Value", "")
+	game.DescendantAdded:Fire(amount)
+	local running = coroutine.create(function() coroutine.yield() end)
+	assert(coroutine.resume(running))
+	shared.GameLoop = { TickWorker = running, Count = 3 }
+	shared.GameLoop.Loop = shared.GameLoop
+	flushTasks()
 	local previous = viewer.ActiveDocument
 	local doc = viewer.OpenDocument({}, "InventoryFixture", [[local coins = 25
 local inventory = { Slots = { Sword = 5 }, Count = 2 }
@@ -11,7 +35,7 @@ local function ChangeBalance(amount)
 end
 ChangeBalance(3)]])
 	assert(not app.Window, "the inspector is built on demand")
-	app.InspectDocument(doc)
+	app.Open()
 	flushTasks()
 	local window = assert(app.Window)
 	local content = window.GuiElems.Content
@@ -33,8 +57,84 @@ ChangeBalance(3)]])
 		item.Activated:Fire()
 		item.Activated:Fire()
 	end
-	assert(row(results, "InventoryFixture") and row(results, "coins"))
 	local search = toolbar.SearchField.Search
+	local function query(value)
+		search.Text = value
+		search:GetPropertyChangedSignal("Text"):Fire()
+		flushTasks()
+	end
+	local ids = {}
+	local function identity(object)
+		if not ids[object] then ids[object] = tostring(#ids + 1) table.insert(ids, object) end
+		return ids[object]
+	end
+	local function snapshot()
+		return Apps.InspectorGame.Scan(function() return true end, identity)
+	end
+	local secondAmount = Instance.new("IntValue", workspace)
+	secondAmount.Name, secondAmount.Value = amount.Name, 377
+	game.DescendantAdded:Fire(secondAmount)
+	flushTasks()
+	local byId = {}
+	for _, value in snapshot().All do
+		if value.Object == amount or value.Object == secondAmount then
+			assert(not byId[value.Id])
+			byId[value.Id] = value
+			if value.Attribute == "Value" then
+				assert(Apps.InspectorGame.CopyPath(value):find(':GetAttribute("Value")', 1, true))
+			end
+		end
+	end
+	local found = 0
+	for _, value in snapshot().All do
+		if value.Object ~= amount and value.Object ~= secondAmount then continue end
+		assert(byId[value.Id].Object == value.Object and byId[value.Id].Attribute == value.Attribute)
+		found += 1
+	end
+	assert(found == 4)
+	game.DescendantRemoving:Fire(secondAmount)
+	secondAmount:Destroy()
+	flushTasks()
+	assert(row(results, "shared") and row(results, "GameLoop").Cell2.Text == "Table")
+	tab("Threads").Activated:Fire()
+	assert(row(results, "TickWorker").Cell3.Text == "Suspended")
+	tab("Search").Activated:Fire()
+	query("inspectorbalance")
+	assert(row(results, "InspectorBalance.Available").Cell3.Text == "false")
+	assert(row(results, "InspectorBalance.Value").Cell3.Text == '""')
+	local entry = row(results, "InspectorBalance")
+	assert(entry.Cell3.Text == "930")
+	entry.Activated:Fire()
+	amount.Value = 931
+	amount:GetPropertyChangedSignal("Value"):Fire()
+	flushTasks()
+	assert(row(body.Details.Rows, "Value").Cell2.Text == "931" and entry.Cell3.Text == "931")
+	row(results, "InspectorBalance.Available").Activated:Fire()
+	amount:SetAttribute("Available", true)
+	amount:GetAttributeChangedSignal("Available"):Fire()
+	flushTasks()
+	assert(row(body.Details.Rows, "Value").Cell2.Text == "true")
+	query("931")
+	assert(row(results, "InspectorBalance"))
+	amount.Value = 932
+	amount:GetPropertyChangedSignal("Value"):Fire()
+	flushTasks()
+	assert(body.Results.Empty.Visible, "changed values stop matching the previous query")
+	query("inspectorbalance")
+	shared.GameLoop = nil
+	game.DescendantRemoving:Fire(amount)
+	amount.Parent = nil
+	amount.AncestryChanged:Fire(amount, nil)
+	flushTasks()
+	assert(row(results, "InspectorBalance").Cell2.Text == "Removed")
+	amount:Destroy()
+	toolbar.Refresh.Activated:Fire()
+	flushTasks()
+	assert(body.Results.Empty.Visible)
+	query("")
+	app.InspectDocument(doc)
+	flushTasks()
+	assert(row(results, "InventoryFixture") and row(results, "coins"))
 	search:CaptureFocus()
 	search.Text = "changebal"
 	search.CursorPosition, search.SelectionStart = #search.Text + 1, -1
@@ -77,7 +177,8 @@ ChangeBalance(3)]])
 	command("Create Signature").OnClick()
 	menu:Hide()
 	assert(tab("Signature") and toolbar.Find.Text == "Save Signature")
-	local constant = row(results, "✓")
+	local constant = row(results, "x")
+	assert(constant.Checkbox.Visible and not constant.Cell1.Visible)
 	constant.Activated:Fire()
 	assert(constant.Cell1.Text == "")
 	constant.Activated:Fire()
@@ -107,6 +208,22 @@ ChangeBalance(3)]])
 	tab("Threads").Activated:Fire()
 	flushTasks()
 	assert(row(results, "Worker").Cell3.Text == "Suspended")
+	assert(toolbar.Filters.Caption.Text == "All states" and toolbar.Filters.Text == "")
+	assert(toolbar.Filters.Dropdown.Image == Lib.PanelAsset("dropdown"))
+	assert(tab("Threads").TypeIcon.Threads.Visible and row(results, "Worker").TypeIcon.Thread.Visible)
+	assert(toolbar.Size.Y.Offset == 32 and toolbar.Refresh.Size.Y.Offset == 22)
+	assert(not toolbar.Filters:FindFirstChildOfClass("UICorner") and toolbar.SearchField.History.BackgroundTransparency == 1)
+	window:Resize(200, 445)
+	body:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+	results:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+	assert(toolbar.Filters.Position.Y.Offset >= toolbar.SearchField.Size.Y.Offset + 5)
+	assert(toolbar.SearchField.Size.X.Offset >= 180)
+	assert(not body.Results.Header.Column2.Visible and not row(results, "Worker").Cell2.Visible)
+	assert(row(results, "Worker").Cell3.Size.X.Offset >= 64)
+	window:Resize(790, 535)
+	body:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+	results:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+	assert(body.Results.Header.Column2.Visible and row(results, "Worker").Cell2.Visible)
 	tab("Search").Activated:Fire()
 	search.Text = "many"
 	search:GetPropertyChangedSignal("Text"):Fire()
@@ -121,7 +238,8 @@ ChangeBalance(3)]])
 	tab("Threads").Activated:Fire()
 	remove()
 	flushTasks()
-	assert(body.Results.Empty.Visible)
+	assert(body.Results.Empty.Visible and body.Results.Empty.Text == "No threads available")
+	assert(not body.Details.Visible and not body.Splitter.Visible and not toolbar.DetailsToggle.Visible)
 	local finish = viewer.InspectorRun(doc, worker)
 	finish({ Example = false })
 	flushTasks()
@@ -140,5 +258,7 @@ ChangeBalance(3)]])
 	assert(window.Closed and not viewer.InspectorRun)
 	viewer.SelectDocument(previous)
 	viewer.CloseDocument(doc)
+	methods.IsA, methods.GetAttributes, methods.GetAttributeChangedSignal = originalIsA, nil, nil
+	print("PASS: existing shared threads and game data, live updates, refresh, toolbar icons and narrow docks")
 	print("PASS: actual Data Inspector UI, scoped searches, drill-down, source navigation, threads, narrow docks, run results and cleanup")
 end

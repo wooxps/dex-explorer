@@ -4,17 +4,16 @@ local function CreateModule(apps: any): any
 	local rows = {}
 	local function Item(item: any, depth: number, tab: any): any
 		local row: any = {
-			item.Name, item.Kind, Key = item.Id, Item = item, Icon = item.Kind, Depth = depth, Tree = true,
+			item.Name, item.Kind, item.Value, Key = item.Id, Item = item, Icon = item.Icon or item.Kind, Depth = depth, Tree = true,
 		}
 		if #item.Children > 0 then row.Expanded = tab.Expanded[item.Id] == true end
 		return row
 	end
-	local function Children(output: any, parent: any, depth: number, tab: any, values: boolean): ()
+	local function Children(output: any, parent: any, depth: number, tab: any): ()
 		for _, child in parent.Children do
 			local row = Item(child, depth, tab)
-			if values then row[3] = child.Value end
 			table.insert(output, row)
-			if row.Expanded then Children(output, child, depth + 1, tab, values) end
+			if row.Expanded then Children(output, child, depth + 1, tab) end
 		end
 	end
 	function rows.Search(index: any, tab: any): (any, number, number)
@@ -35,9 +34,11 @@ local function CreateModule(apps: any): any
 			for _, root in index.Roots do
 				if tab.Scope and tab.Scope ~= root.Id then continue end
 				local row = Item(root, 0, tab)
-				row[2], row.Expanded = root.Kind, not tab.Collapsed[root.Id]
+				local collapsed = tab.Collapsed[root.Id]
+				if collapsed == nil then collapsed = root.Game and #root.Children > 64 and not tab.Scope end
+				row[2], row.Expanded = root.Kind, not collapsed
 				table.insert(output, row)
-				if row.Expanded then Children(output, root, 1, tab, false) end
+				if row.Expanded then Children(output, root, 1, tab) end
 				count += 1
 			end
 			return output, count, count
@@ -66,7 +67,17 @@ local function CreateModule(apps: any): any
 	end
 	function rows.Table(entry: any, tab: any): any
 		local output = {}
-		Children(output, entry, 0, tab, true)
+		Children(output, entry, 0, tab)
+		return output
+	end
+	function rows.Instance(entry: any, tab: any): any
+		local output = {}
+		for _, item in entry.Root.Children do
+			if item.Object ~= entry.Object then continue end
+			local row = Item(item, 0, tab)
+			row[1] = if item.Attribute == "Value" then "Value (attribute)" else item.Attribute or "Value"
+			table.insert(output, row)
+		end
 		return output
 	end
 	function rows.References(entry: any): any
@@ -125,7 +136,10 @@ local function CreateModule(apps: any): any
 			Field("Name", item.Name)
 			Field("Type", item.Kind)
 			if item.State then Field("State", item.State) end
-			if item.Root.Source then
+			if item.Suffix then
+				Field("Instance", item.Location)
+				Field(if item.Attribute then "Attribute" else "Property", item.Attribute or "Value")
+			elseif item.Root.Source then
 				Field("Script", item.Root.Name, item.Root)
 				Field("Data", "Source")
 			else
@@ -138,10 +152,12 @@ local function CreateModule(apps: any): any
 			elseif item.Kind == "Table" then Field("Entries", #item.Children)
 			elseif item.Value ~= nil and item.Value ~= "" and not item.State then
 				Field(if item.Root.Source then "Initial value" else "Value", item.Value)
+			elseif item.Game and item == item.Root then
+				Field("Entries", #item.Children)
 			end
 			if item.Warning then Field("Syntax error", item.Warning) end
 		end
-		if #item.Children > 0 and Section("Fields", #item.Children, item.Kind ~= "Table") then
+		if #item.Children > 0 and not item.Game and Section("Fields", #item.Children, item.Kind ~= "Table" or #item.Children > 64) then
 			for _, child in item.Children do
 				Field(child.Name, if child.Value == "" then child.Kind else child.Value, child)
 			end
@@ -162,7 +178,7 @@ local function CreateModule(apps: any): any
 			for i, name in item.Environment do Field(tostring(i), name) end
 		end
 		if item.Metatable then Field("Metatable", item.Metatable) end
-		if Section("References", #item.References, true) then
+		if not item.Game and Section("References", #item.References, true) then
 			for _, ref in item.References do Field(ref.Name, ref.Location, ref.Owner, ref.Line) end
 		end
 		return output

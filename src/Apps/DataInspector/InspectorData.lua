@@ -94,7 +94,7 @@ local function Document(index: any, parser: any, input: any, checkpoint: () -> b
 		return Text(source:sub(start, math.min(last, start + 256)))
 	end
 	local function Declare(parent: any, name: string, expr: any, line: number): any
-		if #index.All >= MaxItems then index.Limited = true return nil end
+		if #index.All >= index.Limit then index.Limited = true return nil end
 		local kind = if expr then LiteralTypes[expr.kind] or "Expression" else "Nil"
 		local value = if not expr then "nil" elseif kind == "Table" or kind == "Function" then ""
 			elseif kind == "String" then Text(expr.value) else Slice(expr)
@@ -114,7 +114,7 @@ local function Document(index: any, parser: any, input: any, checkpoint: () -> b
 	end
 	for i, node, parent in parser.Nodes(record, checkpoint) do
 		if i % 128 == 0 and not checkpoint() then return false end
-		if #index.All >= MaxItems or i > 100000 then index.Limited = true break end
+		if #index.All >= index.Limit or i > 100000 then index.Limited = true break end
 		local kind = node.kind
 		local owner = owners[parent] or root
 		local line = node.location and node.location.begin.x + 1
@@ -227,10 +227,12 @@ end
 
 local function Runtime(index: any, input: any, seen: any, checkpoint: () -> boolean): boolean
 	local root = Root(index, input)
+	local scanned = 0
 	local function Visit(parent: any, name: string, value: any, depth: number): any
 		local kind = typeof(value)
 		local label = kind:sub(1, 1):upper() .. kind:sub(2)
-		local entry = Add(index, parent, name, label, Text(value), nil)
+		local direct = input.Include and depth == 0
+		local entry = if direct then root else Add(index, parent, name, label, Text(value), nil)
 		if kind == "string" then entry.Copy = value end
 		local reference = kind == "table" or kind == "thread" or kind == "function" or type(value) == "userdata"
 		if reference then
@@ -241,7 +243,7 @@ local function Runtime(index: any, input: any, seen: any, checkpoint: () -> bool
 				return entry
 			end
 			seen[value] = entry
-			Reference(entry, parent, nil, entry.Name)
+			if not direct then Reference(entry, parent, nil, entry.Name) end
 		end
 		if kind == "thread" then
 			InspectThread(entry, value)
@@ -260,12 +262,14 @@ local function Runtime(index: any, input: any, seen: any, checkpoint: () -> bool
 			end
 			local key
 			while true do
-				if #index.All >= MaxItems then index.Limited = true break end
-				if #index.All % 64 == 0 and not checkpoint() then return nil end
+				if #index.All >= index.Limit then index.Limited = true break end
+				scanned += 1
+				if scanned % 64 == 0 and not checkpoint() then return nil end
 				local ok, nextKey, child = pcall(next, value, key)
 				if not ok then index.Changed = true break end
 				if nextKey == nil then break end
 				key = nextKey
+				if input.Include and not input.Include(key, child) then continue end
 				local item = Visit(entry, Text(key), child, depth + 1)
 				if not item then return nil end
 			end
@@ -281,12 +285,23 @@ end
 ------------------------------ Module ------------------------------
 
 local function CreateModule(apps: any): any
-	local function Build(documents: any, inputs: any, checkpoint: () -> boolean): any
-		local index: any = { Roots = {}, All = {}, ById = {}, Counts = {}, Threads = {}, Skipped = 0 }
+	local function Build(documents: any, inputs: any, checkpoint: () -> boolean, gameData: any?): any
+		local index: any = { Roots = {}, All = {}, ById = {}, Counts = {}, Threads = {}, Skipped = 0, Limit = MaxItems }
+		local seen = {}
+		local sharedInput = apps.InspectorGame and apps.InspectorGame.SharedInput()
+		if sharedInput then
+			if not Runtime(index, sharedInput, seen, checkpoint) then return nil end
+			index.SharedLimited, index.Limited = index.Limited, nil
+			index.Limit += #index.All
+			if #index.All == 0 then
+				table.remove(index.Roots)
+				index.ById[sharedInput.Id] = nil
+			end
+		end
 		local bytes = 0
 		for _, input in documents do
 			if not checkpoint() then return nil end
-			if #index.All >= MaxItems then index.Limited = true break end
+			if #index.All >= index.Limit then index.Limited = true break end
 			if #input.Source > MaxDocument or bytes + #input.Source > MaxSource then
 				index.Skipped += 1
 				continue
@@ -294,10 +309,9 @@ local function CreateModule(apps: any): any
 			bytes += #input.Source
 			if not Document(index, apps.EditorParser, input, checkpoint) then return nil end
 		end
-		local seen = {}
 		for _, input in inputs do
 			if not checkpoint() then return nil end
-			if #index.All >= MaxItems then index.Limited = true break end
+			if #index.All >= index.Limit then index.Limited = true break end
 			if not Runtime(index, input, seen, checkpoint) then return nil end
 		end
 		for i, item in index.All do
@@ -312,6 +326,18 @@ local function CreateModule(apps: any): any
 			end
 			item.Search = table.concat(values, "\n"):lower()
 		end
+		if gameData then
+			index.GameLimited = gameData.Limited
+			for _, root in gameData.Roots do
+				index.ById[root.Id] = root
+				table.insert(index.Roots, root)
+				for i, item in root.Children do
+					if i % 128 == 0 and not checkpoint() then return nil end
+					index.ById[item.Id] = item
+					table.insert(index.All, item)
+				end
+			end
+		end
 		index.Counts = nil
 		return index
 	end
@@ -322,7 +348,9 @@ local function CreateModule(apps: any): any
 				if not table.find(entry.Constants, value) then return false end
 			end
 		end
-		if filter == "Constants" then
+		if filter == "Game" then
+			if not entry.Game then return false end
+		elseif filter == "Constants" then
 			for _, value in entry.Constants or {} do
 				if value:lower():find(query, 1, true) then return true end
 			end
@@ -337,7 +365,7 @@ local function CreateModule(apps: any): any
 		end
 		return entry.Search:find(query, 1, true) ~= nil
 	end
-	return table.freeze({ Build = Build, Match = Match })
+	return table.freeze({ Build = Build, Match = Match, Text = Text })
 end
 
 return table.freeze({ Main = CreateModule })

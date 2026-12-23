@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "ac9c00418ea163ae5a6d",
+  "release": "783833c9afdc980dbd8f",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -41,6 +41,7 @@
     "AssetRows": "src/Apps/AssetManager/AssetRows.lua",
     "DataInspector": "src/Apps/DataInspector/DataInspector.lua",
     "InspectorData": "src/Apps/DataInspector/InspectorData.lua",
+    "InspectorGame": "src/Apps/DataInspector/InspectorGame.lua",
     "InspectorGrid": "src/Apps/DataInspector/InspectorGrid.lua",
     "InspectorRows": "src/Apps/DataInspector/InspectorRows.lua",
     "InspectorView": "src/Apps/DataInspector/InspectorView.lua",
@@ -391,29 +392,34 @@
       "sha256": "64bbbf5cd46bd80021ece447c7aaa3d7ea495ad43919e99ca41decbb066bc70c"
     },
     "src/Apps/DataInspector/DataInspector.lua": {
-      "bytes": 21865,
-      "checksum": 1961377409,
-      "sha256": "f9f8323ea51cb9280151b164f6cd365d625912ab13d30db1ed60a9cb16972238"
+      "bytes": 24394,
+      "checksum": 195979236,
+      "sha256": "4c6bff5404301fe6f6afc64f0288bc3339bdcdc4aff23efa0c82f9772e795165"
     },
     "src/Apps/DataInspector/InspectorData.lua": {
-      "bytes": 13878,
-      "checksum": 1667461435,
-      "sha256": "20de35a0ebd531036838a0c84aa79ef2c234273ed0c9fd462328525582d6d77e"
+      "bytes": 14933,
+      "checksum": 196330062,
+      "sha256": "474adca466f33cbc29bb6e948ba64fba90826a0026c677ed227ed2d03613f3af"
+    },
+    "src/Apps/DataInspector/InspectorGame.lua": {
+      "bytes": 5400,
+      "checksum": 4079020358,
+      "sha256": "2387108ea90537867bac55fcf4d7ba26442a742190d46250c2761626ddb1e89d"
     },
     "src/Apps/DataInspector/InspectorGrid.lua": {
-      "bytes": 10690,
-      "checksum": 3509456928,
-      "sha256": "ef9e588d158f60df9efdfe100ae64b7b93e5795c5eefd6f47d898138483933d1"
+      "bytes": 12850,
+      "checksum": 44997672,
+      "sha256": "934f8db29191530080e31fc75ca0a26bc2957803d319f22d6262384ef630f02b"
     },
     "src/Apps/DataInspector/InspectorRows.lua": {
-      "bytes": 6491,
-      "checksum": 1154485073,
-      "sha256": "d2bf25c5f917afc360ef053b4f3b5880d86cc9a4e7cb712ca732d954fe81c876"
+      "bytes": 7210,
+      "checksum": 826799205,
+      "sha256": "c1a95d085463602ccbc7c9e0245e3f70c6cccf8e62f15d99d8a5ff5220682bfe"
     },
     "src/Apps/DataInspector/InspectorView.lua": {
-      "bytes": 12873,
-      "checksum": 3507026973,
-      "sha256": "d4b5133e8de779470faf4cf839d32e2d504a1f2f29f7a4a272b3998fc23962bc"
+      "bytes": 15534,
+      "checksum": 4262480221,
+      "sha256": "c924a0364b25db0f67a323f885b49cda4c7a3c0a7cbc7412b77ec40b42cf5eb5"
     },
     "src/Apps/Explorer/Components/BoxSelectIndicator.lua": {
       "bytes": 952,
@@ -1376,9 +1382,9 @@
       "sha256": "403ef993a4be8ed8c91cb5e06c8ede1aa38fceb9f6532a3c830abf086b0961a0"
     },
     "main.lua": {
-      "bytes": 27992,
-      "checksum": 3136435434,
-      "sha256": "ad0d36d847b978fc2e8e72ed82fa8f14f91b0b0370e987453767b706e3a74658"
+      "bytes": 28011,
+      "checksum": 3884858023,
+      "sha256": "32085bfa006deb8f416149bc69c388559dd407d8300453a4428094703b18dbf3"
     },
     "studio_assets.lua": {
       "bytes": 1162248,

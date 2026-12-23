@@ -65,7 +65,9 @@ Searches can only include source available to your client and executor. They ski
 
 Open **Data Inspector** from the launcher or type `/open Data Inspector` in Terminal. To start with one script, choose **Inspect Script Data** from the Explorer context menu or the Script Editor's **…** menu.
 
-**Search** includes open editor documents, including unsaved changes. Use **Filters** to choose a source or data type. Tab accepts the suggested name. Press Enter to remember a search. Use **Refresh** after editing a script or changing a table.
+**Search** automatically includes game attributes, value objects, the current Luau context's `shared` table and open editor documents, including unsaved changes. Choose **Filters** and then **Game** to see only attributes and value objects. They're grouped by service. Search by instance path, field name or value. Double-click a game value to see the other fields on its instance.
+
+Visible game values and the selected entry update as they change. Use **Refresh** after adding, moving or renaming instances, adding attributes or changing values outside the visible rows. It also rereads shared tables, threads and scripts. Tab accepts the suggested name. Press Enter to remember a search.
 
 Select a result to see its details. Double-click to open a tab. In a narrow dock, **Details** and **List** switch panes. Right-click an entry for copy and reference actions. Double-click a source reference to jump to its line in Script Editor.
 
@@ -73,9 +75,9 @@ Functions show a source preview, references, constants, captured locals and the 
 
 To find functions that share particular constants, choose **Create Signature** from a function's menu. Select the constants and click **Save Signature**. Use the history button in **Search** to run or remove a saved signature. Dex stores the chosen text in settings when file saving is available.
 
-**Threads** shows runs started from Script Editor while the inspector is open, plus threads in returned values and [registered plugin data](PLUGINS.md#data-inspector). Select a thread to see its state and any available stack frames. The inspector keeps the most recent 12 runs and their first return values in memory until the panel closes or deactivates. Opening the panel does not execute scripts.
+**Threads** shows coroutines already reachable from `shared`, plus runs started from Script Editor while the inspector is open and threads in returned values or [registered plugin data](PLUGINS.md#data-inspector). Select a thread to see its state and available stack frames. Private script locals, other Luau contexts and threads outside these sources aren't visible. The inspector keeps the most recent 12 runs and their first return values in memory until the panel closes or deactivates. Opening the panel does not execute scripts.
 
-Very large documents and deeply nested data can reach the inspection limits. If the status bar reports a limit, close unrelated documents or register a smaller table.
+The inspector indexes up to 12,000 game values and 12,000 shared entries separately. Large documents and deeply nested tables can also reach inspection limits.
 
 ## Assets and 3D previews
 

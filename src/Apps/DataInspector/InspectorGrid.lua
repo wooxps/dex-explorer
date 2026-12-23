@@ -18,7 +18,13 @@ local function CreateModule(): any
 		String = Color3.fromRGB(136, 219, 88), Boolean = Color3.fromRGB(136, 219, 88),
 		Running = Color3.fromRGB(80, 196, 94), Suspended = Color3.fromRGB(251, 194, 62), Dead = palette.Text,
 	}
-	local glyphs = { Function = "ƒ", Table = "▦", Thread = "≡", Number = "#", String = "ABC", Boolean = "✓" }
+	local assets = {
+		Search = "bridge/search", Function = "native/editor/completion/function",
+		Boolean = "class/BoolValue", Plugin = "native/plugins/manage", Run = "class/LocalScript",
+		Return = "native/editor/completion/property", Expression = "native/editor/completion/keyword",
+		Nil = "native/editor/completion/keyword", Game = "native/asset-manager/ExperienceFolder",
+	}
+	local glyphs = { Number = "#", String = "ABC" }
 	local height = 21
 
 	local function Node(class: string, parent: any, name: string, color: Color3?): any
@@ -30,7 +36,6 @@ local function CreateModule(): any
 		if class == "TextButton" or class == "TextLabel" or class == "TextBox" then
 			Lib.StudioText(object)
 			object.Text = ""
-			object.TextSize = 13
 			object.TextXAlignment = Enum.TextXAlignment.Left
 			object.TextTruncate = Enum.TextTruncate.AtEnd
 			if class == "TextButton" then object.AutoButtonColor = false end
@@ -48,37 +53,64 @@ local function CreateModule(): any
 		label.TextXAlignment = Enum.TextXAlignment.Center
 		local image = Node("ImageLabel", label, "Image")
 		image.ScaleType = Enum.ScaleType.Fit
+		local shapes = {}
+		local function Shape(kind: string): any
+			local frame = Node("Frame", label, kind)
+			if kind == "Table" then
+				for i = 0, 3 do
+					Bounds(Node("Frame", frame, "Row", colors.Table), 2, 2 + i * 4, 13, 1)
+					Bounds(Node("Frame", frame, "Column", colors.Table), 2 + i * 4, 2, 1, 13)
+				end
+			else
+				for y = 3, 11, 4 do
+					if kind == "Threads" then
+						Bounds(Node("Frame", frame, "Bullet", palette.MenuText), 1, y, 2, 2)
+						Bounds(Node("Frame", frame, "Line", palette.MenuText), 5, y, 10, 2)
+					else
+						Bounds(Node("Frame", frame, "Line", colors.Thread), 2, y, 12, 2)
+					end
+				end
+			end
+			shapes[kind] = frame
+			return frame
+		end
 		local previous
 		return function(kind: string?, x: number, y: number): ()
 			Bounds(label, x, y, 16, 16)
 			label.Visible = kind ~= nil
 			if not kind or previous == kind then return end
 			previous = kind
-			local asset
-			if kind == "Script" or kind == "ModuleScript" or kind == "LocalScript" then
-				asset = Main.GetStudioIcon("class/" .. kind)
-			elseif kind == "Search" then
-				asset = Main.GetStudioIcon("bridge/search")
-			elseif kind == "Function" then
-				asset = Main.GetStudioIcon("native/editor/completion/function")
+			for _, shape in shapes do shape.Visible = false end
+			image.Visible, label.Text = false, ""
+			if kind == "Table" or kind == "Threads" or kind == "Thread" then
+				local frame = shapes[kind] or Shape(kind)
+				frame.Visible = true
+			elseif glyphs[kind] then
+				label.Text = glyphs[kind]
+				label.TextSize = if kind == "String" then 9 else 16
+				label.TextColor3 = colors[kind]
+			else
+				local asset = Main.GetStudioIcon(assets[kind] or "class/" .. kind)
+					or Main.GetStudioIcon("native/editor/completion/property")
+				if asset then
+					Main.SetIcon(image, asset)
+					image.Visible = true
+				end
 			end
-			image.Visible = asset ~= nil
-			if asset then Main.SetIcon(image, asset) end
-			label.Text = if asset then "" else glyphs[kind] or "◇"
-			label.TextSize = if kind == "String" then 9 else 16
-			label.TextColor3 = colors[kind] or palette.Text
 		end
 	end
 
 	local function New(parent: any, name: string, events: any): any
 		local pane = Node("Frame", parent, name, palette.Surface)
 		pane.ClipsDescendants = true
-		local header = Node("Frame", pane, "Header", palette.Field)
+		local details = name == "Details"
+		local header = Node("Frame", pane, "Header", if details then palette.Header else palette.Field)
 		header.Size = UDim2.new(1, 0, 0, 23)
 		local headerIcon = Icon(header)
 		local titles, rules = {}, {}
 		for i = 1, 3 do
 			titles[i] = Node("TextLabel", header, "Column" .. i)
+			titles[i].TextColor3 = palette.MenuText
 			rules[i] = Node("Frame", header, "Rule", palette.Hover)
 		end
 		local list = Node("ScrollingFrame", pane, "Rows")
@@ -115,6 +147,7 @@ local function CreateModule(): any
 		local function Slot(): any
 			local button = Node("TextButton", list, "Row", palette.Surface)
 			button.ClipsDescendants = true
+			if name == "Results" then Lib.StudioCorner(button, 5) end
 			local slot: any = { Button = button, Cells = {}, Icon = Icon(button) }
 			local arrow = Node("TextButton", button, "Expand")
 			arrow.TextXAlignment = Enum.TextXAlignment.Center
@@ -126,6 +159,7 @@ local function CreateModule(): any
 			slot.Rule = Node("Frame", button, "Rule", palette.Outline)
 			slot.Line = Node("Frame", button, "Line", palette.Header)
 			slot.Guide = Node("Frame", button, "Indent", palette.Outline)
+			slot.Branch = Node("Frame", button, "Branch", palette.Outline)
 			for i = 1, 3 do
 				slot.Cells[i] = Node("TextLabel", button, "Cell" .. i)
 			end
@@ -149,24 +183,30 @@ local function CreateModule(): any
 			return slot
 		end
 		local function Render(force: boolean?): ()
-			local width = math.floor(pane.AbsoluteSize.X) - 5
+			local margin = if name == "Results" then 4 else 0
+			local width = math.max(0, math.floor(pane.AbsoluteSize.X) - 5 - margin * 2)
 			local h = list.AbsoluteSize.Y
 			local start = math.max(1, math.floor(list.CanvasPosition.Y / height) + 1)
 			if not force and start == previousStart and width == previousWidth and h == previousHeight then return end
 			previousStart, previousWidth, previousHeight = start, width, h
 			local columns = grid.Columns
-			local x = { 0, 0, 0, width }
+			local narrow = width < 310 and columns[3] ~= nil
+			local x = { 0, width, width, width }
+			if narrow then
+				x[2] = math.floor(width * (if columns[3][1] == "State" then 0.51 else 0.59))
+				x[3] = x[2]
+			else
+				for i = 2, #columns do x[i] = math.floor(columns[i][2] * width) end
+			end
 			for i = 1, 3 do
 				local col = columns[i]
-				titles[i].Visible = col ~= nil
-				rules[i].Visible = col ~= nil and i > 1
+				local visible = col ~= nil and (not narrow or i ~= 2)
+				titles[i].Visible = visible and (not details or i == 1)
+				rules[i].Visible = visible and i > 1 and not details
 				if col then
-					x[i] = math.floor(col[2] * width)
-					x[i+1] = if columns[i+1] then math.floor(columns[i+1][2] * width) else width
 					local pad = if i == 1 and grid.HeaderIcon then 28 else 8
-					Bounds(titles[i], x[i] + pad, 0, (if grid.HeaderIcon then width - 26 else x[i+1]) - x[i] - pad - 4, 23)
-					rules[i].Visible = i > 1 and not grid.HeaderIcon
-					Bounds(rules[i], x[i], 0, 1, 23)
+					Bounds(titles[i], margin + x[i] + pad, 0, (if details then width - 26 else x[i+1]) - x[i] - pad - 4, 23)
+					Bounds(rules[i], margin + x[i], 0, 1, 23)
 					titles[i].Text = col[1]
 				end
 			end
@@ -179,17 +219,24 @@ local function CreateModule(): any
 				grid.Slots[i], slot.Item = slot, item
 				slot.Button.Visible = item ~= nil
 				if not item then slot.Hover = false continue end
-				Bounds(slot.Button, 0, (index - 1) * height, width, height)
-				local inset = math.min((item.Depth or 0) * 16, math.max(0, x[2] - 100))
+				Bounds(slot.Button, margin, (index - 1) * height, width, height)
+				local inset = math.min((item.Depth or 0) * 16, math.max(0, x[2] - 80))
 				slot.Guide.Visible = inset > 0
-				Bounds(slot.Guide, inset - 5, 0, 1, height)
+				slot.Branch.Visible = inset > 0
+				local following = grid.Items[index + 1]
+				local continues = inset > 0 and following and (following.Depth or 0) >= item.Depth
+				Bounds(slot.Guide, inset - 5, 0, 1, if continues then height else 11)
+				Bounds(slot.Branch, inset - 5, 10, 7, 1)
 				slot.Arrow.Visible = item.Expanded ~= nil
 				if item.Expanded ~= nil then
 					Bounds(slot.Arrow, inset + 2, 0, 17, height)
 					local icon = Lib.StudioChevron(slot.Arrow, item.Expanded, false, item.Section)
-					slot.Arrow.Text = if icon then "" elseif item.Expanded then "▾" else "▸"
+					slot.Arrow.Text = if icon then "" elseif item.Expanded then "-" else "+"
 				end
-				local pad = inset + (if item.Expanded ~= nil or item.Tree then 20 elseif item.Field then 22 else 7)
+				local pad = inset + (if item.Expanded ~= nil or (item.Tree and not narrow) then 20 elseif item.Field then 22 else 7)
+				if item.Tree and item.Item.Suffix then
+					item[2], item[3], item.Icon = item.Item.Kind, item.Item.Value, item.Item.Kind
+				end
 				slot.Icon(item.Icon, pad, 2)
 				if item.Icon then pad += 20 end
 				local checkbox
@@ -209,9 +256,10 @@ local function CreateModule(): any
 				slot.Rule.Visible = item.Field == true
 				slot.Line.Visible = item.Field == true or item.Section == true
 				Bounds(slot.Rule, x[2], 0, 1, height)
-				Bounds(slot.Line, 0, height - 1, width, 1)
+				local startLine = if item.Field then 22 else 0
+				Bounds(slot.Line, startLine, height - 1, width - startLine, 1)
 				for j, cell in slot.Cells do
-					local text = item[j]
+					local text = if columns[j] and (not narrow or j ~= 2) then item[j] else nil
 					cell.Visible = text ~= nil and not (checkbox and j == (if item.Field then 2 else 1))
 					if text == nil then continue end
 					local left = x[j] + (if j == 1 then pad elseif j == 3 and item.State then 20 else 8)
@@ -222,6 +270,10 @@ local function CreateModule(): any
 				end
 				Paint(slot)
 			end
+			if name == "Results" and events.Viewport then events.Viewport() end
+		end
+		function grid.Redraw(): ()
+			Render(true)
 		end
 		function grid.Set(columns: any, items: any, message: string, key: any?, icon: string?): ()
 			clickItem = nil

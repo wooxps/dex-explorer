@@ -25,14 +25,16 @@ local function CreateModule(): any
 	local app: any = {}
 	local events: any = {}
 	local search = Tab("Search", "Search", "Search")
-	local threads = Tab("Threads", "Threads", "Thread")
+	local threads = Tab("Threads", "Threads", "Threads")
 	local tabs = { search, threads }
 	local past, future, history = {}, {}, {}
 	local active, view, menu, index = search, nil, nil, nil
 	local open, revision, inputRevision = false, 0, 0
 	local identities, nextId = setmetatable({}, { __mode = "k" }), 0
 	local registrations, runs = {}, {}
-	local requested, chosenScript
+	local requested, chosenScript, gameData
+	local gameSource = Apps.InspectorGame
+	local watching, queued = {}, false
 	local rows = Apps.InspectorRows
 	local Refresh, Render, Activate
 
@@ -63,13 +65,64 @@ local function CreateModule(): any
 		viewer.GoToLine(line or item.Line or 1)
 	end
 	local function Details(item: any): ()
+		view.Empty(item == nil)
 		view.Right.Set({ { if item then item.Name else "Details", 0 }, { "", 0.46 } },
-			rows.Details(item, active), "Select a result to view details.", nil, if item then item.Kind else nil)
+			rows.Details(item, active), "", nil, if item then item.Icon or item.Kind else nil)
+		events.Viewport()
+	end
+	local function Disconnect(): ()
+		for _, disconnect in watching do disconnect() end
+		table.clear(watching)
+	end
+	local function UpdateVisible(): ()
+		if not open or not index then queued = false return end
+		local selected = Selected()
+		local visible = {}
+		if selected and selected.Suffix then visible[selected] = true end
+		for _, slot in view.Left.Slots do
+			local row = slot.Item
+			if row and row.Tree and row.Item.Suffix then visible[row.Item] = true end
+		end
+		for item, disconnect in watching do
+			if not visible[item] then
+				disconnect()
+				watching[item] = nil
+			end
+		end
+		local changed, refilter = false, false
+		for item in visible do
+			if not watching[item] then
+				local ok, disconnect = pcall(gameSource.Watch, item, events.Viewport)
+				if ok then watching[item] = disconnect end
+			end
+			if gameSource.Sync(item) then
+				changed = true
+				if active == search and not Apps.InspectorData.Match(item, active.Query:lower(), active.Filter) then
+					refilter = true
+				end
+			end
+		end
+		if refilter then
+			queued = false
+			Render()
+			return
+		elseif changed then
+			view.Left.Redraw()
+			Details(selected)
+		end
+		queued = false
+	end
+	function events.Viewport(): ()
+		if queued or not open or not index then return end
+		queued = true
+		task.defer(UpdateVisible)
 	end
 	local function SearchResults(): ()
 		local output, count, groupCount = rows.Search(index, active)
 		local isThread = active == threads
+		local showValues = gameData and #gameData.Roots > 0 and (not active.Scope or (index.ById[active.Scope] or {}).Game)
 		local columns = if isThread then { { "Name", 0 }, { "Source", 0.4 }, { "State", 0.72 } }
+			elseif showValues then { { "Name", 0 }, { "Type", 0.51 }, { "Value", 0.73 } }
 			else { { "Name", 0 }, { "Type", 0.62 } }
 		local item, completion
 		local prefix = active.Query:lower()
@@ -82,14 +135,14 @@ local function CreateModule(): any
 			if item and (completion or prefix == "") then break end
 		end
 		view.Suggest(completion)
-		local first = if not isThread and prefix ~= "" and output[2] then output[2] else output[1]
+		local first = if not isThread and output[2] and output[2].Depth == 1 then output[2] else output[1]
 		item = item or (first and first.Item)
 		active.Selected = item and item.Id
 		local empty = "No matches"
 		if isThread and #index.Threads == 0 then
-			empty = "Run a document in Script Editor or register a thread from a plugin."
+			empty = "No threads available"
 		elseif #index.Roots == 0 then
-			empty = "Open a script in Script Editor or choose Inspect Script Data in Explorer."
+			empty = "No data available"
 		end
 		view.Left.Set(columns, output, empty, active.Selected)
 		Details(item)
@@ -122,7 +175,7 @@ local function CreateModule(): any
 		elseif active.Mode == "Signature" then
 			local choices = {}
 			for i, value in item.Constants or {} do
-				choices[i] = { if active.Checked[value] then "✓" else "", value, Constant = value, Key = i,
+				choices[i] = { if active.Checked[value] then "x" else "", value, Constant = value, Key = i,
 					Checked = active.Checked[value] == true }
 			end
 			view.Left.Set({ { "Use", 0 }, { "Constant", 0.15 } }, choices, "No constants")
@@ -139,6 +192,11 @@ local function CreateModule(): any
 			Details(item)
 			Message(if item.Last and item.Last - item.Line >= 400 then "Showing the first 400 lines"
 				else Count(#item.References, "reference"))
+		elseif item.Suffix then
+			local fields = rows.Instance(item, active)
+			view.Left.Set({ { "Field", 0 }, { "Type", 0.45 }, { "Value", 0.65 } }, fields, "No fields", active.Selected or item.Id)
+			Details(Selected())
+			Message(item.Location)
 		elseif item.Kind == "Thread" then
 			local stack = {}
 			for i, frame in item.Frames or {} do
@@ -157,7 +215,10 @@ local function CreateModule(): any
 			Details(Selected())
 			Message(Count(#item.Children, "entry", "entries"))
 		end
-		if index.Limited then Message("Inspection limit reached. Select a smaller source.")
+		if index.GameLimited and active == search and not active.Scope then Message("Showing the first 12,000 game values")
+		elseif index.SharedLimited and active == search and (not active.Scope or active.Scope == "shared") then
+			Message("Some shared values reached the inspection limit.")
+		elseif index.Limited then Message("Inspection limit reached. Select a smaller source.")
 		elseif index.Skipped > 0 then Message("Skipped " .. Count(index.Skipped, "large document"))
 		elseif index.Changed then Message("A table changed during inspection. Refresh to try again.") end
 	end
@@ -201,7 +262,7 @@ local function CreateModule(): any
 			if tab.Id == item.Id and tab.Mode == mode then Activate(tab) return end
 		end
 		local title = if mode == "References" then "Refs: " .. item.Name elseif mode == "Signature" then "Signature" else item.Name
-		local tab = Tab(title, mode, item.Kind, item.Id)
+		local tab = Tab(title, mode, item.Icon or item.Kind, item.Id)
 		if mode == "Signature" then
 			for i, value in item.Constants do
 				if i <= 16 then tab.Checked[value] = true end
@@ -297,7 +358,7 @@ local function CreateModule(): any
 		end
 		if item then
 			Add("Open in New Tab", function() Inspect(item) end, "bridge/external-v2")
-			Add("Find References", function() Inspect(item, "References") end, "bridge/search")
+			if not item.Game then Add("Find References", function() Inspect(item, "References") end, "bridge/search") end
 			if item.Root.Source then
 				Add("Open Script", function() OpenSource(item, row.Line or (row.Reference and row.Reference.Line)) end)
 			end
@@ -316,13 +377,17 @@ local function CreateModule(): any
 		local value = if row.Code and item then item.Root.Source:split("\n")[row.Line]
 			elseif pane == "Details" or row.Constant then row[2] elseif item then item.Copy or item.Value else row[2]
 		if value ~= nil then Add("Copy Value", function() Copy(value) end, "bridge/copy") end
-		if item then Add("Copy Path", function() Copy(item.Path) end, "bridge/connection-v2") end
+		if item then
+			Add("Copy Path", function()
+				Copy(if item.Game then gameSource.CopyPath(item) else item.Path)
+			end, "bridge/connection-v2")
+		end
 		if button then actions:ShowAtButton(button, true) else actions:Show() end
 	end
 	local function Filters(button: any): ()
 		local popup = Menu()
 		local types = if active == threads then { "All", "Running", "Suspended", "Normal", "Dead" }
-			else { "All", "Function", "Table", "String", "Number", "Boolean", "Thread", "Constants", "Upvalues" }
+			else { "All", "Game", "Function", "Table", "String", "Number", "Boolean", "Thread", "Constants", "Upvalues" }
 		for _, kind in types do
 			popup:Add({ Name = kind, Checked = active.Filter == kind, OnClick = function()
 				active.Filter = kind
@@ -406,7 +471,7 @@ local function CreateModule(): any
 		popup:ShowAtButton(button, true)
 	end
 	function events.Action(action: string, button: any?): ()
-		if action == "Refresh" then Refresh() return end
+		if action == "Refresh" then Refresh(true) return end
 		if action == "Filters" then Filters(button) return end
 		if action == "History" then History(button) return end
 		if action == "Clear" then
@@ -427,6 +492,7 @@ local function CreateModule(): any
 		if not item then return end
 		if action == "Script" then OpenSource(index.ById[active.Id] or item)
 		elseif action == "Find" and active.Mode == "Signature" then SaveSignature()
+		elseif action == "Find" and item.Game then Apps.ReferenceFinder.Open(item.Object)
 		elseif action == "Find" then Inspect(item, "References")
 		elseif action == "Options" then events.Context({ item.Name, Item = item }, "Options", button) end
 	end
@@ -463,11 +529,12 @@ local function CreateModule(): any
 		end
 		return docs, inputs
 	end
-	Refresh = function(): ()
+	Refresh = function(rescan: boolean?): ()
 		if not open then return end
+		if rescan then gameData = nil end
 		revision += 1
 		local ticket = revision
-		Message("Reading data…")
+		Message("Reading data...")
 		task.defer(function()
 			local deadline = os.clock() + 0.004
 			local function Current(): boolean
@@ -479,12 +546,18 @@ local function CreateModule(): any
 			end
 			if not Current() then return end
 			local ok, result = pcall(function()
+				if not gameData then
+					local snapshot = gameSource.Scan(Current, Identity)
+					if not snapshot or not Current() then return nil end
+					gameData = snapshot
+				end
 				local docs, inputs = Collect()
-				return Apps.InspectorData.Build(docs, inputs, Current)
+				return Apps.InspectorData.Build(docs, inputs, Current, gameData)
 			end)
 			if not Current() then return end
 			if not ok then Message("Could not read data: " .. tostring(result)) return end
 			if not result then return end
+			Disconnect()
 			index = result
 			if menu then menu:Hide() menu:Clear() end
 			if search.Scope and not index.ById[search.Scope] then search.Scope = nil end
@@ -535,7 +608,8 @@ local function CreateModule(): any
 		revision += 1
 		inputRevision += 1
 		Apps.ScriptViewer.InspectorRun = nil
-		index, chosenScript, requested = nil, nil, nil
+		Disconnect()
+		index, chosenScript, requested, gameData = nil, nil, nil, nil
 		if menu then menu:Hide() menu:Clear() end
 		if view then view.Reset() end
 		table.clear(runs)
