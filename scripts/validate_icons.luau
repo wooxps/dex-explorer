@@ -9,7 +9,7 @@ local function check(name, condition)
 	assert(condition, name)
 end
 local ok, problem = xpcall(function()
-	local old = global.DexPlus
+	local old = global.DexExplorer
 	if old and old.Apps and old.Apps.Explorer then
 		old.Apps.Explorer.SearchRevision = (old.Apps.Explorer.SearchRevision or 0) + 1
 	end
@@ -23,8 +23,8 @@ local ok, problem = xpcall(function()
 			return readfile("dex-explorer/development/" .. path)
 		end,
 	})
-	local runtime = assert(global.DexPlus)
-	report.release = global.DexPlusRuntimeStats and global.DexPlusRuntimeStats.Release
+	local runtime = assert(global.DexExplorer)
+	report.release = global.DexExplorerRuntimeStats and global.DexExplorerRuntimeStats.Release
 	local explorer = runtime.Apps.Explorer
 	savedQuery = explorer.Query or ""
 	explorer.ClearSearch()
@@ -74,7 +74,7 @@ if folder then
 		folder:Destroy()
 	end)
 end
-local runtime = global.DexPlus
+local runtime = global.DexExplorer
 if runtime and runtime.Apps and runtime.Apps.Explorer then
 	pcall(function()
 		if folder then

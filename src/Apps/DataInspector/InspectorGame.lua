@@ -174,7 +174,7 @@ local function SharedInput(): any
 	return {
 		Name = "shared", Kind = "Table", Id = "shared", Value = shared,
 		Include = function(key: any, value: any): boolean
-			return key ~= "DexPlus" and not rawequal(value, Main) and not rawequal(value, Apps)
+			return key ~= "DexExplorer" and not rawequal(value, Main) and not rawequal(value, Apps)
 				and not rawequal(value, _G)
 		end,
 	}

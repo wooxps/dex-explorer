@@ -3,7 +3,7 @@
 local report = { Version = 2, Started = os.time(), Errors = {} }
 local ok, problem = xpcall(function()
 	local global = getgenv and getgenv() or _G
-	local current = global.DexPlus
+	local current = global.DexExplorer
 	if current and current.Main then
 		current.Main.Shutdown()
 	end
@@ -14,7 +14,7 @@ local ok, problem = xpcall(function()
 			return readfile("dex-explorer/development/" .. path)
 		end,
 	})
-	current = assert(global.DexPlus, "Dex Explorer did not initialize")
+	current = assert(global.DexExplorer, "Dex Explorer did not initialize")
 	local apps = current.Apps
 	local frames = 0
 	local frameConnection = game:GetService("RunService").Heartbeat:Connect(function(dt)

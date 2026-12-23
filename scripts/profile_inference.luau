@@ -1,7 +1,7 @@
 --!strict
 
 local global = getgenv and getgenv() or _G
-local dex = assert(global.DexPlus, "Load Dex Explorer first")
+local dex = assert(global.DexExplorer, "Load Dex Explorer first")
 local deps = dex.Main.GetInitDeps()
 local env = deps.env
 local run = game:GetService("RunService")

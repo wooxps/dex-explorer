@@ -8,7 +8,7 @@ local report = { version = 1, started = os.time(), loads = {}, search = {}, erro
 local originalRead = readfile
 
 local function load(mode)
-	local old = global.DexPlus
+	local old = global.DexExplorer
 	if old and old.Main then
 		old.Main.Shutdown()
 	end
@@ -36,7 +36,7 @@ local function load(mode)
 		seconds = os.clock() - started,
 		sourceReads = requests,
 		sourceBytes = bytes,
-		runtime = global.DexPlusRuntimeStats,
+		runtime = global.DexExplorerRuntimeStats,
 	}
 	task.wait(0.2)
 end
@@ -44,8 +44,8 @@ end
 local ok, problem = xpcall(function()
 	load("cold")
 	load("warm")
-	local explorer = assert(global.DexPlus.Apps.Explorer)
-	local search = global.DexPlus.Apps.SearchQuery
+	local explorer = assert(global.DexExplorer.Apps.Explorer)
+	local search = global.DexExplorer.Apps.SearchQuery
 	local originalScan = search.Scan
 	local previousQuery = explorer.Query or ""
 	local function runSearches(label, indexed)

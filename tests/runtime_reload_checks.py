@@ -20,8 +20,8 @@ getgenv().LastFixtureMain=current
 if getgenv().Failure=="startup" then error("simulated startup failure") end
 local namespace={Main=current,Apps={ScriptViewer=MakeViewer()}}
 getgenv().FixtureRuntime=DexRuntime
-getgenv().DexPlus=namespace
-assert(ActualGlobal().DexPlus~=namespace,"new runtime publication must remain staged")
+getgenv().DexExplorer=namespace
+assert(ActualGlobal().DexExplorer~=namespace,"new runtime publication must remain staged")
 getgenv().ForwardedWrite="kept"
 return "started"''',
 }
@@ -112,8 +112,9 @@ original.Shutdown=function() original.Stops+=1 original.Alive=false end
 shared.DexPlus={Main=original,Apps={ScriptViewer=old}}
 local previous=shared.DexPlus
 assert(run("fixture/",{Fetch=fetch})=="started")
-local current=shared.DexPlus
+local current=shared.DexExplorer
 assert(current~=previous and original.Stops==1 and not original.Alive,"successful reload shuts down only the old runtime once")
+assert(shared.DexPlus==nil and shared.DexPlusRuntimeStats==nil,"legacy globals are removed after replacement")
 assert(current.Main.Alive and shared.ForwardedWrite=="kept","staged getgenv forwards unrelated global writes")
 local restored=current.Apps.ScriptViewer
 assert(#restored.Documents==2 and restored.Documents[1].title=="Unsaved edits","only original editor tabs survive replacement")
@@ -124,13 +125,13 @@ assert(restored.ActiveDocument==restored.Documents[1] and restored.CodeFrame.Cur
 assert(restored.CodeFrame.OverwriteMode and restored.CodeFrame.ViewX==3 and restored.CodeFrame.ViewY==4 and not restored.Window:IsVisible(),"overwrite, scroll and visibility survive")
 first.selection[1][1]=99
 assert(restored.CodeFrame.SelectionRange[1][1]==1,"selection snapshots share no old mutable selection tables")
-assert(shared.DexPlusRuntimeStats.RestoredEditorDocuments==2 and shared.DexPlusRuntimeStats.EditorHistoryRestored==false,"replacement stats explicitly describe history reset")
+assert(shared.DexExplorerRuntimeStats.RestoredEditorDocuments==2 and shared.DexExplorerRuntimeStats.EditorHistoryRestored==false,"replacement stats explicitly describe history reset")
 assert(run("fixture/",{Fetch=fetch})=="started" and current.Main.Stops==1 and original.Stops==1,"each subsequent replacement shuts down its predecessor exactly once")
-local good=shared.DexPlus
+local good=shared.DexExplorer
 for _,failure in ipairs({"download","startup","restore"}) do
  shared.Failure=failure
  local ok=pcall(run,"fixture/",{Fetch=fetch})
- assert(not ok and shared.DexPlus==good and good.Main.Alive and good.Main.Stops==0,"failed "..failure.." keeps the existing runtime alive")
+ assert(not ok and shared.DexExplorer==good and good.Main.Alive and good.Main.Stops==0,"failed "..failure.." keeps the existing runtime alive")
  if failure~="download" then assert(shared.LastFixtureMain.Stops==1 and not shared.LastFixtureMain.Alive,"failed new startup is cleaned without touching prior runtime") end
 end
 shared.Failure=nil
@@ -143,7 +144,7 @@ local function checksum(data)
 end
 manifest.files["entry.lua"].checksum=checksum(sources["entry.lua"])
 local ok=pcall(run,"fixture/",{Fetch=fetch})
-assert(not ok and shared.DexPlus==good and good.Main.Alive and good.Main.Stops==0,"compile failure never shuts down the working runtime")
+assert(not ok and shared.DexExplorer==good and good.Main.Alive and good.Main.Stops==0,"compile failure never shuts down the working runtime")
 sources["entry.lua"]=originalSource manifest.files["entry.lua"]=originalEntry
 local disk,reads={},{}
 readfile=function(path) reads[path]=(reads[path] or 0)+1 if disk[path] then return disk[path] end error("missing") end
@@ -154,10 +155,10 @@ assert(fileCount==3)
 local runtime=shared.FixtureRuntime local cachedLib=runtime.Require("Lib.lua")
 assert(runtime.Require("Lib.lua")==cachedLib,"module values stay cached after releasing source/chunk buffers")
 reads={}
-assert(run("fixture/",{Fetch=fetch})=="started" and shared.DexPlusRuntimeStats.CacheHits==3,"warm cache retains complete integrity-validated module coverage")
+assert(run("fixture/",{Fetch=fetch})=="started" and shared.DexExplorerRuntimeStats.CacheHits==3,"warm cache retains complete integrity-validated module coverage")
 for _,count in pairs(reads) do assert(count==1,"warm startup reads each valid cache file once") end
 for path in pairs(disk) do disk[path]="corrupt" end
-assert(run("fixture/",{Fetch=fetch})=="started" and shared.DexPlusRuntimeStats.CacheHits==0,"corrupted cached modules are still rejected and downloaded again")
+assert(run("fixture/",{Fetch=fetch})=="started" and shared.DexExplorerRuntimeStats.CacheHits==0,"corrupted cached modules are still rejected and downloaded again")
 print("PASS: real bootstrap replacement, isolated publication, old-listener shutdown, plain editor migration and failed startup/download/compile/restore retention")
 '''
 bootstrap=(ROOT/'src/Runtime/Bootstrap.luau').read_text(encoding='utf-8')

@@ -57,7 +57,7 @@ local function CreateModule(): any
 	Main.GameInputLocked = false
 	Main.InputLockActionNames = {}
 	Main.InputLockPriority = 10000000
-	Main.InputLockActionPrefix = "__DexPlusInputLock_"
+	Main.InputLockActionPrefix = "__DexExplorerInputLock_"
 		.. tostring(math.floor(os.clock() * 1000000))
 		.. "_"
 		.. tostring(math.random(1, 1000000000))

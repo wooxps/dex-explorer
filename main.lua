@@ -1130,5 +1130,5 @@ end)()
 
 Main.Init()
 if ggv then
-	ggv().DexPlus = { Main = Main, Apps = Apps, Settings = Settings }
+	ggv().DexExplorer = { Main = Main, Apps = Apps, Settings = Settings }
 end

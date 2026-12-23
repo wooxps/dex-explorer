@@ -62,14 +62,14 @@ def build(studio, api, output):
 
     # Studio's local content provider supports original PNG files without uploads.
     assets = {}
-    asset_folder = studio / 'content/textures/DexPlusStudioTest'
+    asset_folder = studio / 'content/textures/DexExplorerStudioTest'
     asset_folder.mkdir(parents=True, exist_ok=True)
     for key, encoded in re.findall(r'\["([^"\n]+)"\]\s*=\s*"((?:\\\d{3})+)"', sources['studio_assets.lua']):
         data = bytes(int(n) for n in re.findall(r'\\(\d{3})', encoded))
         assert data.startswith(b'\x89PNG\r\n\x1a\n'), key
         filename = hashlib.sha256(key.encode()).hexdigest()[:20] + '.png'
         (asset_folder / filename).write_bytes(data)
-        assets[key] = 'rbxasset://textures/DexPlusStudioTest/' + filename
+        assets[key] = 'rbxasset://textures/DexExplorerStudioTest/' + filename
     assert len(assets) >= 42, 'Original UI asset extraction incomplete'
 
     xml = ET.Element('roblox', {'version': '4'})
@@ -134,7 +134,7 @@ end
 context.StudioAssetData = execute("studio_assets.lua")
 context.ReactVendor = execute("src/Packages/React/Loader.luau")
 execute("main.lua")
-local viewer = shared.DexPlus and shared.DexPlus.Apps.ScriptViewer
+local viewer = shared.DexExplorer and shared.DexExplorer.Apps.ScriptViewer
 if viewer then viewer.OpenDocument("studio-example", "Studio test.luau", SAMPLE) end
 print("[Dex Explorer] Studio test ready. Script execution, OS clipboard, decompilation and file saving require executor capabilities and are unavailable here.")
 '''
@@ -155,7 +155,7 @@ end
 '''
     for key, value in [('ASSETS', table(assets)), ('PATHS', table(names)), ('MODULES', table(modules)), ('SAMPLE', quoted(sample))]:
         starter = starter.replace(key, value)
-    local_script = instance(xml, 'LocalScript', 'DexPlusStudioTest', starter)
+    local_script = instance(xml, 'LocalScript', 'DexExplorerStudioTest', starter)
     folder = instance(local_script, 'Folder', 'Modules')
     for path, source in sources.items():
         wrapped = 'return function()\n' + source + '\nend\n'
@@ -217,6 +217,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--studio-dir', type=Path, required=True)
     parser.add_argument('--api', type=Path, required=True)
-    parser.add_argument('--output', type=Path, default=ROOT / 'dist/studio/DexPlusStudioTest.rbxmx')
+    parser.add_argument('--output', type=Path, default=ROOT / 'dist/studio/DexExplorerStudioTest.rbxmx')
     args = parser.parse_args()
     build(args.studio_dir, args.api, args.output)

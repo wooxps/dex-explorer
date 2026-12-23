@@ -37,7 +37,7 @@ local function CreateModule()
 	local refreshQueued = false
 	local restoringSelection = false
 	local refresh, render, finish, updateButtons, updateFrameBinding
-	local actionName = "DexPlusTransform_" .. tostring(math.floor(os.clock() * 1000000))
+	local actionName = "DexExplorerTransform_" .. tostring(math.floor(os.clock() * 1000000))
 	local axes = { Vector3.new(1, 0, 0), Vector3.new(0, 1, 0), Vector3.new(0, 0, 1) }
 	local input = service.UserInputService
 	local function guiActive()

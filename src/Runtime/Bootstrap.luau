@@ -128,13 +128,13 @@ return function(baseUrl, options)
 	if global then
 		local proxy = setmetatable({}, {
 			__index = function(_, key)
-				if key == "DexPlus" and staged then
+				if key == "DexExplorer" and staged then
 					return staged
 				end
 				return global[key]
 			end,
 			__newindex = function(_, key, value)
-				if key == "DexPlus" then
+				if key == "DexExplorer" then
 					staged = value
 				else
 					global[key] = value
@@ -310,7 +310,7 @@ return function(baseUrl, options)
 	context.StudioAssetData = execute(manifest.assets)
 	stats.BootstrapSeconds = os.clock() - started
 	if type(getgenv) == "function" then
-		getgenv().DexPlusRuntimeStats = stats
+		getgenv().DexExplorerRuntimeStats = stats
 	end
 	local function copyPoint(point)
 		if type(point) ~= "table" then
@@ -445,19 +445,21 @@ return function(baseUrl, options)
 	local ok, result = pcall(function()
 		local value = execute(manifest.entry)
 		if global and staged then
-			local previous = global.DexPlus
+			local previous = global.DexExplorer or global.DexPlus
 			local saved = editorSnapshot(previous)
 			restoreEditor(saved, staged)
-			global.DexPlus = staged
+			global.DexExplorer = staged
+			global.DexPlus = nil
+			global.DexPlusRuntimeStats = nil
 			local priorMain = type(previous) == "table" and previous.Main
 			if
 				priorMain
 				and priorMain ~= staged.Main
 				and priorMain.Alive ~= false
-				and not priorMain.DexPlusReplacementShutdown
+				and not priorMain.DexExplorerReplacementShutdown
 				and type(priorMain.Shutdown) == "function"
 			then
-				priorMain.DexPlusReplacementShutdown = true
+				priorMain.DexExplorerReplacementShutdown = true
 				local stopped, problem = pcall(priorMain.Shutdown)
 				stats.PreviousRuntimeShutdown = stopped
 				if not stopped then

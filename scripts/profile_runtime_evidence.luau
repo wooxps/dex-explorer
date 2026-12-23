@@ -1,7 +1,7 @@
 --!strict
 
 local global = getgenv and getgenv() or _G
-local dex = assert(global.DexPlus, "Load Dex Explorer first")
+local dex = assert(global.DexExplorer, "Load Dex Explorer first")
 local paths = assert(
 	loadstring(
 		readfile("dex-explorer/development/src/Apps/Reconstructor/Services/BytecodePaths.lua"),

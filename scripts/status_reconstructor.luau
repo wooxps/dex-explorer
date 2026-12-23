@@ -1,7 +1,7 @@
 --!strict
 
 local global = getgenv and getgenv() or _G
-local dex = assert(global.DexPlus, "Dex Explorer is not running")
+local dex = assert(global.DexExplorer, "Dex Explorer is not running")
 local app = assert(dex.Apps.Reconstructor, "Reconstructor module is missing")
 local session = assert(app.Session, "Reconstructor session is missing")
 local report = {

@@ -80,7 +80,7 @@ assert(first.Name=="Workspace" and total==5,"cold boot downloads manifest and fo
 local before=total
 assert(run("https://fixture/").Name=="Workspace")
 assert(total==before+1,"warm boot only fetches manifest")
-assert(runtimeGlobals.DexPlusRuntimeStats.CacheHits==4 and runtimeGlobals.DexPlusRuntimeStats.NetworkRequests==1)
+assert(runtimeGlobals.DexExplorerRuntimeStats.CacheHits==4 and runtimeGlobals.DexExplorerRuntimeStats.NetworkRequests==1)
 manifest.release="fixture2"
 before=total run("https://fixture/")
 assert(total==before+1,"unchanged modules survive a release change")
@@ -100,7 +100,7 @@ crypt={hash=function(source,algorithm)
  return hash:upper()
 end}
 before=total run("https://fixture/")
-assert(total==before+1 and runtimeGlobals.DexPlusRuntimeStats.NativeIntegrityChecks==4,"native SHA-256 validates every cached file")
+assert(total==before+1 and runtimeGlobals.DexExplorerRuntimeStats.NativeIntegrityChecks==4,"native SHA-256 validates every cached file")
 local bEntry=manifest.files["B.lua"]
 local bDigest=bEntry.sha256
 local originalB, originalBytes, originalChecksum=network["B.lua"],bEntry.bytes,bEntry.checksum
@@ -115,12 +115,12 @@ for i=1,#binarySource do
 end
 bEntry.checksum=b*65536+a
 before=total run("https://fixture/")
-assert(total==before+2 and nullInputs==0 and runtimeGlobals.DexPlusRuntimeStats.NativeIntegrityChecks==3,
+assert(total==before+2 and nullInputs==0 and runtimeGlobals.DexExplorerRuntimeStats.NativeIntegrityChecks==3,
  "text uses native SHA-256 while sources containing null bytes go straight to Adler-32")
 network["B.lua"],bEntry.bytes,bEntry.checksum=originalB,originalBytes,originalChecksum
 bEntry.sha256=nil
 before=total run("https://fixture/")
-assert(total==before+2 and runtimeGlobals.DexPlusRuntimeStats.NativeIntegrityChecks==3,"entries without a cache identity still use Adler-32")
+assert(total==before+2 and runtimeGlobals.DexExplorerRuntimeStats.NativeIntegrityChecks==3,"entries without a cache identity still use Adler-32")
 bEntry.sha256=bDigest
 local native=crypt.hash
 crypt.hash=function(source,algorithm)
@@ -128,16 +128,16 @@ crypt.hash=function(source,algorithm)
  return native(source,algorithm)
 end
 before=total run("https://fixture/")
-assert(total==before+1 and runtimeGlobals.DexPlusRuntimeStats.NativeIntegrityChecks==3,"a native provider failure falls back per entry")
+assert(total==before+1 and runtimeGlobals.DexExplorerRuntimeStats.NativeIntegrityChecks==3,"a native provider failure falls back per entry")
 crypt.hash=native
 for path in pairs(cache) do
  if path:find(bEntry.sha256,1,true) then cache[path]=string.rep("x",bEntry.bytes) end
 end
 before=total run("https://fixture/")
-assert(total==before+2 and runtimeGlobals.DexPlusRuntimeStats.NativeIntegrityChecks==4,"same-size corrupted cache is repaired")
+assert(total==before+2 and runtimeGlobals.DexExplorerRuntimeStats.NativeIntegrityChecks==4,"same-size corrupted cache is repaired")
 crypt.hash=function() return string.rep("0",64) end
 before=total run("https://fixture/")
-assert(total==before+1 and runtimeGlobals.DexPlusRuntimeStats.NativeIntegrityChecks==0,"unverified hash providers never replace Adler-32")
+assert(total==before+1 and runtimeGlobals.DexExplorerRuntimeStats.NativeIntegrityChecks==0,"unverified hash providers never replace Adler-32")
 crypt=nil
 print("PASS: verified native SHA-256, uppercase digests, same-size cache damage and legacy/error fallbacks")
 for path in pairs(cache) do if path:find(manifest.files["A.lua"].sha256,1,true) then cache[path]="damaged" end end
@@ -158,19 +158,19 @@ network["runtime.json"]="packet"
 cache={} before=total
 assert(run("https://fixture/").Name=="Workspace")
 assert(total==before+2,"batch cold boot uses manifest and one packet")
-assert(runtimeGlobals.DexPlusRuntimeStats.BundleRequests==1)
+assert(runtimeGlobals.DexExplorerRuntimeStats.BundleRequests==1)
 before=total run("https://fixture/")
-assert(total==before+1 and runtimeGlobals.DexPlusRuntimeStats.BundleRequests==0,"warm cache never downloads the packet")
+assert(total==before+1 and runtimeGlobals.DexExplorerRuntimeStats.BundleRequests==0,"warm cache never downloads the packet")
 for path in pairs(cache) do if path:find(manifest.files["A.lua"].sha256,1,true) then cache[path]="damaged" end end
 before=total run("https://fixture/")
-assert(total==before+2 and runtimeGlobals.DexPlusRuntimeStats.BundleRequests==0,"one corrupt file is repaired selectively")
+assert(total==before+2 and runtimeGlobals.DexExplorerRuntimeStats.BundleRequests==0,"one corrupt file is repaired selectively")
 local packetBytes=manifest.bundle.bytes
 manifest.bundle.bytes=100000
 for path in pairs(cache) do
  if path:find(manifest.files["A.lua"].sha256,1,true) or path:find(manifest.files["B.lua"].sha256,1,true) then cache[path]="damaged" end
 end
 before=total run("https://fixture/")
-assert(total==before+3 and runtimeGlobals.DexPlusRuntimeStats.BundleRequests==0,"small updates avoid downloading a much larger packet")
+assert(total==before+3 and runtimeGlobals.DexExplorerRuntimeStats.BundleRequests==0,"small updates avoid downloading a much larger packet")
 manifest.bundle.bytes=packetBytes
 cache={} decodedPacket.release="wrong"
 ok,problem=pcall(run,"https://fixture/")
@@ -196,7 +196,7 @@ decodedPackets={
 }
 cache={} before=total
 assert(run("https://fixture/").Name=="Workspace")
-assert(total==before+3 and runtimeGlobals.DexPlusRuntimeStats.BundleRequests==2,"balanced packets merge into one validated source set")
+assert(total==before+3 and runtimeGlobals.DexExplorerRuntimeStats.BundleRequests==2,"balanced packets merge into one validated source set")
 before=total run("https://fixture/")
 assert(total==before+1,"warm load never requests balanced packets")
 cache={} decodedPackets["part-1"].files["B.lua"]="return {}"

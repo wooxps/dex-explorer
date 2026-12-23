@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "2bff1147803b764a0535",
+  "release": "ffb965d4310193b2ba38",
   "entry": "main.lua",
   "assets": "studio_assets.lua",
   "react": "src/Packages/React/Loader.luau",
@@ -408,9 +408,9 @@
       "sha256": "6f54cecf98b7c97d7cf80c904acb8e31f96469a58b7dbb5ef3f117dd0b7f6870"
     },
     "src/Apps/DataInspector/InspectorGame.lua": {
-      "bytes": 17591,
-      "checksum": 2031732527,
-      "sha256": "4079710e0ead2204ba1ef62fdec72abd41dfed30d88b9606ddb7d74e6cb4a1c2"
+      "bytes": 17595,
+      "checksum": 4182231260,
+      "sha256": "5ec4fb671d241eff215006a5f3988ac06caecdfc6926369bbf91fb36438b0c92"
     },
     "src/Apps/DataInspector/InspectorGrid.lua": {
       "bytes": 13085,
@@ -1123,9 +1123,9 @@
       "sha256": "8ddd7b9a767f95bebc4da10004e2b651c5f0eb46796525190a99e65e6bc3ac75"
     },
     "src/Apps/TransformTools/TransformTools.lua": {
-      "bytes": 46005,
-      "checksum": 3147594235,
-      "sha256": "843fcc5a8793e050242a8d675df733e2c05939ef66eb4465c8e03c992f9a10dc"
+      "bytes": 46009,
+      "checksum": 552893352,
+      "sha256": "65a13b3ce799991cc89cedd7147dd8d7815965e67fcd433147c0962d2d4a61cb"
     },
     "src/Packages/LuauParser/EditorParserCore.lua": {
       "bytes": 255243,
@@ -1138,9 +1138,9 @@
       "sha256": "e070cfe3aaf4f958d63947564dce912863985f00b0c7ee6578ec3ed7bf5ded02"
     },
     "src/Runtime/InputFocus.lua": {
-      "bytes": 11544,
-      "checksum": 3646246434,
-      "sha256": "31eb6085ffecec5a3271dc836425124af2818cfabd6a4581d8a406d7c328e8f2"
+      "bytes": 11548,
+      "checksum": 36589519,
+      "sha256": "f4e38abc3ffa3aaef188c0270819a6c8b9c78e4dc4c755cbd16336a653035d1f"
     },
     "src/Runtime/SettingsStore.lua": {
       "bytes": 7673,
@@ -1388,9 +1388,9 @@
       "sha256": "403ef993a4be8ed8c91cb5e06c8ede1aa38fceb9f6532a3c830abf086b0961a0"
     },
     "main.lua": {
-      "bytes": 28569,
-      "checksum": 2892105360,
-      "sha256": "003d2587c8b8a6d0630384b4eae53b7096593cc0e71efad6bb20b5a89de40c64"
+      "bytes": 28573,
+      "checksum": 3802400829,
+      "sha256": "3d58668389138c2f32203cbbbc67c5d4dc315e9850ad150a46db74c02151a972"
     },
     "studio_assets.lua": {
       "bytes": 1162248,

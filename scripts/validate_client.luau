@@ -3,13 +3,13 @@
 local report = { version = 4, started = os.time(), errors = {}, rows = {} }
 local http = game:GetService("HttpService")
 local started = os.clock()
-local current = getgenv and getgenv().DexPlus
+local current = getgenv and getgenv().DexExplorer
 local ok, problem = xpcall(function()
 	if current and current.Main then
 		current.Main.Shutdown()
 	end
 	if getgenv then
-		getgenv().DexPlus = nil
+		getgenv().DexExplorer = nil
 	end
 	local root = "dex-explorer/development/"
 	assert(type(readfile) == "function", "Stage the development runtime with python scripts/stage_client.py")
@@ -28,8 +28,8 @@ if not ok then
 	report.errors[#report.errors + 1] = tostring(problem)
 end
 task.wait(1)
-report.runtime = getgenv and getgenv().DexPlusRuntimeStats or nil
-current = getgenv and getgenv().DexPlus
+report.runtime = getgenv and getgenv().DexExplorerRuntimeStats or nil
+current = getgenv and getgenv().DexExplorer
 if current and current.Apps and current.Apps.Explorer then
 	local explorer = current.Apps.Explorer
 	local view = explorer.TreeRenderer
