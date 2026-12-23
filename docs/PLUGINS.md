@@ -2,9 +2,9 @@
 
 # Plugins
 
-A `.dexplugin` file contains the plugin's details and Luau source. Its buttons appear under **Plugins** in the Dex menu. Plugins can also add menu actions, shortcuts, Explorer filters, Terminal commands and Properties rows.
+A `.dexplugin` file contains the plugin's details and Luau source. Its buttons appear under **Plugins** in the Dex menu. Plugins can also add menu actions, shortcuts, Explorer filters, Terminal commands and Properties rows, and expose values in Data Inspector.
 
-[Install](#install-a-plugin) · [Create a plugin](#create-a-plugin) · [Package fields](#package-fields) · [API](#plugin-api) · [Filters and commands](#explorer-filters-and-terminal-commands) · [Actions](#menu-actions-and-shortcuts)
+[Install](#install-a-plugin) · [Create a plugin](#create-a-plugin) · [Package fields](#package-fields) · [API](#plugin-api) · [Filters and commands](#explorer-filters-and-terminal-commands) · [Data Inspector](#data-inspector) · [Actions](#menu-actions-and-shortcuts)
 
 ## Install a plugin
 

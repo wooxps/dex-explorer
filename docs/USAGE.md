@@ -75,11 +75,13 @@ Source matches include readable scripts regardless of whether they're running. R
 
 Select a result to see its details. Double-click to open a tab. In a narrow dock, **Details** and **List** switch panes. Right-click an entry for copy and reference actions. Double-click a source reference to jump to its line in Script Editor.
 
-Functions show a source preview, references, constants, captured locals and the globals they use. The source view reports declarations and initial values. A script can change those values when it runs. References follow bindings and recognizable table fields within the document. Dynamic calls and computed keys can be missing.
+Functions show references, constants and upvalues. Accessible runtime functions can also show their current environment, script path and a decompiled source preview when the executor provides them. Use **Find References** to look for reachable tables, function upvalues, metatables and supported callback owners that point to the selected value; open a result in its own tab to continue exploring. The scan can miss references held outside the data the executor exposes.
+
+Source functions show a source preview, captured locals and the globals they use. Source analysis reports declarations and initial values. A script can change those values when it runs. Source references follow bindings and recognizable table fields within the document. Dynamic calls and computed keys can be missing.
 
 To find functions that share particular constants, choose **Create Signature** from a function's menu. Select the constants and click **Save Signature**. Use the history button in **Search** to run or remove a saved signature. Dex stores the chosen text in settings when file saving is available.
 
-**Threads** shows coroutines already reachable from `shared`, plus runs started from Script Editor while the inspector is open and threads in returned values or [registered plugin data](PLUGINS.md#data-inspector). When supported, it also shows threads associated with running scripts and other VM threads. Select a thread to see its state and available stack frames. The inspector keeps the most recent 12 runs and their first return values in memory until the panel closes or deactivates. Opening the panel does not execute scripts.
+**Threads** shows coroutines already reachable from `shared`, plus runs started from Script Editor while the inspector is open and threads in returned values or [registered plugin data](PLUGINS.md#data-inspector). When supported, it also shows threads associated with running scripts and other VM threads. Select a thread to see its state, available stack frames and environment. The inspector keeps the most recent 12 runs and their first return values in memory until the panel closes or deactivates. Opening the panel does not execute scripts.
 
 The inspector searches all indexed entries and formats rows as you scroll. Large searches run in batches. Table inspection stops at 24 levels of nesting. Closed scripts have a separate budget of 2 MiB of source, 512 KiB per script and 2,048 scripts.
 

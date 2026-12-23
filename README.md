@@ -17,6 +17,8 @@
   &nbsp;·&nbsp;
   <a href="docs/USAGE.md">User guide</a>
   &nbsp;·&nbsp;
+  <a href="docs/USAGE.md#data-inspector">Data Inspector</a>
+  &nbsp;·&nbsp;
   <a href="docs/PLUGINS.md">Plugins</a>
   &nbsp;·&nbsp;
   <a href="docs/mcp/SETUP.md">Dex MCP</a>
@@ -41,7 +43,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/wooxps/dex-explorer/m
 - [Explorer and Properties](docs/USAGE.md#explorer-and-properties) with searches by class or property, editing several objects at once, and actions such as highlighting objects or viewing players.
 - [Script Editor](docs/USAGE.md#script-editor) with Luau autocomplete, types and docs on hover, formatting, and navigation to definitions.
 - [Find in Place](docs/USAGE.md#find-in-place) to search scripts and open a result at its line.
-- [Data Inspector](docs/USAGE.md#data-inspector) to browse functions, tables, references and threads.
+- [Data Inspector](docs/USAGE.md#data-inspector) to search constants and upvalues, inspect functions and tables, follow references, save constant signatures and explore threads.
 - [Asset Manager and 3D Viewer](docs/USAGE.md#assets-and-3d-previews) to preview assets, download them, and see where they're used.
 - [Save Instance](docs/USAGE.md#save-instance) with UniversalSynSaveInstance by default and an option to use the executor's version.
 - [Input Macros](docs/USAGE.md#input-macros) to record and replay keyboard and mouse input, with speed, timing, and loop controls.
@@ -49,6 +51,12 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/wooxps/dex-explorer/m
 - [Dex MCP](docs/mcp/SETUP.md) for using Dex from Codex and other MCP clients.
 
 Also includes [Transform Tools](docs/USAGE.md#transform-tools), a [Terminal](docs/USAGE.md#terminal), and a [Reconstructor](docs/USAGE.md#reconstructor).
+
+### Data Inspector
+
+Data Inspector combines accessible live data with analysis of readable Luau source. It can browse running scripts, loaded modules, function environments, closures, constants, current upvalues and threads when the executor provides the required inspection functions. Open an object in its own tab to explore its fields and references. Function details can include a script path and decompiled preview when available.
+
+Source searches also cover readable scripts that are not running. Their constants and captured variables come from source analysis; they do not represent private live values. [See the user guide](docs/USAGE.md#data-inspector) for filters, signatures, source limits and executor dependent behavior.
 
 ## Performance
 
